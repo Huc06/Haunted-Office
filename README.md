@@ -8,4 +8,4 @@ Built for Kiroween 2026, Frankenstein category.
 Planning. Specs are in `.kiro/specs/haunted-briefing/`. Steering is in `.kiro/steering/`.
 
 ## License
-MIT (to be added before submission).
+MIT. See [LICENSE](LICENSE).
