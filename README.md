@@ -1,11 +1,14 @@
 # Haunted Office
 
-A haunted office where a crew of ghost agents keeps a project alive. Each morning they hold a séance in Telegram, and every line they say cites the memory it rests on.
+Your repo's `.kiro/` is a haunted city. Each real item (steering, spec, agent, hook, skill, MCP server, workflow) is a building. When an agent on any Kiro surface breaks what the team decided, a hook stops it and a ghost appears on the building that holds that decision, citing `file:line`. Approve, exorcise, bury or revive it from the city, the IDE, the CLI or Kiro Crew.
 
-Built for Kiroween 2026, Frankenstein category.
+Built for Kiroween 2026, Costume Contest category.
 
 ## Status
-Planning. Specs are in `.kiro/specs/haunted-briefing/`. Steering is in `.kiro/steering/`.
+Planning. Specs are in `.kiro/specs/haunted-city/`. Steering is in `.kiro/steering/`.
+
+## Prior work
+TODO (Hulk, John): list earlier related projects here and state that no files were copied. Kiroween requires new projects only.
 
 ## License
 MIT. See [LICENSE](LICENSE).

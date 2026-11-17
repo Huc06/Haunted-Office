@@ -1,0 +1,47 @@
+[
+  {
+    "id": "g-001",
+    "type": "decision",
+    "building": ".kiro/steering/decisions.md",
+    "source": ".kiro/steering/decisions.md:4",
+    "evidence": "npm install better-sqlite3 (blocked: no new database dependency in the local build)",
+    "surface": "cli",
+    "session": "cli-2026-11-17-a",
+    "status": "open",
+    "actions": ["approve", "exorcise", "bury"]
+  },
+  {
+    "id": "g-002",
+    "type": "stale-task",
+    "building": ".kiro/specs/haunted-city/tasks.md",
+    "source": ".kiro/specs/haunted-city/tasks.md:4",
+    "evidence": "- [ ] 2. Ghost schema and store in server/ (unticked for 5 days)",
+    "surface": "ide",
+    "session": "ide-2026-11-17-b",
+    "status": "open",
+    "actions": ["exorcise", "bury"]
+  },
+  {
+    "id": "g-003",
+    "type": "decision",
+    "building": ".kiro/steering/product.md",
+    "source": ".kiro/steering/product.md:23",
+    "evidence": "Agent wrote a web route that stores camera position (ephemeral UI state is never stored)",
+    "surface": "web",
+    "session": "web-2026-11-17-c",
+    "status": "exorcised",
+    "actions": ["revive"]
+  },
+  {
+    "id": "g-004",
+    "type": "decision",
+    "building": ".kiro/steering/tech.md",
+    "source": ".kiro/steering/tech.md:7",
+    "evidence": "Agent added an oauth block to mcp.json (Kiro Web ignores oauth)",
+    "surface": "crew",
+    "session": "crew-2026-11-17-d",
+    "status": "buried",
+    "reason": "Superseded: we use bearer headers.",
+    "actions": ["revive"]
+  }
+]
