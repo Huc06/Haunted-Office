@@ -30,13 +30,14 @@ Decisions behind this handbook are in issues #2, #3 and #4.
 | Specs | Starting any feature | `.kiro/specs/<feature>/` | Planning office |
 | Agents | A ghost needs its own role and rules | `.kiro/agents/` | Residential |
 | Hooks | A check should run on an event (save, task done) | `.kiro/hooks/` | Guard posts |
-| Powers and MCP | A tool or shared service is needed (team memory) | `.kiro/` powers and MCP config | Harbor |
+| MCP | A tool or shared service is needed (ghost ledger, approval queue) | `.kiro/settings/mcp.json` | Harbor |
+| Powers | A bundle of tools and guidance is worth installing | `~/.kiro/powers/` only (global, no project path), so not a repo building | none |
 | Skills | A procedure repeats | `.kiro/skills/` | Keeper's library |
 | Workflows | A multi-step recipe repeats | `.kiro/workflows/` | Rail yard |
-| Memory | The crew must remember across sessions | Walrus Memory | Graveyard |
-| Tool approvals | A human must confirm an action | Approval queue | Gate |
+| Memory (our own store) | Buried ghosts and their reasons must persist | Our server store, not Walrus (out of MVP) | Graveyard |
+| Tool approvals | A human must confirm an action | Our own queue (MCP tools plus a hook). Kiro permissions are not in the repo and Kiro Web has no interactive approvals | Gate |
 
-Folder names follow Kiro's defaults. Confirm them against the Kiro docs before creating a new kind of file.
+Kiro has no API that lists specs, hooks, skills or workflows, so the city reads the repo's `.kiro/` files directly. Confirm folder names against the Kiro docs before creating a new kind of file.
 
 ## Writing steering
 
@@ -64,17 +65,23 @@ Folder names follow Kiro's defaults. Confirm them against the Kiro docs before c
 
 ## Contest facts to keep in view
 
-Not independently verified. Re-read the official Rules page before submitting.
+Checked by John against the official rules and Kiro docs. Re-read the Rules page before submitting.
 
-- Kiroween 2026 accepts new projects built during the submission period, Oct 30 to Dec 4, 2026.
+- Kiroween 2026 accepts new projects built during the submission period, Oct 30 to Dec 4, 2026. Write fresh code through Kiro specs, copy no files from earlier projects, and disclose prior work in the README.
 - A write-up of how Kiro was used is expected.
 - Keep the last 2 days for the video and polish.
 - Credits request deadline is Dec 1, 2026, 12:00 PM PT (issue #1).
+- Milestones: working slice Nov 22, scope freeze Nov 27, code freeze Dec 2, video and submission Dec 3-4.
 
 ## Environment notes
 
 - The Kiro Web agent sandbox blocks npm and external CDNs. Installs, builds and visual checks must be run locally.
 - Package versions in `web/` and `server/` are not verified until installed locally.
+
+## Vocabulary
+
+- **Crew**: the four custom agents (Chief, Scout, Builder, Keeper).
+- **Ghost**: a live problem in the repo (a stale spec task, an action that broke a steering decision). Every ghost cites `file:line`.
 
 ## Where decisions live
 
