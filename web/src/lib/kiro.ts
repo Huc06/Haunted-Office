@@ -30,10 +30,26 @@ async function listDir(dir: string): Promise<{ name: string; isDir: boolean }[]>
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/**
+ * Read a text file only if its real path (after following symlinks) is inside the repo.
+ * A symlink in .kiro/ must not let the page show files from elsewhere on the machine.
+ */
+export async function readInsideRepo(file: string, root = repoRoot()): Promise<string | null> {
+  try {
+    const [realRoot, realFile] = await Promise.all([fs.realpath(root), fs.realpath(file)]);
+    if (!realFile.startsWith(realRoot + path.sep)) return null;
+    const stat = await fs.stat(realFile);
+    if (!stat.isFile()) return null;
+    return await fs.readFile(realFile, "utf8");
+  } catch {
+    return null;
+  }
+}
+
 /** First non-empty lines of a file, with their real 1-based line numbers. */
 async function excerpt(file: string): Promise<KiroLine[]> {
-  if (!(await exists(file))) return [];
-  const text = await fs.readFile(file, "utf8");
+  const text = await readInsideRepo(file);
+  if (text === null) return [];
   const out: KiroLine[] = [];
   text.split("\n").forEach((raw, i) => {
     const t = raw.trim();
@@ -89,8 +105,8 @@ async function folderItems(
 /** One pier per server entry in .kiro/settings/mcp.json. */
 async function mcpItems(root: string): Promise<KiroItem[]> {
   const file = path.join(root, ".kiro", "settings", "mcp.json");
-  if (!(await exists(file))) return [];
-  const text = await fs.readFile(file, "utf8");
+  const text = await readInsideRepo(file, root);
+  if (text === null) return [];
   let servers: Record<string, unknown> = {};
   try {
     servers = (JSON.parse(text) as { mcpServers?: Record<string, unknown> }).mcpServers ?? {};

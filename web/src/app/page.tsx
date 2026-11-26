@@ -1,9 +1,8 @@
-import { promises as fs } from "fs";
 import path from "path";
 import CityApp from "@/components/CityApp";
 import ghostsData from "@/data/ghosts.mock.json";
 import type { Ghost, SourceLine } from "@/lib/ghost";
-import { repoRoot, scanKiro } from "@/lib/kiro";
+import { readInsideRepo, repoRoot, scanKiro } from "@/lib/kiro";
 
 // Read .kiro/ on every request so the city matches the files on disk.
 export const dynamic = "force-dynamic";
@@ -15,16 +14,8 @@ async function resolveSources(ghosts: Ghost[], root: string): Promise<Record<str
     const m = /^(.*):(\d+)$/.exec(g.source);
     let text: string | null = null;
     if (m) {
-      const file = path.resolve(root, m[1]);
-      // Only read inside the repo.
-      if (file.startsWith(root + path.sep)) {
-        try {
-          const lines = (await fs.readFile(file, "utf8")).split("\n");
-          text = lines[Number(m[2]) - 1]?.trim() ?? null;
-        } catch {
-          text = null;
-        }
-      }
+      const content = await readInsideRepo(path.resolve(root, m[1]), root);
+      text = content?.split("\n")[Number(m[2]) - 1]?.trim() ?? null;
     }
     out[g.id] = { text };
   }
