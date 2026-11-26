@@ -1,12 +1,19 @@
 # web
 
-The haunted city. See `.kiro/specs/haunted-city/design.md`.
+The haunted city. See `.kiro/specs/haunted-city/design.md` (section "City layout").
 
-First slice: one building and four ghosts from `src/data/ghosts.mock.json`. Click a ghost to see its source, evidence, surface, session and status. No server call yet.
+- Buildings come from the repo's real `.kiro/` folder, read on the server for each request (`src/lib/kiro.ts`). A district with no files is an empty lot.
+- Ghosts come from `src/data/ghosts.mock.json` until the MCP server exists. The server reads the text at each ghost's `source` line.
+- Approve, exorcise, bury and revive work as a local preview: state lives in the open tab only and resets on reload. Spec task 6 connects them to the MCP server.
+- The scene uses React Three Fiber and drei. Meshes, textures and sounds are generated in code (`src/city/`).
 
 ## Run
-Install dependencies, then start the Next.js dev server with the `dev` script in `package.json`.
+```
+npm install
+npm run dev
+```
+Open http://localhost:3000. The app reads `../.kiro/` by default. Set `KIRO_REPO_ROOT` to point it at another repo.
 
-Not yet verified: this scaffold was written in a sandbox where npm is blocked, so it has not been installed or built. Pinned versions come from npm as of 2026-11-17. Install locally, confirm the versions resolve, and commit `package-lock.json`.
+Checked on 2026-11-27: the pinned versions in `package.json` install from npm, `npm run build` passes, and `package-lock.json` is committed.
 
-Mock data: `decisions.md` does not exist yet (spec task 4 creates it). Other `source` values point at real lines in the current repo.
+Mock data: `.kiro/steering/decisions.md` does not exist yet (spec task 4 creates it), so ghost g-001 waits at the Gate. The other `source` values point at real lines in the repo.
