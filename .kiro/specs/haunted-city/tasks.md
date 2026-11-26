@@ -1,10 +1,24 @@
 # Tasks: Haunted city
 
-- [ ] 1. Scaffold `web/` (Next.js, TypeScript, R3F) with one building and four mock ghosts (covers req 7, 8, 11). Confirm pinned versions on first local install.
+- [ ] 1. Build the `web/` first slice.
+  - [ ] 1.1 Scaffold a Next.js, TypeScript and R3F application. (covers req 11)
+  - [ ] 1.2 Confirm exact pinned dependency versions on first local install and commit the lockfile. (covers req 11)
+  - [ ] 1.3 Draw one procedural toy building and four mock ghost markers. (covers req 8)
+  - [ ] 1.4 Show the selected ghost's source, evidence, surface, session and status in the inspector. (covers req 8)
+  - [ ] 1.5 Keep camera, selection and animation state in memory only. (covers req 11)
+  - [ ] 1.6 Label approve, exorcise, bury and revive as local preview actions that make no server call or persistent write. (covers req 14)
+  - [ ] 1.7 Require a non-empty reason before showing a local-preview burial result. (covers req 15)
 - [ ] 2. Ghost schema and store in `server/`, with property-based tests (covers req 2, 3, 10).
 - [ ] 3. MCP server with `list_ghosts`, `resolve_ghost`, `check_approval`, `record_decision` (covers req 5, 6).
 - [ ] 4. Decision guard hook and `decisions.md` (covers req 1, 2, 12).
-- [ ] 5. City reads real `.kiro/` items and draws one building each (covers req 7).
+- [ ] 5. Build the real-item city after task 1.
+  - [ ] 5.1 Add a server-only `.kiro/` reader that resolves each candidate path and excludes paths outside the real repository root. (covers req 13)
+  - [ ] 5.2 Derive each discovered item's district and building unit from the City layout map. (covers req 7)
+  - [ ] 5.3 Render exactly one building for every derived item and no other building. (covers req 7)
+  - [ ] 5.4 Render districts with no derived item as empty lots. (covers req 7)
+  - [ ] 5.5 Show each open ghost above its discovered building. (covers req 16)
+  - [ ] 5.6 Show each open ghost with no discovered building at the Gate. (covers req 17)
+  - [ ] 5.7 Show each buried ghost in the Graveyard. (covers req 18)
 - [ ] 6. City actions call the MCP server (covers req 9).
 - [ ] 7. Stale spec task ghosts (covers req 4).
 - [ ] 8. Four crew agents with their own steering.

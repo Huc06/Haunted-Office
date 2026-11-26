@@ -21,3 +21,9 @@
 10. WHEN a ghost is buried, THE system SHALL store the ghost and the reason in our own store.
 11. THE system SHALL NOT store ephemeral UI state (positions, animations, camera).
 12. WHERE the server is unreachable, THE hook SHALL report that clearly. Open decision: fail open or fail closed.
+13. WHEN the web city reads a `.kiro/` item, THE server-side reader SHALL resolve its real path and exclude it if the path is outside the repository root.
+14. WHERE the MCP server is not available, THE web city SHALL run each ghost action as a labelled, non-persistent local preview.
+15. WHEN a user buries a ghost in local preview, THE web city SHALL require a non-empty reason before showing the result.
+16. WHEN the web city renders an open ghost whose `building` names a discovered building, THE web city SHALL show the ghost above that building.
+17. WHEN the web city renders an open ghost whose `building` does not name a discovered building, THE web city SHALL show the ghost at the Gate.
+18. WHEN the web city renders a buried ghost, THE web city SHALL show the ghost in the Graveyard.
