@@ -1,12 +1,29 @@
-# web
+# Haunted Office web
 
-The haunted city. See `.kiro/specs/haunted-city/design.md`.
+The Next.js city for Haunted Office. It renders a procedural React Three Fiber toy city from real `.kiro/` files discovered on the Next.js server.
 
-First slice: one building and four ghosts from `src/data/ghosts.mock.json`. Click a ghost to see its source, evidence, surface, session and status. No server call yet.
+## Run locally
 
-## Run
-Install dependencies, then start the Next.js dev server with the `dev` script in `package.json`.
+```sh
+cd web
+npm install
+npm run dev
+```
 
-Not yet verified: this scaffold was written in a sandbox where npm is blocked, so it has not been installed or built. Pinned versions come from npm as of 2026-11-17. Install locally, confirm the versions resolve, and commit `package-lock.json`.
+Open [http://localhost:3000](http://localhost:3000). Use `npm run build` for the production build, then `npm start` to serve it.
 
-Mock data: `decisions.md` does not exist yet (spec task 4 creates it). Other `source` values point at real lines in the current repo.
+## What is real
+
+- `src/lib/city-reader.ts` discovers the repository's `.kiro/` items on the server. It resolves the repository root and each candidate's real path before reading it, and ignores a symlink that escapes the repository.
+- The city has a district for every unit defined in the City layout. A building only appears when its source item exists: immediate spec directories, skills with `SKILL.md`, steering files, declared hook entries, MCP entries, agent files, and workflow files.
+- The browser receives derived building data only. It never reads the filesystem.
+- Ghost citations in `src/data/ghosts.mock.json` point to current repository lines. A ghost whose building does not exist waits at the Gate. Buried ghosts appear in the Graveyard.
+
+## What is mock or local-only
+
+- Ghost records come from `src/data/ghosts.mock.json` until the MCP server is implemented.
+- Approve, exorcise, bury, and revive are labelled **Local preview**. They change React state only, make no network request or persistent write, and reset on reload. Burial requires a reason.
+- The Keeper's log records only those in-memory preview actions.
+- Camera focus, selection, animations, and sound mute state remain in memory. Web Audio tones are generated after a user gesture; there are no audio assets.
+
+Crew figures appear in the Plaza only when matching real agent definitions exist under `.kiro/agents/`; task 8 adds those definitions.

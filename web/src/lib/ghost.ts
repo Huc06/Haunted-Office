@@ -16,3 +16,14 @@ export interface Ghost {
   actions: GhostAction[];
   reason?: string;
 }
+
+/**
+ * Keeps the action policy in one place for both initial and preview state.
+ * Stale-task ghosts do not represent a decision, so they cannot be approved.
+ */
+export function actionsForGhost(type: GhostType, status: GhostStatus): GhostAction[] {
+  if (status !== "open") return ["revive"];
+  return type === "decision"
+    ? ["approve", "exorcise", "bury"]
+    : ["exorcise", "bury"];
+}
