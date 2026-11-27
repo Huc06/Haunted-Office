@@ -1,6 +1,6 @@
 # Haunted Office server
 
-With the hook in `.kiro/hooks/`, Kiro write and shell tools in this repository are blocked unless `HAUNTED_OFFICE_MCP_URL` and `HAUNTED_OFFICE_TOKEN` point at a running server, or `HAUNTED_OFFICE_GUARD_FAIL_OPEN=1` is set for local work.
+With the hook in `.kiro/hooks/`, Kiro tools in this repository are checked against recorded decisions. The guard immediately allows only its explicit read-only tool list; all other tools require a running `HAUNTED_OFFICE_MCP_URL` and `HAUNTED_OFFICE_TOKEN` server unless fail-open applies to an unreachable or timed-out server.
 
 The Node 22 server stores shared Ghosts and recorded decisions in one atomic JSON snapshot. It exposes the four shared-state tools through a bearer-authenticated Streamable HTTP MCP endpoint:
 
@@ -57,7 +57,9 @@ Kiro runs the repository-root PreToolUse hook through this script:
 npm run decision-guard
 ```
 
-The script reads one hook JSON payload from standard input. It calls `check_approval` with the token only in the bearer Authorization header. A matched decision writes its reason and ghost ID, then exits 2. A non-match exits 0. A server failure, error response, or five-second timeout fails closed with exit 2. Set `HAUNTED_OFFICE_GUARD_FAIL_OPEN=1` only for local work or demos to allow the action with a warning.
+The script reads one hook JSON payload from standard input. It immediately allows its short explicit read-only list (`fs_read`, `read_file`, `grep`, `grep_search`, `glob`, `file_search`, `read`, `ls`, and `list_directory`) without calling the server. Every other tool is checked with `check_approval`, with the token only in the bearer Authorization header. A matched decision writes its reason and ghost ID, then exits 2. A non-match exits 0. A server failure, malformed response, MCP error result, or five-second timeout fails closed with exit 2. Set `HAUNTED_OFFICE_GUARD_FAIL_OPEN=1` only for local work or demos to allow an unreachable or timed-out server with a warning; it never allows configuration errors, malformed/error responses, or MCP `isError` results.
+
+The guard also protects its own controls. Without an explicit maintenance override, it blocks any tool path or shell command that targets `.kiro/hooks/**`, `.kiro/steering/decisions.md`, `server/package.json`, `server/package-lock.json`, `server/src/decision-guard.ts`, `server/src/mcp-client.ts`, `server/src/decision-file.ts`, or any `.npmrc`. Path checks resolve relative segments and existing symlinks from the repository root; shell checks recognize the same paths with either separator. Set `HAUNTED_OFFICE_GUARD_MAINTENANCE=1` in the hook process environment only for deliberate guard maintenance. That override allows a protected action and prints that self-protection is disabled.
 
 ## Kiro remote configuration
 

@@ -311,7 +311,7 @@ test("fails closed for malformed payloads and guard failures", async () => {
   }, async ({ endpoint }) => {
     const output: string[] = [];
     assert.equal(await runDecisionGuard(hookPayload, environment(endpoint), { write: (message) => output.push(message) }), 2);
-    assert.match(output.join(""), /guard server unreachable/i);
+    assert.match(output.join(""), /configuration or response/i);
   });
 
   await withMcpStub(() => undefined, async ({ endpoint }) => {
@@ -324,21 +324,12 @@ test("fails closed for malformed payloads and guard failures", async () => {
   });
 });
 
-test("warns and allows unreachable, error, and timeout failures when fail-open is set", async () => {
+test("fail-open allows only unreachable and timeout failures", async () => {
   const unavailable = await unavailableEndpoint();
   const failOpen = { HAUNTED_OFFICE_GUARD_FAIL_OPEN: "1" };
   const unreachableOutput: string[] = [];
   assert.equal(await runDecisionGuard(hookPayload, environment(unavailable, failOpen), { write: (message) => unreachableOutput.push(message) }), 0);
   assert.match(unreachableOutput.join(""), /fail.open/i);
-
-  await withMcpStub((_request, response) => {
-    response.writeHead(500);
-    response.end();
-  }, async ({ endpoint }) => {
-    const output: string[] = [];
-    assert.equal(await runDecisionGuard(hookPayload, environment(endpoint, failOpen), { write: (message) => output.push(message) }), 0);
-    assert.match(output.join(""), /fail.open/i);
-  });
 
   await withMcpStub(() => undefined, async ({ endpoint }) => {
     const output: string[] = [];
@@ -348,6 +339,117 @@ test("warns and allows unreachable, error, and timeout failures when fail-open i
     );
     assert.match(output.join(""), /fail.open/i);
   });
+});
+
+test("fail-open still blocks configuration, malformed, and error MCP responses", async () => {
+  const failOpen = { HAUNTED_OFFICE_GUARD_FAIL_OPEN: "1" };
+  const configurationOutput: string[] = [];
+  assert.equal(
+    await runDecisionGuard(hookPayload, environment("", failOpen), { write: (message) => configurationOutput.push(message) }),
+    2,
+  );
+  assert.match(configurationOutput.join(""), /configuration or response/i);
+
+  await withMcpStub((_request, response) => {
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end("not JSON");
+  }, async ({ endpoint }) => {
+    const output: string[] = [];
+    assert.equal(await runDecisionGuard(hookPayload, environment(endpoint, failOpen), { write: (message) => output.push(message) }), 2);
+    assert.match(output.join(""), /configuration or response/i);
+  });
+
+  await withMcpStub((_request, response) => {
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      result: { isError: true, content: [{ type: "text", text: "tool failed" }] },
+    }));
+  }, async ({ endpoint }) => {
+    const output: string[] = [];
+    assert.equal(await runDecisionGuard(hookPayload, environment(endpoint, failOpen), { write: (message) => output.push(message) }), 2);
+    assert.match(output.join(""), /configuration or response/i);
+  });
+});
+
+test("skips the server for known read-only tools", async () => {
+  await withMcpStub((_request, response) => sendToolResult(response, { matched: true }), async ({ endpoint, requests }) => {
+    const payload = JSON.stringify({
+      toolName: "read_file",
+      toolInput: { path: ".kiro/steering/decisions.md" },
+    });
+    assert.equal(await runDecisionGuard(payload, environment(endpoint)), 0);
+    assert.deepEqual(requests, []);
+  });
+});
+
+test("checks unknown tools by default", async () => {
+  await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+    const payload = JSON.stringify({
+      toolName: "mcp__other_server__write_note",
+      toolInput: { note: "ordinary action" },
+    });
+    assert.equal(await runDecisionGuard(payload, environment(endpoint)), 0);
+    assert.equal(requests.length, 1);
+  });
+});
+
+test("blocks protected write paths after normalizing relative and alternate separators", async () => {
+  await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+    const protectedInputs = [
+      { toolName: "fs_write", toolInput: { path: ".kiro/hooks/decision-guard.json" } },
+      { toolName: "delete_file", toolInput: { targetFile: "./.kiro/hooks/decision-guard.json" } },
+      { toolName: "move_file", toolInput: { destination: "server/../.kiro/hooks/decision-guard.json" } },
+      { toolName: "fs_write", toolInput: { path: ".kiro\\hooks\\decision-guard.json" } },
+      { toolName: "fs_write", toolInput: { path: "server/../server/src/decision-guard.ts" } },
+      { toolName: "fs_write", toolInput: { path: "server/.npmrc" } },
+    ];
+
+    for (const payload of protectedInputs) {
+      const output: string[] = [];
+      assert.equal(
+        await runDecisionGuard(JSON.stringify(payload), environment(endpoint), { write: (message) => output.push(message) }),
+        2,
+      );
+      assert.match(output.join(""), /self-protection/i);
+    }
+    assert.deepEqual(requests, []);
+  });
+});
+
+test("blocks shell commands that mention protected paths", async () => {
+  await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+    for (const command of [
+      "echo x >> .kiro/hooks/decision-guard.json",
+      "echo x >> ./.kiro/hooks/decision-guard.json",
+      "echo x >> server/../.kiro/hooks/decision-guard.json",
+      "echo x >> .kiro\\hooks\\decision-guard.json",
+      "npm config set userconfig server/.npmrc",
+    ]) {
+      const output: string[] = [];
+      assert.equal(
+        await runDecisionGuard(JSON.stringify({ toolName: "execute_bash", toolInput: { command } }), environment(endpoint), { write: (message) => output.push(message) }),
+        2,
+      );
+      assert.match(output.join(""), /self-protection/i);
+    }
+    assert.deepEqual(requests, []);
+  });
+});
+
+test("maintenance mode bypasses self-protection with a clear warning", async () => {
+  const unavailable = await unavailableEndpoint();
+  const output: string[] = [];
+  const payload = JSON.stringify({
+    toolName: "fs_write",
+    toolInput: { path: ".kiro/hooks/decision-guard.json" },
+  });
+  assert.equal(
+    await runDecisionGuard(payload, environment(unavailable, { HAUNTED_OFFICE_GUARD_MAINTENANCE: "1" }), { write: (message) => output.push(message) }),
+    0,
+  );
+  assert.match(output.join(""), /self-protection is disabled/i);
 });
 
 test("never writes the bearer token, including a server response that reflects it", async () => {

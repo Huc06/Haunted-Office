@@ -59,6 +59,10 @@ Incremental implementation plan for the Haunted city.
   - [x] 4.9 Keep the bearer token only in the MCP Authorization header and exclude it from output and filesystem writes. (covers req 80)
   - [x] 4.10 Add required `node:test` coverage for matching output and fail-closed, fail-open, timeout, error, and unreachable-server behavior. (covers reqs 1, 2, 12, 77, 78, 79)
   - [x] 4.11 Add required `node:test` coverage that hook output never discloses the bearer token. (covers req 80)
+  - [x] 4.12 Restrict fail-open to connection failures and timeouts; fail closed for configuration, malformed/error, and `isError` MCP results. (covers reqs 12, 79, 81)
+  - [x] 4.13 Match every PreToolUse tool, bypass only the explicit read-only list locally, and send all other tools to the guard server. (covers reqs 74, 82)
+  - [x] 4.14 Add self-protection for guard files, decision sources, manifests, implementation files, and `.npmrc`, with normalized path, symlink, separator, and shell-command checks plus a hook-environment maintenance override. (covers reqs 83, 84)
+  - [x] 4.15 Add required `node:test` coverage for narrowed fail-open, read-only bypass, unknown tools, normalized protected paths, shell commands, and maintenance mode. (covers reqs 81, 82, 83, 84)
 - [x] 5. Build the real-item city after task 1.
   - [x] 5.1 Add a server-only `.kiro/` reader that resolves each candidate path and excludes paths outside the real repository root. (covers req 13)
   - [x] 5.2 Derive each discovered item's district and building unit from the City layout map. (covers req 7)

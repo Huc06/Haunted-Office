@@ -4,8 +4,8 @@
     {
       "name": "Guard recorded decisions",
       "trigger": "PreToolUse",
-      "description": "Block write and shell actions that conflict with recorded decisions.",
-      "matcher": "^(fs_write|str_replace|fs_append|execute_bash)$",
+      "description": "Block unapproved actions and protect the guard configuration.",
+      "matcher": ".*",
       "action": {
         "type": "command",
         "command": "npm --prefix server run decision-guard",
