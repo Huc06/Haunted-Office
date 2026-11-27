@@ -37,6 +37,15 @@ The MCP tools use JSON inputs and outputs:
 
 All tools return the HTTP authentication failure above before tool-specific errors. `resolve_ghost` uses the shared store, so a completed transition has the same status for every surface. The decision tools establish the contract for later `decisions.md` and hook work. Task 3 does not add that hook or the file.
 
+## City actions through MCP
+The browser never receives `HAUNTED_OFFICE_MCP_URL` or `HAUNTED_OFFICE_TOKEN`. A server-only Next.js module, called only by route handlers or Server Actions, uses those environment variables to invoke the MCP endpoint. Browser responses omit both credentials.
+
+When MCP access is configured and reachable, the server-side city data path calls `list_ghosts` and renders its returned records. Approve, exorcise, bury, and revive are labelled as real actions and invoke `resolve_ghost` with the selected Ghost ID, action, and, for burial, the reason. A local pre-call check rejects an empty or whitespace-only burial reason and shows validation feedback without invoking MCP. After a successful resolution, the server refreshes through `list_ghosts` and the city renders the returned Ghost records.
+
+When MCP access is unconfigured or unreachable before Ghost records are received, the city uses fallback mock Ghost records. Every action is labelled **local preview**, the city shows an availability notice stating only that MCP is not configured or unreachable, and no credential details appear in the UI. If `list_ghosts` or `resolve_ghost` fails after records have already been received, the city retains those records and shows the resolution error in the Inspector without changing the affected Ghost.
+
+`Rescan .kiro` refreshes server Ghost records through the same server-side `list_ghosts` path. Selection, action progress, animation, availability notice, and Inspector error state remain ephemeral browser memory.
+
 ## Decision guard
 Task 4 builds on the `record_decision` and `check_approval` MCP tools from task 3. `.kiro/steering/decisions.md` documents one guarded decision per non-comment line in the simple `guard | reason` format. Its first decision is `better-sqlite3 | Do not add a database dependency to the local build.` Each decision source is its own line in that file.
 
