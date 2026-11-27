@@ -20,6 +20,12 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 - **Constant-Time Comparison**: a credential comparison whose duration does not vary with matching credential prefixes.
 - **Recorded Decision**: a decision stored by `record_decision` with a source.
 - **Proposed Tool Action**: the tool name and input submitted to `check_approval`.
+- **Decision File**: `.kiro/steering/decisions.md`, a line-based list of guarded decisions.
+- **Decision Synchronizer**: the component that records Decision File lines through `record_decision`.
+- **Guard Hook**: the Node PreToolUse hook that checks proposed write and shell actions.
+- **Tool Payload**: the PreToolUse request JSON read from standard input.
+- **Guard Server**: the MCP Endpoint contacted by the Guard Hook.
+- **Guard Fail-open Setting**: the `HAUNTED_OFFICE_GUARD_FAIL_OPEN` environment variable.
 
 ## Requirements
 
@@ -34,7 +40,7 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 9. THE web city SHALL let a user approve, exorcise, bury or revive a ghost by calling the MCP server tools.
 10. WHEN a ghost is buried, THE system SHALL store the ghost and the reason in our own store.
 11. THE system SHALL NOT store ephemeral UI state (positions, animations, camera).
-12. WHERE the server is unreachable, THE hook SHALL report that clearly. Open decision: fail open or fail closed.
+12. WHEN the Guard Server is unreachable, exceeds a five-second response limit, or returns an error, THE Guard Hook SHALL block the action with exit code 2 and print that the guard server could not be reached.
 13. WHEN the web city reads a `.kiro/` item, THE server-side reader SHALL resolve its real path and exclude it if the path is outside the repository root.
 14. WHERE the MCP server is not available, THE web city SHALL run each ghost action as a labelled, non-persistent local preview.
 15. WHEN a user buries a ghost in local preview, THE web city SHALL require a non-empty reason before showing the result.
@@ -95,3 +101,15 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 67. WHEN `check_approval` evaluates a Proposed Tool Action, THE MCP Server SHALL match the normalized guard against the tool name, each recursively collected primitive input value and object key, and all recursively collected input values joined by spaces without serializing the input as JSON.
 68. IF `check_approval` receives input deeper than 32 levels or containing more than 10,000 collected values, THEN THE MCP Server SHALL return a validation error without reporting a non-match.
 69. IF a Recorded Decision guard has fewer than three characters after normalization, THEN THE MCP Server SHALL reject it with a validation error.
+
+70. THE Decision File SHALL document each decision as one `guard | reason` line with a non-empty guard and reason.
+71. WHEN the Decision Synchronizer reads a Decision File line, THE Decision Synchronizer SHALL call `record_decision` with the line guard, line reason, and `.kiro/steering/decisions.md:<line number>` as the source.
+72. WHEN the Decision Synchronizer synchronizes an unchanged Decision File line again, THE Decision Synchronizer SHALL retain exactly one Recorded Decision with that line source.
+73. THE Decision File SHALL include `better-sqlite3 | Local builds have no new database dependency.` as a guarded existing-steering decision.
+74. WHEN a write or shell tool is proposed, THE Guard Hook SHALL run as a Node PreToolUse hook.
+75. WHEN the Guard Hook runs, THE Guard Hook SHALL read the Tool Payload as JSON from standard input.
+76. WHEN the Guard Hook receives a valid Tool Payload, THE Guard Hook SHALL call `check_approval` at `HAUNTED_OFFICE_MCP_URL` using the Bearer Token from `HAUNTED_OFFICE_TOKEN`.
+77. WHEN `check_approval` reports a match, THE Guard Hook SHALL block the action with exit code 2 and print the returned reason and ghost ID.
+78. WHEN `check_approval` reports no match, THE Guard Hook SHALL exit with code 0.
+79. WHERE the Guard Fail-open Setting equals `1`, WHEN the Guard Server is unreachable, exceeds a five-second response limit, or returns an error, THE Guard Hook SHALL exit with code 0 and print a clear fail-open warning.
+80. THE Guard Hook SHALL use the Bearer Token only in the Guard Server request Authorization header and exclude the Bearer Token from output and filesystem writes.

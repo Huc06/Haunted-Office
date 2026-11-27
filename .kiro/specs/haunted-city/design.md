@@ -37,6 +37,17 @@ The MCP tools use JSON inputs and outputs:
 
 All tools return the HTTP authentication failure above before tool-specific errors. `resolve_ghost` uses the shared store, so a completed transition has the same status for every surface. The decision tools establish the contract for later `decisions.md` and hook work. Task 3 does not add that hook or the file.
 
+## Decision guard
+Task 4 builds on the `record_decision` and `check_approval` MCP tools from task 3. `.kiro/steering/decisions.md` documents one guarded decision per non-comment line in the simple `guard | reason` format. Its first decision is `better-sqlite3 | Do not add a database dependency to the local build.` Each decision source is its own line in that file.
+
+A small server-side synchronizer parses non-comment decision lines and calls `record_decision` with the guard, reason, and source `.kiro/steering/decisions.md:<line>`. Before recording, it lists or otherwise inspects recorded decisions and skips an entry with the same guard and source, so re-syncing an unchanged line retains exactly one recorded decision.
+
+`.kiro/hooks/decision-guard.json` uses Kiro’s documented v1 hook JSON format. It declares a command `PreToolUse` hook whose matcher covers write and shell tools and launches a small Node script in `server/`; it has no `curl` dependency. The script reads the hook JSON payload from standard input, derives `toolName`, `toolInput`, `surface`, and `session`, and invokes remote `check_approval` at `HAUNTED_OFFICE_MCP_URL` with `HAUNTED_OFFICE_TOKEN` solely in the bearer `Authorization` header. A matching response exits 2 and prints the returned reason and ghost ID. A non-match exits 0.
+
+The request has a five-second timeout. Unreachable servers, timeouts, and error responses fail closed by default: the script exits 2 and prints a clear guard-server-unreachable message. `HAUNTED_OFFICE_GUARD_FAIL_OPEN=1` allows local work and demos to exit 0 with a clear fail-open warning. Neither script persists, logs, or prints the token.
+
+The documented command-hook JSON envelope and `PreToolUse` trigger are known. The exact payload field names for Kiro’s tool input, surface, and session, and the matcher’s precise tool-name pattern, remain implementation-time uncertainties; the task must confirm them against the hook payload while retaining the stated write-and-shell scope.
+
 ## Error Handling
 The store rejects an invalid source or unsupported transition without replacing the JSON file. A bury request without a non-empty reason is rejected without changing the Ghost record.
 

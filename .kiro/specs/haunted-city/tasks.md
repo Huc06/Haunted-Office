@@ -47,7 +47,18 @@ Incremental implementation plan for the Haunted city.
   - [x] 3.14 Add `node:test` endpoint tests and `fast-check` properties that every missing or invalid bearer token returns HTTP 401 before any tool runs. (covers req 57)
   - [x] 3.15 Add `node:test` endpoint tests and `fast-check` properties that invalid `resolve_ghost` input, including an empty burial reason, returns a validation error without changing the stored Ghost record. (covers req 49)
   - [x] 3.16 Add `node:test` endpoint tests and `fast-check` properties that invalid `record_decision` source input returns a validation error without changing stored Recorded Decisions. (covers req 65)
-- [ ] 4. Decision guard hook and `decisions.md` (covers req 1, 2, 12).
+- [ ] 4. Build the decision guard hook and decision file.
+  - [ ] 4.1 Add `.kiro/steering/decisions.md` and parse non-comment `guard | reason` lines, including the initial `better-sqlite3` decision. (covers reqs 70, 73)
+  - [ ] 4.2 Add required `node:test` and `fast-check` tests for valid and invalid decision lines. (covers req 70)
+  - [ ] 4.3 Add a decision synchronizer that records `.kiro/steering/decisions.md:<line>` sources and skips existing matching guard/source records. (covers reqs 71, 72)
+  - [ ] 4.4 Add required `node:test` and `fast-check` tests for idempotent decision-sync inputs. (covers reqs 71, 72)
+  - [ ] 4.5 Add an MCP client that calls `check_approval` using `HAUNTED_OFFICE_MCP_URL` and `HAUNTED_OFFICE_TOKEN`. (covers req 76)
+  - [ ] 4.6 Add the Kiro v1 `PreToolUse` command hook for write and shell tools. (covers req 74)
+  - [ ] 4.7 Read the hook stdin JSON payload and exit 2 with the returned reason and ghost ID for a match; otherwise exit 0. (covers reqs 1, 2, 75, 77, 78)
+  - [ ] 4.8 Fail closed for an unreachable server, timeout, or error; allow fail-open only when `HAUNTED_OFFICE_GUARD_FAIL_OPEN=1`. (covers reqs 12, 79)
+  - [ ] 4.9 Keep the bearer token only in the MCP Authorization header and exclude it from output and filesystem writes. (covers req 80)
+  - [ ] 4.10 Add required `node:test` coverage for matching output and fail-closed, fail-open, timeout, error, and unreachable-server behavior. (covers reqs 1, 2, 12, 77, 78, 79)
+  - [ ] 4.11 Add required `node:test` coverage that hook output never discloses the bearer token. (covers req 80)
 - [x] 5. Build the real-item city after task 1.
   - [x] 5.1 Add a server-only `.kiro/` reader that resolves each candidate path and excludes paths outside the real repository root. (covers req 13)
   - [x] 5.2 Derive each discovered item's district and building unit from the City layout map. (covers req 7)
@@ -120,36 +131,46 @@ Incremental implementation plan for the Haunted city.
     { "id": 21, "tasks": ["3.14"] },
     { "id": 22, "tasks": ["3.15"] },
     { "id": 23, "tasks": ["3.16"] },
-    { "id": 24, "tasks": ["4"] },
-    { "id": 25, "tasks": ["6"] },
-    { "id": 26, "tasks": ["7"] },
-    { "id": 27, "tasks": ["8"] },
-    { "id": 28, "tasks": ["9"] },
-    { "id": 29, "tasks": ["10"] },
-    { "id": 30, "tasks": ["11.1"] },
-    { "id": 31, "tasks": ["11.2"] },
-    { "id": 32, "tasks": ["11.3"] },
-    { "id": 33, "tasks": ["11.4"] },
-    { "id": 34, "tasks": ["11.5"] },
-    { "id": 35, "tasks": ["11.6"] },
-    { "id": 36, "tasks": ["11.7"] },
-    { "id": 37, "tasks": ["11.8"] },
-    { "id": 38, "tasks": ["11.9"] },
-    { "id": 39, "tasks": ["11.10"] },
-    { "id": 40, "tasks": ["11.11"] },
-    { "id": 41, "tasks": ["11.12"] },
-    { "id": 42, "tasks": ["11.13"] },
-    { "id": 43, "tasks": ["11.14"] },
-    { "id": 44, "tasks": ["11.15"] },
-    { "id": 45, "tasks": ["11.16"] },
-    { "id": 46, "tasks": ["11.17"] },
-    { "id": 47, "tasks": ["11.18"] },
-    { "id": 48, "tasks": ["11.19"] },
-    { "id": 49, "tasks": ["11.20"] },
-    { "id": 50, "tasks": ["11.21"] },
-    { "id": 51, "tasks": ["11.22"] },
-    { "id": 52, "tasks": ["11.23"] },
-    { "id": 53, "tasks": ["11.24"] }
+    { "id": 24, "tasks": ["4.1"] },
+    { "id": 25, "tasks": ["4.2"] },
+    { "id": 26, "tasks": ["4.3"] },
+    { "id": 27, "tasks": ["4.4"] },
+    { "id": 28, "tasks": ["4.5"] },
+    { "id": 29, "tasks": ["4.6"] },
+    { "id": 30, "tasks": ["4.7"] },
+    { "id": 31, "tasks": ["4.8"] },
+    { "id": 32, "tasks": ["4.9"] },
+    { "id": 33, "tasks": ["4.10"] },
+    { "id": 34, "tasks": ["4.11"] },
+    { "id": 35, "tasks": ["6"] },
+    { "id": 36, "tasks": ["7"] },
+    { "id": 37, "tasks": ["8"] },
+    { "id": 38, "tasks": ["9"] },
+    { "id": 39, "tasks": ["10"] },
+    { "id": 40, "tasks": ["11.1"] },
+    { "id": 41, "tasks": ["11.2"] },
+    { "id": 42, "tasks": ["11.3"] },
+    { "id": 43, "tasks": ["11.4"] },
+    { "id": 44, "tasks": ["11.5"] },
+    { "id": 45, "tasks": ["11.6"] },
+    { "id": 46, "tasks": ["11.7"] },
+    { "id": 47, "tasks": ["11.8"] },
+    { "id": 48, "tasks": ["11.9"] },
+    { "id": 49, "tasks": ["11.10"] },
+    { "id": 50, "tasks": ["11.11"] },
+    { "id": 51, "tasks": ["11.12"] },
+    { "id": 52, "tasks": ["11.13"] },
+    { "id": 53, "tasks": ["11.14"] },
+    { "id": 54, "tasks": ["11.15"] },
+    { "id": 55, "tasks": ["11.16"] },
+    { "id": 56, "tasks": ["11.17"] },
+    { "id": 57, "tasks": ["11.18"] },
+    { "id": 58, "tasks": ["11.19"] },
+    { "id": 59, "tasks": ["11.20"] },
+    { "id": 60, "tasks": ["11.21"] },
+    { "id": 61, "tasks": ["11.22"] },
+    { "id": 62, "tasks": ["11.23"] },
+    { "id": 63, "tasks": ["11.24"] }
   ]
 }
 ```
