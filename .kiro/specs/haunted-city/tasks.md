@@ -63,7 +63,7 @@ Incremental implementation plan for the Haunted city.
   - [x] 4.13 Match every PreToolUse tool, bypass only the explicit read-only list locally, and send all other tools to the guard server. (covers reqs 74, 82)
   - [x] 4.14 Add self-protection for guard files, decision sources, manifests, implementation files, and `.npmrc`, with normalized path, symlink, separator, and shell-command checks plus a hook-environment maintenance override. (covers reqs 83, 84)
   - [x] 4.15 Add required `node:test` coverage for narrowed fail-open, read-only bypass, unknown tools, normalized protected paths, shell commands, and maintenance mode. (covers reqs 81, 82, 83, 84)
-  - [x] 4.16 Harden self-protection with darwin/win32 case-insensitive comparison, canonical new-path handling below symlinked parents, package infrastructure and the guard import chain. Add tests for those paths and missing-configuration fail-open behavior. (covers reqs 79, 81, 83, 84)
+  - [x] 4.16 Harden self-protection with darwin/win32 case-insensitive comparison, segment-by-segment symlink-aware path resolution including `..`, package infrastructure, and the guard import chain. Add tests for protected relative and absolute symlink traversals, normal parent traversal, shell tokens, and missing-configuration fail-open behavior. (covers reqs 79, 81, 83, 84)
 - [x] 5. Build the real-item city after task 1.
   - [x] 5.1 Add a server-only `.kiro/` reader that resolves each candidate path and excludes paths outside the real repository root. (covers req 13)
   - [x] 5.2 Derive each discovered item's district and building unit from the City layout map. (covers req 7)

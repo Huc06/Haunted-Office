@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { rm, symlink } from "node:fs/promises";
+import { mkdir, rm, symlink } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { basename, resolve } from "node:path";
 import test from "node:test";
@@ -544,6 +544,131 @@ test("blocks new files below a symlinked protected parent", async () => {
             toolName: "fs_write",
             toolInput: { path: `server/${basename(symlinkPath)}/new-guard.json` },
           }),
+          environment(endpoint),
+          { write: (message) => output.push(message) },
+        ),
+        2,
+      );
+      assert.match(output.join(""), /self-protection/i);
+      assert.deepEqual(requests, []);
+    });
+  } finally {
+    await rm(symlinkPath, { force: true });
+  }
+});
+
+test("blocks a symlink traversal whose parent resolves inside hooks", async () => {
+  const targetDirectory = resolve(process.cwd(), "../.kiro/hooks", `.decision-guard-target-${process.pid}-${Date.now()}`);
+  const symlinkPath = resolve(process.cwd(), `.decision-guard-hooks-parent-${process.pid}-${Date.now()}`);
+  await mkdir(targetDirectory);
+  await symlink(targetDirectory, symlinkPath);
+
+  try {
+    await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+      for (const toolInput of [
+        { path: `server/${basename(symlinkPath)}/../x` },
+        { command: `echo x >> server/${basename(symlinkPath)}/../x` },
+      ]) {
+        const output: string[] = [];
+        assert.equal(
+          await runDecisionGuard(
+            JSON.stringify({ toolName: toolInput.command === undefined ? "fs_write" : "execute_bash", toolInput }),
+            environment(endpoint),
+            { write: (message) => output.push(message) },
+          ),
+          2,
+        );
+        assert.match(output.join(""), /self-protection/i);
+      }
+      assert.deepEqual(requests, []);
+    });
+  } finally {
+    await rm(symlinkPath, { force: true });
+    await rm(targetDirectory, { force: true, recursive: true });
+  }
+});
+
+test("blocks a symlink traversal whose parent resolves inside server source", async () => {
+  const targetDirectory = resolve(process.cwd(), "src", `.decision-guard-target-${process.pid}-${Date.now()}`);
+  const symlinkPath = resolve(process.cwd(), `.decision-guard-source-parent-${process.pid}-${Date.now()}`);
+  await mkdir(targetDirectory);
+  await symlink(targetDirectory, symlinkPath);
+
+  try {
+    await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+      const output: string[] = [];
+      assert.equal(
+        await runDecisionGuard(
+          JSON.stringify({
+            toolName: "fs_write",
+            toolInput: { path: `server/${basename(symlinkPath)}/../decision-guard.ts` },
+          }),
+          environment(endpoint),
+          { write: (message) => output.push(message) },
+        ),
+        2,
+      );
+      assert.match(output.join(""), /self-protection/i);
+      assert.deepEqual(requests, []);
+    });
+  } finally {
+    await rm(symlinkPath, { force: true });
+    await rm(targetDirectory, { force: true, recursive: true });
+  }
+});
+
+test("allows a normal parent traversal that ends outside protected paths", async () => {
+  await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+    const output: string[] = [];
+    assert.equal(
+      await runDecisionGuard(
+        JSON.stringify({ toolName: "fs_write", toolInput: { path: "server/src/../README.md" } }),
+        environment(endpoint),
+        { write: (message) => output.push(message) },
+      ),
+      0,
+    );
+    assert.deepEqual(output, []);
+    assert.equal(requests.length, 1);
+  });
+});
+
+test("blocks an absolute symlink traversal whose parent resolves inside hooks", async () => {
+  const targetDirectory = resolve(process.cwd(), "../.kiro/hooks", `.decision-guard-target-${process.pid}-${Date.now()}`);
+  const symlinkPath = resolve(process.cwd(), `.decision-guard-absolute-${process.pid}-${Date.now()}`);
+  await mkdir(targetDirectory);
+  await symlink(targetDirectory, symlinkPath);
+
+  try {
+    await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+      const output: string[] = [];
+      assert.equal(
+        await runDecisionGuard(
+          JSON.stringify({ toolName: "fs_write", toolInput: { path: `${symlinkPath}/../x` } }),
+          environment(endpoint),
+          { write: (message) => output.push(message) },
+        ),
+        2,
+      );
+      assert.match(output.join(""), /self-protection/i);
+      assert.deepEqual(requests, []);
+    });
+  } finally {
+    await rm(symlinkPath, { force: true });
+    await rm(targetDirectory, { force: true, recursive: true });
+  }
+});
+
+test("blocks a terminal symlink to a protected decision source", async () => {
+  const symlinkPath = resolve(process.cwd(), `.decision-guard-final-${process.pid}-${Date.now()}`);
+  await symlink(resolve(process.cwd(), "../.kiro/steering/decisions.md"), symlinkPath);
+
+  try {
+    await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+      const output: string[] = [];
+      assert.equal(
+        await runDecisionGuard(
+          JSON.stringify({ toolName: "fs_write", toolInput: { path: `server/${basename(symlinkPath)}` } }),
           environment(endpoint),
           { write: (message) => output.push(message) },
         ),

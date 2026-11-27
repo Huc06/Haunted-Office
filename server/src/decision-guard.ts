@@ -1,5 +1,5 @@
 import { existsSync, realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { basename, isAbsolute, parse, relative, resolve, sep } from "node:path";
 
 import {
   createHauntedOfficeMcpClient,
@@ -106,19 +106,32 @@ function repositoryRoot(): string {
   }
 }
 
-/** Canonicalize an existing path or the nearest existing parent of a new path. */
-function realPathWithNewTail(path: string): string {
-  let existingParent = resolve(path);
-  const missingTail: string[] = [];
+/**
+ * Resolve a path as the OS does: dereference each existing prefix before
+ * processing the next segment, including `..`. After a missing prefix, no
+ * further path component can be canonicalized, so the remaining components
+ * are resolved lexically.
+ */
+function resolvePathBySegment(path: string, root: string): string {
+  const normalized = normaliseInputPath(path);
+  const absolute = isAbsolute(normalized);
+  const pathRoot = absolute ? parse(normalized).root : "";
+  const segments = (absolute ? normalized.slice(pathRoot.length) : normalized)
+    .split(sep)
+    .filter((segment) => segment.length > 0);
+  let current = absolute ? pathRoot : root;
+  let hasMissingPrefix = false;
 
-  while (!existsSync(existingParent)) {
-    const parent = dirname(existingParent);
-    if (parent === existingParent) return resolve(path);
-    missingTail.unshift(basename(existingParent));
-    existingParent = parent;
+  for (const segment of segments) {
+    if (!hasMissingPrefix && existsSync(current)) {
+      current = nativeRealPath(current);
+    } else {
+      hasMissingPrefix = true;
+    }
+    current = resolve(current, segment);
   }
 
-  return resolve(nativeRealPath(existingParent), ...missingTail);
+  return !hasMissingPrefix && existsSync(current) ? nativeRealPath(current) : current;
 }
 
 function normaliseInputPath(path: string): string {
@@ -172,9 +185,7 @@ function isProtectedRelativePath(relativePath: string, platform: NodeJS.Platform
 }
 
 function isProtectedResolvedPath(candidate: string, root: string, platform: NodeJS.Platform): boolean {
-  const normalized = normaliseInputPath(candidate);
-  const resolved = isAbsolute(normalized) ? resolve(normalized) : resolve(root, normalized);
-  const canonicalPath = realPathWithNewTail(resolved);
+  const canonicalPath = resolvePathBySegment(candidate, root);
   const relativePath = relative(root, canonicalPath).split(sep).join("/");
   const canonicalBasename = basename(canonicalPath);
 
