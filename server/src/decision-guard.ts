@@ -1,5 +1,5 @@
-import { existsSync, realpathSync } from "node:fs";
-import { basename, isAbsolute, parse, relative, resolve, sep } from "node:path";
+import { existsSync, lstatSync, readlinkSync, realpathSync, type Stats } from "node:fs";
+import { basename, dirname, isAbsolute, parse, relative, resolve, sep } from "node:path";
 
 import {
   createHauntedOfficeMcpClient,
@@ -106,32 +106,123 @@ function repositoryRoot(): string {
   }
 }
 
+const MAX_SYMLINK_HOPS = 40;
+
+type SegmentState =
+  | { kind: "entry"; stats: Stats }
+  | { kind: "missing" }
+  | { kind: "unresolved" };
+
+interface SegmentResolution {
+  path: string;
+  failsClosed: boolean;
+}
+
+function isMissingPathError(error: unknown): boolean {
+  return typeof error === "object"
+    && error !== null
+    && "code" in error
+    && ((error as NodeJS.ErrnoException).code === "ENOENT" || (error as NodeJS.ErrnoException).code === "ENOTDIR");
+}
+
+function lstatSegment(path: string): SegmentState {
+  try {
+    return { kind: "entry", stats: lstatSync(path) };
+  } catch (error) {
+    return isMissingPathError(error) ? { kind: "missing" } : { kind: "unresolved" };
+  }
+}
+
+function pathSegments(path: string): string[] {
+  return path.split(sep).filter((segment) => segment.length > 0 && segment !== ".");
+}
+
 /**
- * Resolve a path as the OS does: dereference each existing prefix before
- * processing the next segment, including `..`. After a missing prefix, no
- * further path component can be canonicalized, so the remaining components
- * are resolved lexically.
+ * Resolve every segment independently, expanding symlink targets in-place.
+ * A missing prefix followed by `..`, an unreadable path, or more than 40
+ * symlink hops is unsafe because it cannot be resolved with confidence.
  */
-function resolvePathBySegment(path: string, root: string): string {
+function resolvePathBySegment(path: string, root: string): SegmentResolution {
   const normalized = normaliseInputPath(path);
   const absolute = isAbsolute(normalized);
   const pathRoot = absolute ? parse(normalized).root : "";
-  const segments = (absolute ? normalized.slice(pathRoot.length) : normalized)
-    .split(sep)
-    .filter((segment) => segment.length > 0);
+  const pending = pathSegments(absolute ? normalized.slice(pathRoot.length) : normalized);
   let current = absolute ? pathRoot : root;
   let hasMissingPrefix = false;
+  let symlinkHops = 0;
 
-  for (const segment of segments) {
-    if (!hasMissingPrefix && existsSync(current)) {
-      current = nativeRealPath(current);
-    } else {
-      hasMissingPrefix = true;
+  while (pending.length > 0) {
+    const segment = pending.shift();
+    if (segment === undefined) break;
+
+    if (hasMissingPrefix && segment === "..") {
+      return { path: resolve(current, segment), failsClosed: true };
     }
-    current = resolve(current, segment);
+
+    if (!hasMissingPrefix) {
+      try {
+        current = nativeRealPath(current);
+      } catch {
+        return { path: current, failsClosed: true };
+      }
+    }
+
+    const candidate = resolve(current, segment);
+    const state = lstatSegment(candidate);
+    if (state.kind === "unresolved") return { path: candidate, failsClosed: true };
+    if (state.kind === "missing") {
+      hasMissingPrefix = true;
+      current = candidate;
+      continue;
+    }
+
+    if (!state.stats.isSymbolicLink()) {
+      current = candidate;
+      continue;
+    }
+
+    if (++symlinkHops > MAX_SYMLINK_HOPS) {
+      return { path: candidate, failsClosed: true };
+    }
+
+    let target: string;
+    try {
+      target = readlinkSync(candidate);
+    } catch {
+      return { path: candidate, failsClosed: true };
+    }
+
+    const normalizedTarget = normaliseInputPath(target);
+    if (isAbsolute(normalizedTarget)) {
+      current = parse(normalizedTarget).root;
+      hasMissingPrefix = false;
+      pending.unshift(...pathSegments(normalizedTarget.slice(current.length)));
+    } else {
+      current = dirname(candidate);
+      pending.unshift(...pathSegments(normalizedTarget));
+    }
   }
 
-  return !hasMissingPrefix && existsSync(current) ? nativeRealPath(current) : current;
+  return { path: current, failsClosed: false };
+}
+
+/**
+ * Preserve the previous text-first resolution as a second independent check.
+ * It resolves the nearest existing ancestor before appending the missing tail.
+ */
+function resolvePathByExistingAncestor(path: string, root: string): string {
+  const normalized = normaliseInputPath(path);
+  const textualPath = isAbsolute(normalized) ? resolve(normalized) : resolve(root, normalized);
+  let ancestor = textualPath;
+
+  while (!existsSync(ancestor)) {
+    const parent = dirname(ancestor);
+    if (parent === ancestor) return textualPath;
+    ancestor = parent;
+  }
+
+  const tail = relative(ancestor, textualPath);
+  return tail.length === 0 ? nativeRealPath(ancestor) : resolve(nativeRealPath(ancestor), tail);
 }
 
 function normaliseInputPath(path: string): string {
@@ -184,13 +275,25 @@ function isProtectedRelativePath(relativePath: string, platform: NodeJS.Platform
     || protectedFiles.includes(candidate);
 }
 
-function isProtectedResolvedPath(candidate: string, root: string, platform: NodeJS.Platform): boolean {
-  const canonicalPath = resolvePathBySegment(candidate, root);
+function isProtectedCanonicalPath(canonicalPath: string, root: string, platform: NodeJS.Platform): boolean {
   const relativePath = relative(root, canonicalPath).split(sep).join("/");
   const canonicalBasename = basename(canonicalPath);
 
   return comparablePath(canonicalBasename, platform) === ".npmrc"
     || isProtectedRelativePath(relativePath, platform);
+}
+
+function isProtectedResolvedPath(candidate: string, root: string, platform: NodeJS.Platform): boolean {
+  try {
+    const bySegment = resolvePathBySegment(candidate, root);
+    const byExistingAncestor = resolvePathByExistingAncestor(candidate, root);
+
+    return bySegment.failsClosed
+      || isProtectedCanonicalPath(bySegment.path, root, platform)
+      || isProtectedCanonicalPath(byExistingAncestor, root, platform);
+  } catch {
+    return true;
+  }
 }
 
 function commandTouchesProtectedPath(command: string, root: string, platform: NodeJS.Platform): boolean {

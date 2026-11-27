@@ -557,6 +557,94 @@ test("blocks new files below a symlinked protected parent", async () => {
   }
 });
 
+test("blocks a dangling symlink that targets a new hook file", async () => {
+  const target = resolve(process.cwd(), "../.kiro/hooks", `.decision-guard-new-${process.pid}-${Date.now()}.json`);
+  const symlinkPath = resolve(process.cwd(), `.decision-guard-dangling-${process.pid}-${Date.now()}`);
+  await symlink(target, symlinkPath);
+
+  try {
+    await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+      const output: string[] = [];
+      assert.equal(
+        await runDecisionGuard(
+          JSON.stringify({ toolName: "fs_write", toolInput: { path: `server/${basename(symlinkPath)}` } }),
+          environment(endpoint),
+          { write: (message) => output.push(message) },
+        ),
+        2,
+      );
+      assert.match(output.join(""), /self-protection/i);
+      assert.deepEqual(requests, []);
+    });
+  } finally {
+    await rm(symlinkPath, { force: true });
+  }
+});
+
+test("blocks a symlink chain longer than forty hops", async () => {
+  const prefix = `.decision-guard-chain-${process.pid}-${Date.now()}`;
+  const symlinkPaths = Array.from({ length: 41 }, (_value, index) => resolve(process.cwd(), `${prefix}-${index}`));
+  for (let index = 0; index < symlinkPaths.length; index += 1) {
+    await symlink(index === symlinkPaths.length - 1 ? `${prefix}-new-file` : basename(symlinkPaths[index + 1]), symlinkPaths[index]);
+  }
+
+  try {
+    await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+      const output: string[] = [];
+      assert.equal(
+        await runDecisionGuard(
+          JSON.stringify({ toolName: "fs_write", toolInput: { path: `server/${basename(symlinkPaths[0])}` } }),
+          environment(endpoint),
+          { write: (message) => output.push(message) },
+        ),
+        2,
+      );
+      assert.match(output.join(""), /self-protection/i);
+      assert.deepEqual(requests, []);
+    });
+  } finally {
+    await Promise.all(symlinkPaths.map((path) => rm(path, { force: true })));
+  }
+});
+
+test("blocks parent traversal after a missing prefix", async () => {
+  const missingPrefix = `.decision-guard-missing-${process.pid}-${Date.now()}`;
+  await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+    for (const path of [`${missingPrefix}/../.kiro/hooks/x`, `${missingPrefix}/../x`]) {
+      const output: string[] = [];
+      assert.equal(
+        await runDecisionGuard(
+          JSON.stringify({ toolName: "fs_write", toolInput: { path } }),
+          environment(endpoint),
+          { write: (message) => output.push(message) },
+        ),
+        2,
+      );
+      assert.match(output.join(""), /self-protection/i);
+    }
+    assert.deepEqual(requests, []);
+  });
+});
+
+test("allows writes to new files in unprotected folders", async () => {
+  const output: string[] = [];
+  await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+    assert.equal(
+      await runDecisionGuard(
+        JSON.stringify({
+          toolName: "fs_write",
+          toolInput: { path: `.decision-guard-unprotected-${process.pid}-${Date.now()}/new-file.txt` },
+        }),
+        environment(endpoint),
+        { write: (message) => output.push(message) },
+      ),
+      0,
+    );
+    assert.deepEqual(output, []);
+    assert.equal(requests.length, 1);
+  });
+});
+
 test("blocks a symlink traversal whose parent resolves inside hooks", async () => {
   const targetDirectory = resolve(process.cwd(), "../.kiro/hooks", `.decision-guard-target-${process.pid}-${Date.now()}`);
   const symlinkPath = resolve(process.cwd(), `.decision-guard-hooks-parent-${process.pid}-${Date.now()}`);
