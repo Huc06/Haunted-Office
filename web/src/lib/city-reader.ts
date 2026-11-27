@@ -136,7 +136,14 @@ export async function discoverCity(): Promise<CityData> {
     const hookConfig = safeJson(await safeFileText(root, candidate));
     if (!hookConfig) continue;
     for (const name of hookEntries(hookConfig)) {
-      buildings.push(fileBuilding(`${KIRO_DIRECTORY}/hooks/${entry.name}#${name}`, `${entry.name} · ${name}`, "guards", "hook"));
+      buildings.push(
+        fileBuilding(
+          `${KIRO_DIRECTORY}/hooks/${entry.name}#${name}`,
+          `${entry.name} · ${name}`,
+          "guards",
+          "hook",
+        ),
+      );
     }
   }
 
