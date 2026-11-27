@@ -91,3 +91,7 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 63. WHEN a client invokes `check_approval` with a Proposed Tool Action, THE MCP Server SHALL report whether the Proposed Tool Action matches a Recorded Decision.
 64. WHEN a client invokes `record_decision` with a source containing a non-empty file portion and a positive integer line portion separated by one final colon, THE MCP Server SHALL record the Recorded Decision with the source.
 65. IF a `record_decision` request has a source that lacks a non-empty file portion and a positive integer line portion separated by one final colon, THEN THE MCP Server SHALL return a validation error and leave Recorded Decisions unchanged.
+66. WHEN the MCP Server records or checks a Recorded Decision guard, THE MCP Server SHALL normalize both the guard and match candidates with Unicode NFKC, locale-independent `toLowerCase()`, and collapsed whitespace.
+67. WHEN `check_approval` evaluates a Proposed Tool Action, THE MCP Server SHALL match the normalized guard against the tool name, each recursively collected primitive input value and object key, and all recursively collected input values joined by spaces without serializing the input as JSON.
+68. IF `check_approval` receives input deeper than 32 levels or containing more than 10,000 collected values, THEN THE MCP Server SHALL return a validation error without reporting a non-match.
+69. IF a Recorded Decision guard has fewer than three characters after normalization, THEN THE MCP Server SHALL reject it with a validation error.

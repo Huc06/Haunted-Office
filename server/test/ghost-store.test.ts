@@ -354,3 +354,180 @@ test("reads version-1 snapshots with no recorded decisions and upgrades on decis
     assert.equal(persisted.decisions.length, 1);
   });
 });
+
+test("approval matching normalizes raw values without JSON escaping", async () => {
+  const cases = [
+    {
+      guard: "EDIT \"C:\\Users\\Ada\\ghost.md\"",
+      toolInput: { command: "edit \"C:\\Users\\Ada\\ghost.md\"" },
+    },
+    {
+      guard: "ＦｉＸ　Ｃａｆｅ\u0301",
+      toolInput: { command: "fix café" },
+    },
+    {
+      guard: "npm    install\tbetter-sqlite3",
+      toolInput: { command: "npm install\n better-sqlite3" },
+    },
+  ];
+
+  for (const [index, { guard, toolInput }] of cases.entries()) {
+    await withStore(async (store) => {
+      const source = `.kiro/steering/decisions.md:${index + 1}`;
+      const decision = await store.recordDecision({
+        id: `decision-${index}`,
+        guard,
+        reason: "This command needs review.",
+        source,
+        createdAt: "2026-11-27T00:00:00.000Z",
+      });
+      assert.ok(decision.normalizedGuard);
+
+      const result = await store.checkApproval({
+        toolName: "write_file",
+        toolInput,
+        surface: "cli",
+        session: "session-approval",
+      });
+
+      assert.equal(result.matched, true);
+      if (result.matched) assert.equal(result.source, source);
+    });
+  }
+});
+
+test("approval matching finds a guard split across input fields", async () => {
+  await withStore(async (store) => {
+    await store.recordDecision({
+      id: "decision-split-fields",
+      guard: "npm install better-sqlite3",
+      reason: "Native dependencies need review.",
+      source: ".kiro/steering/decisions.md:12",
+      createdAt: "2026-11-27T00:00:00.000Z",
+    });
+
+    const result = await store.checkApproval({
+      toolName: "execute_bash",
+      toolInput: { command: "npm install", package: "better-sqlite3" },
+      surface: "cli",
+      session: "session-split-fields",
+    });
+
+    assert.equal(result.matched, true);
+  });
+});
+
+test("approval matching checks tool names, object keys, numbers, and booleans", async () => {
+  const cases = [
+    { guard: "guarded_tool", toolName: "run_guarded_tool", toolInput: {} },
+    { guard: "protected-key", toolName: "execute", toolInput: { "protected-key": false } },
+    { guard: "command npm", toolName: "execute", toolInput: { command: "npm" } },
+    { guard: "123", toolName: "execute", toolInput: { count: 123 } },
+    { guard: "true", toolName: "execute", toolInput: { enabled: true } },
+  ];
+
+  for (const [index, { guard, toolName, toolInput }] of cases.entries()) {
+    await withStore(async (store) => {
+      await store.recordDecision({
+        id: `decision-primitive-${index}`,
+        guard,
+        reason: "This action needs review.",
+        source: `.kiro/steering/decisions.md:${index + 15}`,
+        createdAt: "2026-11-27T00:00:00.000Z",
+      });
+
+      const result = await store.checkApproval({
+        toolName,
+        toolInput,
+        surface: "cli",
+        session: "session-primitives",
+      });
+      assert.equal(result.matched, true);
+    });
+  }
+});
+
+test("approval matching rejects too-deep and too-large inputs without returning not matched", async () => {
+  await withStore(async (store, path) => {
+    await store.recordDecision({
+      id: "decision-limits",
+      guard: "guarded action",
+      reason: "This action needs review.",
+      source: ".kiro/steering/decisions.md:13",
+      createdAt: "2026-11-27T00:00:00.000Z",
+    });
+    const before = await readFile(path, "utf8");
+    let deepInput: unknown = "guarded action";
+    for (let level = 0; level < 33; level += 1) deepInput = [deepInput];
+
+    await assert.rejects(
+      store.checkApproval({
+        toolName: "execute_bash",
+        toolInput: deepInput,
+        surface: "cli",
+        session: "session-deep",
+      }),
+      expectStoreError("validation"),
+    );
+    assert.equal(await readFile(path, "utf8"), before);
+
+    await assert.rejects(
+      store.checkApproval({
+        toolName: "execute_bash",
+        toolInput: Array.from({ length: 10_001 }, () => "guarded action"),
+        surface: "cli",
+        session: "session-large",
+      }),
+      expectStoreError("validation"),
+    );
+    assert.equal(await readFile(path, "utf8"), before);
+  });
+});
+
+test("record_decision rejects guards shorter than three normalized characters", async () => {
+  await withStore(async (store) => {
+    await assert.rejects(
+      store.recordDecision({
+        id: "decision-short",
+        guard: "ＡＢ",
+        reason: "This must not be recorded.",
+        source: ".kiro/steering/decisions.md:14",
+        createdAt: "2026-11-27T00:00:00.000Z",
+      }),
+      expectStoreError("validation"),
+    );
+    assert.deepEqual(await store.listDecisions(), []);
+  });
+});
+
+test("property: a normalized guard embedded in a random string input is always matched", async () => {
+  await withStore(async (store) => {
+    const embeddableGuard = fc
+      .string({ minLength: 3, maxLength: 40 })
+      .filter((guard) => guard.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim().length >= 3);
+    let decisionNumber = 0;
+
+    await fc.assert(
+      fc.asyncProperty(embeddableGuard, fc.string({ maxLength: 40 }), fc.string({ maxLength: 40 }), async (guard, prefix, suffix) => {
+        const id = `decision-property-${decisionNumber}`;
+        decisionNumber += 1;
+        await store.recordDecision({
+          id,
+          guard,
+          reason: "The generated decision must match.",
+          source: `.kiro/steering/decisions.md:${decisionNumber + 20}`,
+          createdAt: "2026-11-27T00:00:00.000Z",
+        });
+
+        const result = await store.checkApproval({
+          toolName: "write_file",
+          toolInput: { generated: `${prefix}${guard}${suffix}` },
+          surface: "cli",
+          session: "session-property",
+        });
+        assert.equal(result.matched, true);
+      }),
+      { numRuns: 75 },
+    );
+  });
+});

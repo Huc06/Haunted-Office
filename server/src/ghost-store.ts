@@ -25,6 +25,9 @@ const GHOST_ACTIONS = new Set<GhostAction>([
   "bury",
   "revive",
 ]);
+const MAX_TOOL_INPUT_DEPTH = 32;
+const MAX_TOOL_INPUT_VALUES = 10_000;
+const MINIMUM_NORMALIZED_GUARD_LENGTH = 3;
 
 export type GhostStoreErrorCode = "validation" | "transition" | "not-found" | "storage";
 
@@ -41,6 +44,7 @@ export class GhostStoreError extends Error {
 export interface RecordedDecision {
   id: string;
   guard: string;
+  normalizedGuard?: string;
   reason: string;
   source: string;
   createdAt: string;
@@ -86,6 +90,70 @@ function validateNonBlankString(value: unknown, field: string): asserts value is
   if (!isString(value) || value.trim().length === 0) {
     throw new GhostStoreError("validation", `${field} must be a non-empty string.`);
   }
+}
+
+function normalizeText(value: string): string {
+  return value.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
+}
+
+function normalizeGuard(guard: string): string {
+  const normalizedGuard = normalizeText(guard);
+  if (normalizedGuard.length < MINIMUM_NORMALIZED_GUARD_LENGTH) {
+    throw new GhostStoreError(
+      "validation",
+      `RecordedDecision guard must contain at least ${MINIMUM_NORMALIZED_GUARD_LENGTH} characters after normalization.`,
+    );
+  }
+  return normalizedGuard;
+}
+
+interface CollectedToolInput {
+  candidates: string[];
+  values: string[];
+}
+
+function collectToolInputValues(toolInput: unknown): CollectedToolInput {
+  const candidates: string[] = [];
+  const values: string[] = [];
+
+  const addCandidate = (value: string): string => {
+    if (candidates.length >= MAX_TOOL_INPUT_VALUES) {
+      throw new GhostStoreError(
+        "validation",
+        `Tool input contains more than ${MAX_TOOL_INPUT_VALUES} matchable values.`,
+      );
+    }
+    const normalizedValue = normalizeText(value);
+    candidates.push(normalizedValue);
+    return normalizedValue;
+  };
+
+  const visit = (value: unknown, depth: number): void => {
+    if (depth > MAX_TOOL_INPUT_DEPTH) {
+      throw new GhostStoreError(
+        "validation",
+        `Tool input exceeds the maximum nesting depth of ${MAX_TOOL_INPUT_DEPTH}.`,
+      );
+    }
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      values.push(addCandidate(String(value)));
+      return;
+    }
+    if (value === null || value === undefined) return;
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    if (typeof value === "object") {
+      for (const [key, nestedValue] of Object.entries(value)) {
+        addCandidate(key);
+        visit(nestedValue, depth + 1);
+      }
+    }
+  };
+
+  visit(toolInput, 0);
+  return { candidates, values };
 }
 
 function validateGhost(value: unknown): Ghost {
@@ -147,6 +215,12 @@ function validateDecision(value: unknown): RecordedDecision {
   const decision = value as Partial<RecordedDecision>;
   validateNonBlankString(decision.id, "RecordedDecision id");
   validateNonBlankString(decision.guard, "RecordedDecision guard");
+  const normalizedGuard = normalizeGuard(decision.guard);
+  if (decision.normalizedGuard !== undefined) {
+    if (!isString(decision.normalizedGuard) || decision.normalizedGuard !== normalizedGuard) {
+      throw new GhostStoreError("validation", "RecordedDecision normalized guard is invalid.");
+    }
+  }
   validateNonBlankString(decision.reason, "RecordedDecision reason");
   validateGhostSource(decision.source);
   validateNonBlankString(decision.createdAt, "RecordedDecision createdAt");
@@ -154,6 +228,7 @@ function validateDecision(value: unknown): RecordedDecision {
   return {
     id: decision.id,
     guard: decision.guard,
+    normalizedGuard,
     reason: decision.reason,
     source: decision.source,
     createdAt: decision.createdAt,
@@ -321,12 +396,20 @@ export class GhostStore {
       throw new GhostStoreError("validation", "Session must be a string.");
     }
 
+    const toolName = normalizeText(input.toolName);
+    const collectedInput = collectToolInputValues(input.toolInput);
+    const joinedInputValues = collectedInput.values.join(" ");
+    const joinedCandidates = collectedInput.candidates.join(" ");
+
     return this.mutate(async () => {
       const snapshot = await this.read();
-      const proposedAction = `${input.toolName} ${JSON.stringify(input.toolInput)}`.toLocaleLowerCase();
-      const decision = snapshot.decisions.find((current) =>
-        proposedAction.includes(current.guard.toLocaleLowerCase()),
-      );
+      const decision = snapshot.decisions.find((current) => {
+        const guard = current.normalizedGuard ?? normalizeGuard(current.guard);
+        return toolName.includes(guard)
+          || collectedInput.candidates.some((value) => value.includes(guard))
+          || joinedInputValues.includes(guard)
+          || joinedCandidates.includes(guard);
+      });
       if (decision === undefined) return { matched: false };
 
       const ghost = validateGhost({
