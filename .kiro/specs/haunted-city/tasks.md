@@ -30,7 +30,7 @@ Incremental implementation plan for the Haunted city.
   - [x] 2.13 Derive stored Ghost actions from the shared action policy after every transition. (covers req 50)
   - [x] 2.14 Remove a Ghost's burial reason when it revives. (covers req 51)
   - [x] 2.15 Serialize mutations by resolved store file path and test concurrent transitions. (covers req 52)
-- [ ] 3. Prepare the MCP server.
+- [x] 3. Prepare the MCP server.
   - [x] 3.1 Pin the official `@modelcontextprotocol/sdk` dependency and commit the updated server lockfile. (covers reqs 53, 55)
   - [x] 3.2 Create the Node 22 Streamable HTTP MCP endpoint with HTTPS production mode and localhost-only HTTP development mode. (covers reqs 53, 54)
   - [x] 3.3 Read the MCP listening port from an environment variable. (covers req 60)
@@ -43,7 +43,7 @@ Incremental implementation plan for the Haunted city.
   - [x] 3.10 Expose `resolve_ghost` to map valid action input to `GhostStore.transition` and return the shared resulting status. (covers reqs 5, 6, 62)
   - [x] 3.11 Expose `record_decision` to record a decision only when its source is a valid `file:line` value. (covers reqs 55, 64, 65)
   - [x] 3.12 Expose `check_approval` to match a proposed tool action against recorded decisions. (covers reqs 55, 63)
-  - [ ] 3.13 Configure `.kiro/settings/mcp.json` for the remote endpoint with an environment-populated Authorization header and no literal token. (covers reqs 53, 59)
+  - [x] 3.13 Configure `.kiro/settings/mcp.json` for the remote endpoint with an environment-populated Authorization header and no literal token. (covers reqs 53, 59)
   - [x] 3.14 Add `node:test` endpoint tests and `fast-check` properties that every missing or invalid bearer token returns HTTP 401 before any tool runs. (covers req 57)
   - [x] 3.15 Add `node:test` endpoint tests and `fast-check` properties that invalid `resolve_ghost` input, including an empty burial reason, returns a validation error without changing the stored Ghost record. (covers req 49)
   - [x] 3.16 Add `node:test` endpoint tests and `fast-check` properties that invalid `record_decision` source input returns a validation error without changing stored Recorded Decisions. (covers req 65)

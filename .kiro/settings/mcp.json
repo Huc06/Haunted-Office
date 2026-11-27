@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "haunted-office": {
+      "url": "${HAUNTED_OFFICE_MCP_URL}",
+      "headers": {
+        "Authorization": "Bearer ${HAUNTED_OFFICE_TOKEN}"
+      },
+      "disabled": false
+    }
+  }
+}
