@@ -1,0 +1,372 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import test from "node:test";
+
+import fc from "fast-check";
+
+import {
+  DecisionFileError,
+  parseDecisionFile,
+  type DecisionFileEntry,
+} from "../src/decision-file.js";
+import { approvalCheckFromHookPayload, runDecisionGuard } from "../src/decision-guard.js";
+import type {
+  ApprovalCheck,
+  ApprovalCheckResult,
+  HauntedOfficeMcpClient,
+} from "../src/mcp-client.js";
+import { synchronizeDecisions } from "../src/sync-decisions.js";
+import type { RecordedDecision } from "../src/ghost-store.js";
+
+const TEST_TOKEN = "decision-guard-test-token";
+const hookPayload = JSON.stringify({
+  toolName: "execute_bash",
+  toolInput: { command: "npm install better-sqlite3" },
+  surface: "cli",
+  session: "task-4-test",
+});
+
+class MemoryDecisionClient implements HauntedOfficeMcpClient {
+  readonly decisions: RecordedDecision[] = [];
+  readonly recorded: Array<Pick<RecordedDecision, "guard" | "reason" | "source">> = [];
+
+  async listDecisions(): Promise<RecordedDecision[]> {
+    return this.decisions.map((decision) => ({ ...decision }));
+  }
+
+  async recordDecision(input: Pick<RecordedDecision, "guard" | "reason" | "source">): Promise<RecordedDecision> {
+    const decision: RecordedDecision = {
+      id: `decision-${this.decisions.length + 1}`,
+      ...input,
+      createdAt: "2026-11-27T00:00:00.000Z",
+    };
+    this.decisions.push(decision);
+    this.recorded.push(input);
+    return decision;
+  }
+
+  async checkApproval(_input: ApprovalCheck): Promise<ApprovalCheckResult> {
+    throw new Error("The synchronizer never checks approval.");
+  }
+}
+
+function nonBlankText(minLength = 1): fc.Arbitrary<string> {
+  return fc.string({ minLength, maxLength: 30 })
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0 && !/[\r\n|]/u.test(value));
+}
+
+function uniqueGuardSourceEntries(entries: readonly DecisionFileEntry[]): number {
+  return new Set(entries.map((entry) => `${entry.guard}\u0000.kiro/steering/decisions.md:${entry.line}`)).size;
+}
+
+async function closeServer(server: Server): Promise<void> {
+  if (!server.listening) return;
+  await new Promise<void>((resolve, reject) => {
+    server.close((error) => (error === undefined ? resolve() : reject(error)));
+  });
+}
+
+interface StubRequest {
+  authorization: string | undefined;
+  body: string;
+}
+
+interface McpStub {
+  endpoint: string;
+  requests: StubRequest[];
+}
+
+async function withMcpStub(
+  respond: (request: IncomingMessage, response: ServerResponse) => void | Promise<void>,
+  run: (stub: McpStub) => Promise<void>,
+): Promise<void> {
+  const requests: StubRequest[] = [];
+  const server = createServer(async (request, response) => {
+    let body = "";
+    for await (const chunk of request) body += String(chunk);
+    requests.push({ authorization: request.headers.authorization, body });
+    await respond(request, response);
+  });
+
+  try {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    assert.ok(address !== null && typeof address !== "string");
+    await run({ endpoint: `http://127.0.0.1:${address.port}/mcp`, requests });
+  } finally {
+    await closeServer(server);
+  }
+}
+
+function sendToolResult(response: ServerResponse, value: Record<string, unknown>): void {
+  response.writeHead(200, { "content-type": "application/json" });
+  response.end(JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    result: { structuredContent: value },
+  }));
+}
+
+async function unavailableEndpoint(): Promise<string> {
+  const server = createServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address !== null && typeof address !== "string");
+  await closeServer(server);
+  return `http://127.0.0.1:${address.port}/mcp`;
+}
+
+function environment(endpoint: string, overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  return {
+    HAUNTED_OFFICE_MCP_URL: endpoint,
+    HAUNTED_OFFICE_TOKEN: TEST_TOKEN,
+    ...overrides,
+  };
+}
+
+test("parses valid decision lines with physical source line numbers", () => {
+  const decisions = parseDecisionFile("# Guarded decisions\n\n  better-sqlite3 | No new database dependency.  \ncache | Keep this | explanatory pipe.\n");
+
+  assert.deepEqual(decisions, [
+    { guard: "better-sqlite3", reason: "No new database dependency.", line: 3 },
+    { guard: "cache", reason: "Keep this | explanatory pipe.", line: 4 },
+  ]);
+});
+
+test("rejects invalid decision lines with their source line", () => {
+  for (const [contents, line] of [
+    ["missing delimiter", 1],
+    [" | reason", 1],
+    ["guard |   ", 1],
+    ["# valid comment\n\nmissing delimiter", 3],
+  ]) {
+    assert.throws(
+      () => parseDecisionFile(contents),
+      (error: unknown) => error instanceof DecisionFileError && error.line === line,
+    );
+  }
+});
+
+test("property: parses generated valid decision lines", () => {
+  const entry = fc.record({
+    guard: nonBlankText().filter((value) => !value.startsWith("#")),
+    reason: nonBlankText(),
+  });
+  fc.assert(
+    fc.property(fc.array(entry, { minLength: 1, maxLength: 15 }), (entries) => {
+      const contents = ["# decisions", "", ...entries.map(({ guard, reason }) => `  ${guard} | ${reason}  `)].join("\n");
+      assert.deepEqual(
+        parseDecisionFile(contents),
+        entries.map(({ guard, reason }, index) => ({ guard, reason, line: index + 3 })),
+      );
+    }),
+    { numRuns: 75 },
+  );
+});
+
+test("property: rejects generated invalid decision lines", () => {
+  const invalidLine = fc.oneof(
+    fc.string({ maxLength: 30 }).filter((value) => value.trim().length > 0 && !value.includes("|") && !value.trim().startsWith("#")),
+    nonBlankText().map((reason) => ` | ${reason}`),
+    nonBlankText().filter((guard) => !guard.startsWith("#")).map((guard) => `${guard} | `),
+  );
+  fc.assert(
+    fc.property(invalidLine, (line) => {
+      assert.throws(() => parseDecisionFile(`# comment\n${line}`), DecisionFileError);
+    }),
+    { numRuns: 75 },
+  );
+});
+
+test("synchronizes each source-cited decision and skips known pairs", async () => {
+  const client = new MemoryDecisionClient();
+  const decisions: DecisionFileEntry[] = [
+    { guard: "better-sqlite3", reason: "No new database dependency.", line: 4 },
+    { guard: "protected-file", reason: "Needs review.", line: 6 },
+  ];
+
+  assert.deepEqual(await synchronizeDecisions(decisions, client), { recorded: 2, skipped: 0 });
+  assert.deepEqual(client.recorded, [
+    { guard: "better-sqlite3", reason: "No new database dependency.", source: ".kiro/steering/decisions.md:4" },
+    { guard: "protected-file", reason: "Needs review.", source: ".kiro/steering/decisions.md:6" },
+  ]);
+  assert.deepEqual(await synchronizeDecisions(decisions, client), { recorded: 0, skipped: 2 });
+  assert.equal(client.decisions.length, 2);
+});
+
+test("skips duplicate input pairs but records a guard at a different source", async () => {
+  const client = new MemoryDecisionClient();
+  const decisions: DecisionFileEntry[] = [
+    { guard: "protected-file", reason: "First reason.", line: 4 },
+    { guard: "protected-file", reason: "Duplicate source.", line: 4 },
+    { guard: "protected-file", reason: "A separate source.", line: 5 },
+  ];
+
+  assert.deepEqual(await synchronizeDecisions(decisions, client), { recorded: 2, skipped: 1 });
+  assert.deepEqual(client.recorded.map((decision) => decision.source), [
+    ".kiro/steering/decisions.md:4",
+    ".kiro/steering/decisions.md:5",
+  ]);
+});
+
+test("property: an unchanged second synchronization records no new guard/source pairs", async () => {
+  const entry = fc.record({
+    guard: nonBlankText(3),
+    reason: nonBlankText(),
+    line: fc.integer({ min: 1, max: 1_000 }),
+  });
+  await fc.assert(
+    fc.asyncProperty(fc.array(entry, { maxLength: 25 }), async (decisions) => {
+      const client = new MemoryDecisionClient();
+      const first = await synchronizeDecisions(decisions, client);
+      const second = await synchronizeDecisions(decisions, client);
+
+      assert.equal(first.recorded, uniqueGuardSourceEntries(decisions));
+      assert.equal(first.skipped, decisions.length - first.recorded);
+      assert.deepEqual(second, { recorded: 0, skipped: decisions.length });
+      assert.equal(client.decisions.length, uniqueGuardSourceEntries(decisions));
+    }),
+    { numRuns: 75 },
+  );
+});
+
+test("reads documented camelCase and common snake_case hook payloads", () => {
+  assert.deepEqual(approvalCheckFromHookPayload(JSON.parse(hookPayload)), {
+    toolName: "execute_bash",
+    toolInput: { command: "npm install better-sqlite3" },
+    surface: "cli",
+    session: "task-4-test",
+  });
+  assert.deepEqual(approvalCheckFromHookPayload({
+    tool_name: "fs_write",
+    tool_input: { path: "file.ts" },
+    context: { surface: "web", session_id: "session-2" },
+  }), {
+    toolName: "fs_write",
+    toolInput: { path: "file.ts" },
+    surface: "web",
+    session: "session-2",
+  });
+});
+
+test("blocks a matched decision with its reason and ghost ID", async () => {
+  await withMcpStub((_request, response) => {
+    sendToolResult(response, {
+      matched: true,
+      reason: "Local builds have no new database dependency.",
+      ghostId: "ghost-decision-1",
+    });
+  }, async ({ endpoint, requests }) => {
+    const output: string[] = [];
+    const code = await runDecisionGuard(hookPayload, environment(endpoint), { write: (message) => output.push(message) });
+
+    assert.equal(code, 2);
+    assert.match(output.join(""), /Local builds have no new database dependency\./);
+    assert.match(output.join(""), /ghost-decision-1/);
+    assert.deepEqual(requests, [{
+      authorization: `Bearer ${TEST_TOKEN}`,
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "check_approval",
+          arguments: {
+            toolName: "execute_bash",
+            toolInput: { command: "npm install better-sqlite3" },
+            surface: "cli",
+            session: "task-4-test",
+          },
+        },
+      }),
+    }]);
+  });
+});
+
+test("allows a non-matching decision check", async () => {
+  await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint }) => {
+    const output: string[] = [];
+    assert.equal(await runDecisionGuard(hookPayload, environment(endpoint), { write: (message) => output.push(message) }), 0);
+    assert.deepEqual(output, []);
+  });
+});
+
+test("fails closed for malformed payloads and guard failures", async () => {
+  const unavailable = await unavailableEndpoint();
+  const malformedOutput: string[] = [];
+  assert.equal(await runDecisionGuard("not json", environment(unavailable), { write: (message) => malformedOutput.push(message) }), 2);
+  assert.match(malformedOutput.join(""), /invalid tool payload/i);
+
+  const unreachableOutput: string[] = [];
+  assert.equal(await runDecisionGuard(hookPayload, environment(unavailable), { write: (message) => unreachableOutput.push(message) }), 2);
+  assert.match(unreachableOutput.join(""), /guard server unreachable/i);
+
+  await withMcpStub((_request, response) => {
+    response.writeHead(500);
+    response.end();
+  }, async ({ endpoint }) => {
+    const output: string[] = [];
+    assert.equal(await runDecisionGuard(hookPayload, environment(endpoint), { write: (message) => output.push(message) }), 2);
+    assert.match(output.join(""), /guard server unreachable/i);
+  });
+
+  await withMcpStub(() => undefined, async ({ endpoint }) => {
+    const output: string[] = [];
+    assert.equal(
+      await runDecisionGuard(hookPayload, environment(endpoint), { timeoutMs: 20, write: (message) => output.push(message) }),
+      2,
+    );
+    assert.match(output.join(""), /guard server unreachable/i);
+  });
+});
+
+test("warns and allows unreachable, error, and timeout failures when fail-open is set", async () => {
+  const unavailable = await unavailableEndpoint();
+  const failOpen = { HAUNTED_OFFICE_GUARD_FAIL_OPEN: "1" };
+  const unreachableOutput: string[] = [];
+  assert.equal(await runDecisionGuard(hookPayload, environment(unavailable, failOpen), { write: (message) => unreachableOutput.push(message) }), 0);
+  assert.match(unreachableOutput.join(""), /fail.open/i);
+
+  await withMcpStub((_request, response) => {
+    response.writeHead(500);
+    response.end();
+  }, async ({ endpoint }) => {
+    const output: string[] = [];
+    assert.equal(await runDecisionGuard(hookPayload, environment(endpoint, failOpen), { write: (message) => output.push(message) }), 0);
+    assert.match(output.join(""), /fail.open/i);
+  });
+
+  await withMcpStub(() => undefined, async ({ endpoint }) => {
+    const output: string[] = [];
+    assert.equal(
+      await runDecisionGuard(hookPayload, environment(endpoint, failOpen), { timeoutMs: 20, write: (message) => output.push(message) }),
+      0,
+    );
+    assert.match(output.join(""), /fail.open/i);
+  });
+});
+
+test("never writes the bearer token, including a server response that reflects it", async () => {
+  const outputs: string[] = [];
+  const unavailable = await unavailableEndpoint();
+  assert.equal(await runDecisionGuard("not json", environment(unavailable), { write: (message) => outputs.push(message) }), 2);
+  assert.equal(await runDecisionGuard(hookPayload, environment(unavailable), { write: (message) => outputs.push(message) }), 2);
+  assert.equal(
+    await runDecisionGuard(hookPayload, environment(unavailable, { HAUNTED_OFFICE_GUARD_FAIL_OPEN: "1" }), { write: (message) => outputs.push(message) }),
+    0,
+  );
+
+  await withMcpStub((_request, response) => {
+    sendToolResult(response, { matched: true, reason: `Reflected ${TEST_TOKEN}`, ghostId: "ghost-token-test" });
+  }, async ({ endpoint }) => {
+    assert.equal(await runDecisionGuard(hookPayload, environment(endpoint), { write: (message) => outputs.push(message) }), 2);
+  });
+
+  const output = outputs.join("");
+  assert.doesNotMatch(output, new RegExp(TEST_TOKEN, "u"));
+  assert.match(output, /\[redacted\]/);
+});
