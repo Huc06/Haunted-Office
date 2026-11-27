@@ -168,3 +168,22 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 119. WHEN the Stale Task Scanner Test Suite creates committed Unticked Task Lines, THE Stale Task Scanner Test Suite SHALL create backdated commits by setting `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE`.
 120. WHEN the Stale Task Scanner Test Suite exercises stale-task evaluation, THE Stale Task Scanner Test Suite SHALL cover indented Unticked Task Lines, uncommitted Unticked Task Lines, default and configured Stale Thresholds, and strict threshold comparison.
 121. WHEN the Stale Task Scanner Test Suite exercises stale-task reconciliation, THE Stale Task Scanner Test Suite SHALL cover stable identities after line moves, idempotent scans, open-Ghost exorcism, and buried-Ghost preservation.
+
+
+122. THE Crew SHALL provide four JSON agent profiles under `.kiro/agents/` with file stems and profile names `chief`, `scout`, `builder`, and `keeper`.
+123. THE Crew SHALL manually include one Crew-specific steering resource and the shared `.kiro/steering/product.md`, `.kiro/steering/tech.md`, and `.kiro/steering/decisions.md` resources in each agent profile.
+124. THE Crew SHALL limit the `chief` profile to planning and splitting spec tasks and SHALL prohibit code-writing actions.
+125. THE Crew SHALL limit the `scout` profile to read-only repository exploration and running `scan-stale`.
+126. THE Crew SHALL direct the `builder` profile to implement ticked-off spec sub-tasks in `server/` and `web/` and run tests.
+127. THE Crew SHALL limit the `keeper` profile to reading Ghosts from the haunted-office MCP service and explaining each Ghost's sourced `file:line`.
+128. THE Crew SHALL configure the `keeper` profile with no Ghost-resolution capability.
+129. THE Crew SHALL expose no write tools to the `chief` or `scout` profiles.
+130. THE Crew SHALL expose only read tools and the haunted-office MCP `list_ghosts` tool to the `keeper` profile.
+131. THE Crew SHALL expose write and shell tools to the `builder` profile.
+132. WHEN any tool is visible to a Crew profile, THE Crew SHALL match the tool with that profile's inline PreToolUse guard and invoke `npm --prefix server run decision-guard`.
+133. THE Crew SHALL configure each agent profile to use the remote haunted-office MCP service with `${HAUNTED_OFFICE_MCP_URL}` and a Bearer authorization value containing `${HAUNTED_OFFICE_TOKEN}` only from the environment.
+134. THE Crew SHALL exclude literal Bearer Tokens and other secret-looking values from every agent profile.
+135. WHEN the project validates the four Crew profiles, THE Crew SHALL use Node `node:test` and `fast-check` where profile inputs vary, load all four profiles, and validate their current JSON form, file stem, profile name, inline guard, manual steering resources, restricted tool sets, MCP configuration, and absence of secret-looking values.
+136. WHEN the web city discovers Crew members, THE web city SHALL discover all four Crew profiles.
+
+137. THE Crew SHALL declare `inclusion: manual` in the front matter of each of the four Crew-specific steering files.

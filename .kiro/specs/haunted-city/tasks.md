@@ -98,7 +98,14 @@ Incremental implementation plan for the Haunted city.
   - [x] 7.10 Write required Node `node:test` and `fast-check` coverage using temporary Git fixture repositories with backdated committed task lines set through `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE`; cover contained discovery, indented parsing, per-line blame, uncommitted-line exclusion, default and configured thresholds, and strict threshold comparison. (covers reqs 99, 100, 101, 102, 103, 104, 105, 118, 119, 120)
   - [x] 7.11 Write required Node `node:test` and `fast-check` reconciliation coverage using temporary Git fixture repositories with backdated commits; cover stable identities, complete Ghost fields, idempotence, moved-line source updates, open-Ghost exorcism, and buried-Ghost preservation. (covers reqs 4, 106, 107, 108, 109, 110, 111, 112, 113, 114, 118, 119, 121)
   - [x] 7.12 Write required Node `node:test` and `fast-check` entry-point coverage using a temporary Git fixture repository to verify `HAUNTED_OFFICE_STORE`, shared GhostStore locking, and the absence of network requests. (covers reqs 115, 116, 117, 118)
-- [ ] 8. Four crew agents with their own steering.
+- [ ] 8. Prepare the four Crew profiles and their steering.
+  - [ ] 8.1 Create current Kiro V3 JSON profiles at `.kiro/agents/chief.json`, `.kiro/agents/scout.json`, `.kiro/agents/builder.json`, and `.kiro/agents/keeper.json`, with matching lower-case profile names and current-schema fields. (covers req 122)
+  - [ ] 8.2 Create `.kiro/steering/crew-chief.md`, `.kiro/steering/crew-scout.md`, `.kiro/steering/crew-builder.md`, and `.kiro/steering/crew-keeper.md` with `inclusion: manual`, original bounded role prompts, and profile resources for those files plus the shared product, tech, and decisions steering files. (covers reqs 123, 124, 125, 126, 127, 128, 137)
+  - [ ] 8.3 Configure each profile's least-privilege `tools` and `permissions.rules` for its role, prohibit write tools for Chief and Scout, limit Keeper to read tools and `list_ghosts`, permit Builder's task-scoped write and shell tools, and omit legacy `allowedTools`. (covers reqs 124, 125, 126, 127, 128, 129, 130, 131)
+  - [ ] 8.4 Add an inline all-tools `PreToolUse` decision guard to every profile that invokes `npm --prefix server run decision-guard`. (covers req 132)
+  - [ ] 8.5 Configure every profile with placeholder-only remote haunted-office MCP entries using `${HAUNTED_OFFICE_MCP_URL}` and a Bearer authorization value containing `${HAUNTED_OFFICE_TOKEN}`, without literal or secret-looking values. (covers reqs 133, 134)
+  - [ ] 8.6 Add mandatory server `node:test` validation, with `fast-check` where profile inputs vary, for profile JSON and current fields, filenames and names, inline guards, manual steering resources, role tool policy, MCP placeholders, and secret absence. (covers req 135)
+  - [ ] 8.7 Add mandatory web test coverage that `discoverCity()` returns every Crew member from the four profile files. (covers req 136)
 - [ ] 9. Kiro Crew App forwarder.
 - [ ] 10. Keep `docs/kiro-usage.md` current, then the write-up, video, blog and social post.
 - [ ] 11. Build the second-pass web city.
@@ -181,44 +188,49 @@ Incremental implementation plan for the Haunted city.
     { "id": 42, "tasks": ["6.8"] },
     { "id": 43, "tasks": ["6.9"] },
     { "id": 44, "tasks": ["7.1"] },
-    { "id": 45, "tasks": ["8"] },
-    { "id": 46, "tasks": ["9"] },
-    { "id": 47, "tasks": ["10"] },
-    { "id": 48, "tasks": ["11.1"] },
-    { "id": 49, "tasks": ["11.2"] },
-    { "id": 50, "tasks": ["11.3"] },
-    { "id": 51, "tasks": ["11.4"] },
-    { "id": 52, "tasks": ["11.5"] },
-    { "id": 53, "tasks": ["11.6"] },
-    { "id": 54, "tasks": ["11.7"] },
-    { "id": 55, "tasks": ["11.8"] },
-    { "id": 56, "tasks": ["11.9"] },
-    { "id": 57, "tasks": ["11.10"] },
-    { "id": 58, "tasks": ["11.11"] },
-    { "id": 59, "tasks": ["11.12"] },
-    { "id": 60, "tasks": ["11.13"] },
-    { "id": 61, "tasks": ["11.14"] },
-    { "id": 62, "tasks": ["11.15"] },
-    { "id": 63, "tasks": ["11.16"] },
-    { "id": 64, "tasks": ["11.17"] },
-    { "id": 65, "tasks": ["11.18"] },
-    { "id": 66, "tasks": ["11.19"] },
-    { "id": 67, "tasks": ["11.20"] },
-    { "id": 68, "tasks": ["11.21"] },
-    { "id": 69, "tasks": ["11.22"] },
-    { "id": 70, "tasks": ["11.23"] },
-    { "id": 71, "tasks": ["11.24"] },
-    { "id": 72, "tasks": ["7.2"] },
-    { "id": 73, "tasks": ["7.3"] },
-    { "id": 74, "tasks": ["7.4"] },
-    { "id": 75, "tasks": ["7.5"] },
-    { "id": 76, "tasks": ["7.6"] },
-    { "id": 77, "tasks": ["7.7"] },
-    { "id": 78, "tasks": ["7.8"] },
-    { "id": 79, "tasks": ["7.9"] },
-    { "id": 80, "tasks": ["7.10"] },
-    { "id": 81, "tasks": ["7.11"] },
-    { "id": 82, "tasks": ["7.12"] }
+    { "id": 45, "tasks": ["8.1"] },
+    { "id": 46, "tasks": ["8.2"] },
+    { "id": 47, "tasks": ["8.3"] },
+    { "id": 48, "tasks": ["8.4"] },
+    { "id": 49, "tasks": ["8.5"] },
+    { "id": 50, "tasks": ["8.6", "8.7"] },
+    { "id": 51, "tasks": ["9"] },
+    { "id": 52, "tasks": ["10"] },
+    { "id": 53, "tasks": ["11.1"] },
+    { "id": 54, "tasks": ["11.2"] },
+    { "id": 55, "tasks": ["11.3"] },
+    { "id": 56, "tasks": ["11.4"] },
+    { "id": 57, "tasks": ["11.5"] },
+    { "id": 58, "tasks": ["11.6"] },
+    { "id": 59, "tasks": ["11.7"] },
+    { "id": 60, "tasks": ["11.8"] },
+    { "id": 61, "tasks": ["11.9"] },
+    { "id": 62, "tasks": ["11.10"] },
+    { "id": 63, "tasks": ["11.11"] },
+    { "id": 64, "tasks": ["11.12"] },
+    { "id": 65, "tasks": ["11.13"] },
+    { "id": 66, "tasks": ["11.14"] },
+    { "id": 67, "tasks": ["11.15"] },
+    { "id": 68, "tasks": ["11.16"] },
+    { "id": 69, "tasks": ["11.17"] },
+    { "id": 70, "tasks": ["11.18"] },
+    { "id": 71, "tasks": ["11.19"] },
+    { "id": 72, "tasks": ["11.20"] },
+    { "id": 73, "tasks": ["11.21"] },
+    { "id": 74, "tasks": ["11.22"] },
+    { "id": 75, "tasks": ["11.23"] },
+    { "id": 76, "tasks": ["11.24"] },
+    { "id": 77, "tasks": ["7.2"] },
+    { "id": 78, "tasks": ["7.3"] },
+    { "id": 79, "tasks": ["7.4"] },
+    { "id": 80, "tasks": ["7.5"] },
+    { "id": 81, "tasks": ["7.6"] },
+    { "id": 82, "tasks": ["7.7"] },
+    { "id": 83, "tasks": ["7.8"] },
+    { "id": 84, "tasks": ["7.9"] },
+    { "id": 85, "tasks": ["7.10"] },
+    { "id": 86, "tasks": ["7.11"] },
+    { "id": 87, "tasks": ["7.12"] }
   ]
 }
 ```
