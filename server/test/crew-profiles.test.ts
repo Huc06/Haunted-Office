@@ -124,7 +124,7 @@ test("Crew profiles keep role-specific tools and permissions least-privileged", 
   const shellAllows = builderRules.filter((rule) => rule.capability === "shell" && rule.effect === "allow").flatMap((rule) => rule.match ?? []);
   assert.equal(shellAllows.some((command) => command.includes("*")), false);
   const writeDenies = builderRules.filter((rule) => rule.capability === "fs_write" && rule.effect === "deny").flatMap((rule) => rule.match ?? []);
-  for (const path of ["server/src/decision-guard.ts", "server/src/mcp-client.ts", "server/src/ghost-store.ts", "**/package.json", "**/package-lock.json", ".kiro/hooks/**", ".kiro/agents/**"]) {
+  for (const path of ["server/src/decision-guard.*", "server/src/decision-guard/**", "server/src/mcp-client.*", "server/src/mcp-client/**", "server/src/ghost-store.*", "server/src/ghost-store/**", "**/package.json", "**/package-lock.json", ".kiro/hooks/**", ".kiro/agents/**"]) {
     assert.equal(writeDenies.includes(path), true, path);
   }
 

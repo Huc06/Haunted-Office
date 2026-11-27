@@ -37,9 +37,12 @@
       {
         "capability": "fs_write",
         "match": [
-          "server/src/decision-guard.ts",
-          "server/src/mcp-client.ts",
-          "server/src/ghost-store.ts",
+          "server/src/decision-guard.*",
+          "server/src/decision-guard/**",
+          "server/src/mcp-client.*",
+          "server/src/mcp-client/**",
+          "server/src/ghost-store.*",
+          "server/src/ghost-store/**",
           "**/package.json",
           "**/package-lock.json",
           "**/tsconfig.json",
