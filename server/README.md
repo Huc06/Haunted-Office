@@ -63,6 +63,20 @@ The guard also protects its own controls. Without an explicit maintenance overri
 
 Shell self-protection is a lexical check of command text and can be bypassed by indirection such as variables, globs, `cd`, or generated paths. Real protection needs OS-level read-only permissions on the guard files or a guard that runs outside the agent's writable workspace. This is future work.
 
+## Scan stale spec tasks
+
+`npm run scan-stale` scans this repository's committed `.kiro/specs/*/tasks.md` files locally. It finds unticked `- [ ]` lines older than the configured threshold, writes or updates their `stale-task` Ghosts in the shared Ghost Store, and exorcises matching open Ghosts when tasks are ticked or removed. The scanner makes no network requests.
+
+Set `HAUNTED_OFFICE_STORE` to the JSON store shared with the MCP server. `HAUNTED_OFFICE_STALE_DAYS` is optional and defaults to `3` only when it is absent. When present, it must be a positive whole number of days. A task is stale only after its age is strictly greater than that number of days.
+
+From `server/`, scan with a separate local store, for example:
+
+```sh
+HAUNTED_OFFICE_STORE=/tmp/haunted-office-ghosts.json \
+HAUNTED_OFFICE_STALE_DAYS=3 \
+npm run scan-stale
+```
+
 ## Kiro remote configuration
 
 The intended `.kiro/settings/mcp.json` entry uses Kiro's `${VARIABLE_NAME}` syntax for both `HAUNTED_OFFICE_MCP_URL` and the Authorization header. Set `HAUNTED_OFFICE_MCP_URL` to the deployed HTTPS URL ending in `/mcp`, approve both environment variables in Kiro's MCP settings, and set `disabled` to `false`; the entry must contain no literal token or production URL.

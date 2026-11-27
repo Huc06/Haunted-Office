@@ -85,19 +85,19 @@ Incremental implementation plan for the Haunted city.
   - [x] 6.9 Add required `node:test` tests, run with `tsx`, for configured, unreachable, and not-configured city data paths; fallback mocks, real/local-preview labels, safe notices, pre-call burial validation, retained Ghost records with Inspector errors, Rescan refresh, and ephemeral UI state. Do not add a browser test framework. (covers reqs 90, 91, 92, 93, 94, 95, 96)
   - [x] 6.10 Expose revive only for buried Ghosts; approved and exorcised Ghosts have no actions, so departed Ghosts cannot render a Revive control. (covers req 97)
   - [x] 6.11 Require same-origin `application/json` requests for Ghost mutations and test origin, Referer, content-type, and burial-validation rejection paths. (covers req 98)
-- [ ] 7. Implement stale spec task ghosts.
-  - [ ] 7.1 Create a repository-contained Spec Task File discovery module that resolves candidates and accepts only `.kiro/specs/*/tasks.md` real paths inside the repository root. (covers req 99)
-  - [ ] 7.2 Parse every indented Unticked Task Line matching `- [ ]` from discovered task files. (covers req 100)
-  - [ ] 7.3 Obtain each parsed line's author time with per-line `git blame --line-porcelain` and exclude uncommitted lines from stale-task evaluation. (covers reqs 101, 102)
-  - [ ] 7.4 Read `HAUNTED_OFFICE_STALE_DAYS`, use a default of three days when absent, reject non-positive or non-whole-day values, and classify a task as stale only when its elapsed age is strictly greater than the threshold. (covers reqs 103, 104, 105)
-  - [ ] 7.5 Derive each stale-task Ghost's stable identity from its Spec Task File path and unticked task text without its line number. (covers req 110)
-  - [ ] 7.6 Reconcile stale lines into exactly one open `stale-task` Ghost with the required Specs building, current `tasks.md:<line>` source, and evidence limited to the task line and complete unticked-day count. (covers reqs 4, 106, 107, 108, 109)
-  - [ ] 7.7 Make repeated unchanged scans idempotent and update the matching Ghost source when unchanged task text moves within the same Spec Task File. (covers reqs 111, 112)
-  - [ ] 7.8 Exorcise only matching open stale-task Ghosts when their task is ticked or removed, while leaving matching buried Ghosts unchanged. (covers reqs 113, 114)
-  - [ ] 7.9 Add the `scan-stale` npm script and scanner entry point that reads `HAUNTED_OFFICE_STORE`, writes through the GhostStore per-path lock, and makes no network requests. (covers reqs 115, 116, 117)
-  - [ ] 7.10 Write required Node `node:test` and `fast-check` coverage using temporary Git fixture repositories with backdated committed task lines set through `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE`; cover contained discovery, indented parsing, per-line blame, uncommitted-line exclusion, default and configured thresholds, and strict threshold comparison. (covers reqs 99, 100, 101, 102, 103, 104, 105, 118, 119, 120)
-  - [ ] 7.11 Write required Node `node:test` and `fast-check` reconciliation coverage using temporary Git fixture repositories with backdated commits; cover stable identities, complete Ghost fields, idempotence, moved-line source updates, open-Ghost exorcism, and buried-Ghost preservation. (covers reqs 4, 106, 107, 108, 109, 110, 111, 112, 113, 114, 118, 119, 121)
-  - [ ] 7.12 Write required Node `node:test` and `fast-check` entry-point coverage using a temporary Git fixture repository to verify `HAUNTED_OFFICE_STORE`, shared GhostStore locking, and the absence of network requests. (covers reqs 115, 116, 117, 118)
+- [x] 7. Implement stale spec task ghosts.
+  - [x] 7.1 Create a repository-contained Spec Task File discovery module that resolves candidates and accepts only `.kiro/specs/*/tasks.md` real paths inside the repository root. (covers req 99)
+  - [x] 7.2 Parse every indented Unticked Task Line matching `- [ ]` from discovered task files. (covers req 100)
+  - [x] 7.3 Obtain each parsed line's author time with per-line `git blame --line-porcelain` and exclude uncommitted lines from stale-task evaluation. (covers reqs 101, 102)
+  - [x] 7.4 Read `HAUNTED_OFFICE_STALE_DAYS`, use a default of three days when absent, reject non-positive or non-whole-day values, and classify a task as stale only when its elapsed age is strictly greater than the threshold. (covers reqs 103, 104, 105)
+  - [x] 7.5 Derive each stale-task Ghost's stable identity from its Spec Task File path and unticked task text without its line number. (covers req 110)
+  - [x] 7.6 Reconcile stale lines into exactly one open `stale-task` Ghost with the required Specs building, current `tasks.md:<line>` source, and evidence limited to the task line and complete unticked-day count. (covers reqs 4, 106, 107, 108, 109)
+  - [x] 7.7 Make repeated unchanged scans idempotent and update the matching Ghost source when unchanged task text moves within the same Spec Task File. (covers reqs 111, 112)
+  - [x] 7.8 Exorcise only matching open stale-task Ghosts when their task is ticked or removed, while leaving matching buried Ghosts unchanged. (covers reqs 113, 114)
+  - [x] 7.9 Add the `scan-stale` npm script and scanner entry point that reads `HAUNTED_OFFICE_STORE`, writes through the GhostStore per-path lock, and makes no network requests. (covers reqs 115, 116, 117)
+  - [x] 7.10 Write required Node `node:test` and `fast-check` coverage using temporary Git fixture repositories with backdated committed task lines set through `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE`; cover contained discovery, indented parsing, per-line blame, uncommitted-line exclusion, default and configured thresholds, and strict threshold comparison. (covers reqs 99, 100, 101, 102, 103, 104, 105, 118, 119, 120)
+  - [x] 7.11 Write required Node `node:test` and `fast-check` reconciliation coverage using temporary Git fixture repositories with backdated commits; cover stable identities, complete Ghost fields, idempotence, moved-line source updates, open-Ghost exorcism, and buried-Ghost preservation. (covers reqs 4, 106, 107, 108, 109, 110, 111, 112, 113, 114, 118, 119, 121)
+  - [x] 7.12 Write required Node `node:test` and `fast-check` entry-point coverage using a temporary Git fixture repository to verify `HAUNTED_OFFICE_STORE`, shared GhostStore locking, and the absence of network requests. (covers reqs 115, 116, 117, 118)
 - [ ] 8. Four crew agents with their own steering.
 - [ ] 9. Kiro Crew App forwarder.
 - [ ] 10. Keep `docs/kiro-usage.md` current, then the write-up, video, blog and social post.
