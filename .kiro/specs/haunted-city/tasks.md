@@ -53,7 +53,7 @@ Incremental implementation plan for the Haunted city.
   - [x] 4.3 Add a decision synchronizer that records `.kiro/steering/decisions.md:<line>` sources and skips existing matching guard/source records. (covers reqs 71, 72)
   - [x] 4.4 Add required `node:test` and `fast-check` tests for idempotent decision-sync inputs. (covers reqs 71, 72)
   - [x] 4.5 Add an MCP client that calls `check_approval` using `HAUNTED_OFFICE_MCP_URL` and `HAUNTED_OFFICE_TOKEN`. (covers req 76)
-  - [x] 4.6 Add the Kiro v1 `PreToolUse` command hook for write and shell tools. (covers req 74)
+  - [x] 4.6 Add the Kiro v1 `PreToolUse` command hook for every tool, with only the explicit documented read-only tool names bypassed locally. (covers reqs 74, 82)
   - [x] 4.7 Read the hook stdin JSON payload and exit 2 with the returned reason and ghost ID for a match; otherwise exit 0. (covers reqs 1, 2, 75, 77, 78)
   - [x] 4.8 Fail closed for an unreachable server, timeout, or error; allow fail-open only when `HAUNTED_OFFICE_GUARD_FAIL_OPEN=1`. (covers reqs 12, 79)
   - [x] 4.9 Keep the bearer token only in the MCP Authorization header and exclude it from output and filesystem writes. (covers req 80)
@@ -63,6 +63,7 @@ Incremental implementation plan for the Haunted city.
   - [x] 4.13 Match every PreToolUse tool, bypass only the explicit read-only list locally, and send all other tools to the guard server. (covers reqs 74, 82)
   - [x] 4.14 Add self-protection for guard files, decision sources, manifests, implementation files, and `.npmrc`, with normalized path, symlink, separator, and shell-command checks plus a hook-environment maintenance override. (covers reqs 83, 84)
   - [x] 4.15 Add required `node:test` coverage for narrowed fail-open, read-only bypass, unknown tools, normalized protected paths, shell commands, and maintenance mode. (covers reqs 81, 82, 83, 84)
+  - [x] 4.16 Harden self-protection with darwin/win32 case-insensitive comparison, canonical new-path handling below symlinked parents, package infrastructure and the guard import chain. Add tests for those paths and missing-configuration fail-open behavior. (covers reqs 79, 81, 83, 84)
 - [x] 5. Build the real-item city after task 1.
   - [x] 5.1 Add a server-only `.kiro/` reader that resolves each candidate path and excludes paths outside the real repository root. (covers req 13)
   - [x] 5.2 Derive each discovered item's district and building unit from the City layout map. (covers req 7)

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { rm, symlink } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { basename, resolve } from "node:path";
 import test from "node:test";
 
 import fc from "fast-check";
@@ -10,7 +12,7 @@ import {
   parseDecisionFile,
   type DecisionFileEntry,
 } from "../src/decision-file.js";
-import { approvalCheckFromHookPayload, runDecisionGuard } from "../src/decision-guard.js";
+import { approvalCheckFromHookPayload, PROTECTED_GUARD_SOURCE_FILES, runDecisionGuard } from "../src/decision-guard.js";
 import type {
   ApprovalCheck,
   ApprovalCheckResult,
@@ -345,7 +347,7 @@ test("fail-open still blocks configuration, malformed, and error MCP responses",
   const failOpen = { HAUNTED_OFFICE_GUARD_FAIL_OPEN: "1" };
   const configurationOutput: string[] = [];
   assert.equal(
-    await runDecisionGuard(hookPayload, environment("", failOpen), { write: (message) => configurationOutput.push(message) }),
+    await runDecisionGuard(hookPayload, environment("not-a-valid-endpoint", failOpen), { timeoutMs: 0, write: (message) => configurationOutput.push(message) }),
     2,
   );
   assert.match(configurationOutput.join(""), /configuration or response/i);
@@ -471,4 +473,116 @@ test("never writes the bearer token, including a server response that reflects i
   const output = outputs.join("");
   assert.doesNotMatch(output, new RegExp(TEST_TOKEN, "u"));
   assert.match(output, /\[redacted\]/);
+});
+
+
+test("fail-open allows a missing guard endpoint or token with a configuration warning", async () => {
+  const missingEndpointOutput: string[] = [];
+  assert.equal(
+    await runDecisionGuard(hookPayload, environment("", { HAUNTED_OFFICE_GUARD_FAIL_OPEN: "1" }), { write: (message) => missingEndpointOutput.push(message) }),
+    0,
+  );
+  assert.match(missingEndpointOutput.join(""), /guard not configured/i);
+
+  const missingTokenOutput: string[] = [];
+  assert.equal(
+    await runDecisionGuard(hookPayload, environment("http://127.0.0.1:1/mcp", {
+      HAUNTED_OFFICE_GUARD_FAIL_OPEN: "1",
+      HAUNTED_OFFICE_TOKEN: "",
+    }), { write: (message) => missingTokenOutput.push(message) }),
+    0,
+  );
+  assert.match(missingTokenOutput.join(""), /guard not configured/i);
+
+  const failClosedOutput: string[] = [];
+  assert.equal(
+    await runDecisionGuard(hookPayload, environment(""), { write: (message) => failClosedOutput.push(message) }),
+    2,
+  );
+  assert.match(failClosedOutput.join(""), /configuration or response/i);
+});
+
+test("uses the engine's short explicit read-only tool list", async () => {
+  for (const toolName of ["read_file", "grep_search", "file_search", "list_directory"]) {
+    const output: string[] = [];
+    assert.equal(
+      await runDecisionGuard(JSON.stringify({ toolName, toolInput: { path: "README.md" } }), {}, { write: (message) => output.push(message) }),
+      0,
+    );
+    assert.deepEqual(output, []);
+  }
+});
+
+test("blocks protected paths with case-insensitive platform comparison", async () => {
+  await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+    for (const path of [".KIRO/Hooks/new-hook.json", "Server/Package.json"]) {
+      const output: string[] = [];
+      assert.equal(
+        await runDecisionGuard(
+          JSON.stringify({ toolName: "fs_write", toolInput: { path } }),
+          environment(endpoint),
+          { platform: "darwin", write: (message) => output.push(message) },
+        ),
+        2,
+      );
+      assert.match(output.join(""), /self-protection/i);
+    }
+    assert.deepEqual(requests, []);
+  });
+});
+
+test("blocks new files below a symlinked protected parent", async () => {
+  const symlinkPath = resolve(process.cwd(), `.decision-guard-hooks-${process.pid}-${Date.now()}`);
+  await symlink(resolve(process.cwd(), "../.kiro/hooks"), symlinkPath);
+
+  try {
+    await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+      const output: string[] = [];
+      assert.equal(
+        await runDecisionGuard(
+          JSON.stringify({
+            toolName: "fs_write",
+            toolInput: { path: `server/${basename(symlinkPath)}/new-guard.json` },
+          }),
+          environment(endpoint),
+          { write: (message) => output.push(message) },
+        ),
+        2,
+      );
+      assert.match(output.join(""), /self-protection/i);
+      assert.deepEqual(requests, []);
+    });
+  } finally {
+    await rm(symlinkPath, { force: true });
+  }
+});
+
+test("keeps a complete tested guard import-chain source list", () => {
+  assert.deepEqual([...PROTECTED_GUARD_SOURCE_FILES], [
+    "server/src/decision-guard.ts",
+    "server/src/mcp-client.ts",
+    "server/src/ghost-store.ts",
+  ]);
+});
+
+test("blocks package infrastructure and every guarded import-chain source", async () => {
+  await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+    for (const path of [
+      "server/tsconfig.json",
+      "server/node_modules/example/index.js",
+      "server/src/decision-guard.ts",
+      "server/src/mcp-client.ts",
+      "server/src/ghost-store.ts",
+    ]) {
+      const output: string[] = [];
+      assert.equal(
+        await runDecisionGuard(JSON.stringify({ toolName: "fs_write", toolInput: { path } }), environment(endpoint), {
+          write: (message) => output.push(message),
+        }),
+        2,
+      );
+      assert.match(output.join(""), /self-protection/i);
+    }
+    assert.deepEqual(requests, []);
+  });
 });

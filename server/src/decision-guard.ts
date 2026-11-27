@@ -1,5 +1,5 @@
 import { existsSync, realpathSync } from "node:fs";
-import { basename, isAbsolute, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import {
   createHauntedOfficeMcpClient,
@@ -10,17 +10,14 @@ import {
 export interface DecisionGuardOptions {
   timeoutMs?: number;
   write?: (message: string) => void;
+  platform?: NodeJS.Platform;
 }
 
+/** Exact read-only tool names emitted by this Kiro engine's PreToolUse payloads. */
 const READ_ONLY_TOOLS = new Set([
-  "fs_read",
   "read_file",
-  "grep",
   "grep_search",
-  "glob",
   "file_search",
-  "read",
-  "ls",
   "list_directory",
 ]);
 
@@ -28,9 +25,17 @@ const PROTECTED_FILES = new Set([
   ".kiro/steering/decisions.md",
   "server/package.json",
   "server/package-lock.json",
+  "server/tsconfig.json",
+]);
+
+/**
+ * Source files in the guard's direct and transitive TypeScript import chain.
+ * Keep this list synchronized with local imports and cover it in the guard tests.
+ */
+export const PROTECTED_GUARD_SOURCE_FILES = new Set([
   "server/src/decision-guard.ts",
   "server/src/mcp-client.ts",
-  "server/src/decision-file.ts",
+  "server/src/ghost-store.ts",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -85,20 +90,35 @@ function writeMessage(message: string, environment: NodeJS.ProcessEnv, write: (m
   write(redact(`${message}\n`, environment.HAUNTED_OFFICE_TOKEN));
 }
 
+function nativeRealPath(path: string): string {
+  return realpathSync.native(path);
+}
+
 function repositoryRoot(): string {
   let directory = resolve(process.cwd());
   while (true) {
     if (existsSync(resolve(directory, ".git"))) {
-      return realPathWhenPresent(directory);
+      return nativeRealPath(directory);
     }
     const parent = resolve(directory, "..");
-    if (parent === directory) return realPathWhenPresent(process.cwd());
+    if (parent === directory) return nativeRealPath(process.cwd());
     directory = parent;
   }
 }
 
-function realPathWhenPresent(path: string): string {
-  return existsSync(path) ? realpathSync(path) : path;
+/** Canonicalize an existing path or the nearest existing parent of a new path. */
+function realPathWithNewTail(path: string): string {
+  let existingParent = resolve(path);
+  const missingTail: string[] = [];
+
+  while (!existsSync(existingParent)) {
+    const parent = dirname(existingParent);
+    if (parent === existingParent) return resolve(path);
+    missingTail.unshift(basename(existingParent));
+    existingParent = parent;
+  }
+
+  return resolve(nativeRealPath(existingParent), ...missingTail);
 }
 
 function normaliseInputPath(path: string): string {
@@ -129,30 +149,53 @@ function commandValues(value: unknown): string[] {
   });
 }
 
-function isProtectedResolvedPath(candidate: string, root: string): boolean {
+function isCaseInsensitivePlatform(platform: NodeJS.Platform): boolean {
+  return platform === "darwin" || platform === "win32";
+}
+
+function comparablePath(path: string, platform: NodeJS.Platform): string {
+  return isCaseInsensitivePlatform(platform) ? path.toLowerCase() : path;
+}
+
+function isProtectedRelativePath(relativePath: string, platform: NodeJS.Platform): boolean {
+  const candidate = comparablePath(relativePath, platform);
+  const protectedFiles = [...PROTECTED_FILES, ...PROTECTED_GUARD_SOURCE_FILES]
+    .map((path) => comparablePath(path, platform));
+  const hooksPath = comparablePath(".kiro/hooks", platform);
+  const nodeModulesPath = comparablePath("server/node_modules", platform);
+
+  return candidate === hooksPath
+    || candidate.startsWith(`${hooksPath}/`)
+    || candidate === nodeModulesPath
+    || candidate.startsWith(`${nodeModulesPath}/`)
+    || protectedFiles.includes(candidate);
+}
+
+function isProtectedResolvedPath(candidate: string, root: string, platform: NodeJS.Platform): boolean {
   const normalized = normaliseInputPath(candidate);
   const resolved = isAbsolute(normalized) ? resolve(normalized) : resolve(root, normalized);
-  const candidates = [resolved, realPathWhenPresent(resolved)];
+  const canonicalPath = realPathWithNewTail(resolved);
+  const relativePath = relative(root, canonicalPath).split(sep).join("/");
+  const canonicalBasename = basename(canonicalPath);
 
-  return candidates.some((path) => {
-    if (basename(path) === ".npmrc") return true;
-    const relativePath = relative(root, path).split(sep).join("/");
-    return relativePath === ".kiro/hooks"
-      || relativePath.startsWith(".kiro/hooks/")
-      || PROTECTED_FILES.has(relativePath);
-  });
+  return comparablePath(canonicalBasename, platform) === ".npmrc"
+    || isProtectedRelativePath(relativePath, platform);
 }
 
-function commandTouchesProtectedPath(command: string, root: string): boolean {
-  if (/(?:^|[\\/])\.npmrc(?:$|[\s'"`;|&()<>])/u.test(command)) return true;
+function commandTouchesProtectedPath(command: string, root: string, platform: NodeJS.Platform): boolean {
   const pathTokens = command.match(/[^\s'"`;|&()<>]+/gu) ?? [];
-  return pathTokens.some((token) => isProtectedResolvedPath(token, root));
+  return pathTokens.some((token) => isProtectedResolvedPath(token, root, platform));
 }
 
-function targetsProtectedFile(check: ApprovalCheck): boolean {
+function targetsProtectedFile(check: ApprovalCheck, platform: NodeJS.Platform): boolean {
   const root = repositoryRoot();
-  return pathFieldValues(check.toolInput).some((path) => isProtectedResolvedPath(path, root))
-    || commandValues(check.toolInput).some((command) => commandTouchesProtectedPath(command, root));
+  return pathFieldValues(check.toolInput).some((path) => isProtectedResolvedPath(path, root, platform))
+    || commandValues(check.toolInput).some((command) => commandTouchesProtectedPath(command, root, platform));
+}
+
+function isGuardNotConfigured(environment: NodeJS.ProcessEnv): boolean {
+  return [environment.HAUNTED_OFFICE_MCP_URL, environment.HAUNTED_OFFICE_TOKEN]
+    .some((value) => typeof value !== "string" || value.trim().length === 0);
 }
 
 function canFailOpen(error: unknown): boolean {
@@ -176,13 +219,18 @@ export async function runDecisionGuard(
 
   if (READ_ONLY_TOOLS.has(check.toolName)) return 0;
 
-  if (targetsProtectedFile(check)) {
+  if (targetsProtectedFile(check, options.platform ?? process.platform)) {
     if (environment.HAUNTED_OFFICE_GUARD_MAINTENANCE === "1") {
       writeMessage("Decision guard warning: self-protection is disabled because HAUNTED_OFFICE_GUARD_MAINTENANCE=1.", environment, write);
       return 0;
     }
     writeMessage("Decision guard blocked: self-protection prevents changes to guard files.", environment, write);
     return 2;
+  }
+
+  if (environment.HAUNTED_OFFICE_GUARD_FAIL_OPEN === "1" && isGuardNotConfigured(environment)) {
+    writeMessage("Decision guard warning: guard not configured; allowing action because HAUNTED_OFFICE_GUARD_FAIL_OPEN=1.", environment, write);
+    return 0;
   }
 
   try {

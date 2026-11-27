@@ -22,7 +22,7 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 - **Proposed Tool Action**: the tool name and input submitted to `check_approval`.
 - **Decision File**: `.kiro/steering/decisions.md`, a line-based list of guarded decisions.
 - **Decision Synchronizer**: the component that records Decision File lines through `record_decision`.
-- **Guard Hook**: the Node PreToolUse hook that checks proposed write and shell actions.
+- **Guard Hook**: the Node PreToolUse hook that checks proposed tool actions.
 - **Tool Payload**: the PreToolUse request JSON read from standard input.
 - **Guard Server**: the MCP Endpoint contacted by the Guard Hook.
 - **Guard Fail-open Setting**: the `HAUNTED_OFFICE_GUARD_FAIL_OPEN` environment variable.
@@ -111,10 +111,10 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 76. WHEN the Guard Hook receives a valid Tool Payload, THE Guard Hook SHALL call `check_approval` at `HAUNTED_OFFICE_MCP_URL` using the Bearer Token from `HAUNTED_OFFICE_TOKEN`.
 77. WHEN `check_approval` reports a match, THE Guard Hook SHALL block the action with exit code 2 and print the returned reason and ghost ID.
 78. WHEN `check_approval` reports no match, THE Guard Hook SHALL exit with code 0.
-79. WHERE the Guard Fail-open Setting equals `1`, WHEN the Guard Server is unreachable or exceeds a five-second response limit, THE Guard Hook SHALL exit with code 0 and print a clear fail-open warning.
+79. WHERE the Guard Fail-open Setting equals `1`, WHEN the Guard Server is unreachable, exceeds a five-second response limit, or lacks either `HAUNTED_OFFICE_MCP_URL` or `HAUNTED_OFFICE_TOKEN`, THE Guard Hook SHALL exit with code 0 and print a clear fail-open warning. The missing-configuration warning SHALL state that the guard is not configured.
 80. THE Guard Hook SHALL use the Bearer Token only in the Guard Server request Authorization header and exclude the Bearer Token from output and filesystem writes.
 
 81. IF the Guard Server configuration is invalid, a response is malformed, or an MCP tool result reports `isError`, THEN THE Guard Hook SHALL block the action with exit code 2 even where the Guard Fail-open Setting equals `1`.
 82. WHEN a tool is not in the Guard Hook's explicit read-only list, THE Guard Hook SHALL call `check_approval` before allowing it unless self-protection blocks it.
-83. WHEN a write, edit, delete, move, or shell action targets `.kiro/hooks/**`, `.kiro/steering/decisions.md`, `server/package.json`, `server/package-lock.json`, `server/src/decision-guard.ts`, `server/src/mcp-client.ts`, `server/src/decision-file.ts`, or any `.npmrc`, THE Guard Hook SHALL block it with exit code 2 before calling the Guard Server. Path checks SHALL resolve relative segments and existing symlinks from the repository root, and shell checks SHALL recognize either path separator.
+83. WHEN a write, edit, delete, move, or shell action targets `.kiro/hooks/**`, `.kiro/steering/decisions.md`, `server/package.json`, `server/package-lock.json`, `server/tsconfig.json`, `server/node_modules/**`, a source file in the Guard Hook's direct or transitive `server/src/` import chain, or any `.npmrc`, THE Guard Hook SHALL block it with exit code 2 before calling the Guard Server. Path checks SHALL resolve relative segments from the repository root with `realpathSync.native`; for a new path, they SHALL resolve the nearest existing parent and append the new path tail. On darwin and win32, comparisons SHALL use lower-cased repository-relative paths. Shell checks SHALL recognize either path separator.
 84. WHERE `HAUNTED_OFFICE_GUARD_MAINTENANCE` equals `1` in the Guard Hook process environment, WHEN self-protection would block an action, THE Guard Hook SHALL allow that action and print that self-protection is disabled.
