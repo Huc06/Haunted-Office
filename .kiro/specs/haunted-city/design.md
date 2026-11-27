@@ -1,5 +1,17 @@
 # Design: Haunted city
 
+## Overview
+Haunted Office turns real `.kiro/` items into city buildings and shows ghosts for unresolved, sourced repository problems. The city data is derived on the server; browser-only state such as camera, animation, selection, labels, and local-preview history remains ephemeral.
+
+## Architecture
+A Next.js server-side reader scans real `.kiro/` items and produces safe derived city data for the browser. Before the remote MCP server is available, ghost controls run as a labelled local preview with in-memory history only; afterward, every ghost action uses the shared MCP server.
+
+## Components and Interfaces
+The city renderer draws buildings only for discovered `.kiro/` items, districts, original Crew figures, and sourced ghosts. The inspector and Keeper's log display derived item and ghost facts. The local-preview control interface supports approve, exorcise, bury, and revive, requires a reason to bury, and does not persist or call MCP.
+
+## Data Models
+The existing Ghost schema is shared by the server and `web/`. It requires a `source` in `file:line` form, associates a ghost with a `.kiro/` building path or the Gate fallback, and records its status, available actions, and optional burial reason. Local-preview history exists only in memory until reload.
+
 ## First slice (target Nov 22)
 1. Courthouse: `.kiro/steering/decisions.md` with one guarded decision, one guard per line.
 2. Guard post: `.kiro/hooks/decision-guard.json`, a `PreToolUse` hook on write and shell tools. It posts `tool_input` to our server and exits 2 on a match.
@@ -43,6 +55,14 @@ The web application reads `.kiro/` on the Next.js server. It uses a server-only 
 An open ghost floats above its discovered building. If its `building` path cannot be found, it waits at the Gate. A buried ghost appears in the Graveyard. The inspector drawer shows the ghost's `file:line`, evidence, surface, session and status. The decision log lists ghost actions and their sources. Web Audio effects are made in code after a user gesture.
 
 Before the MCP server exists, ghost controls are a **local preview**. The UI labels them as local preview. They make no MCP call and write no persistent state. Preview state disappears on reload. Bury asks for a non-empty reason before it shows the preview. After the MCP server exists, every ghost action goes through that server.
+
+### City detail
+
+- **Motion.** Unless reduced motion is requested, every open ghost gently bobs and a selected ghost gains a ground ring. Approve and exorcise fly the ghost off with a burst ring before it disappears; bury flies it to the Graveyard before it appears there. District or ghost focus moves the camera with damping. With `prefers-reduced-motion: reduce`, camera, ghost, action, and scenery movement render directly at their final states.
+- **Gate and scenery.** A Gate ghost tethers to the district where its missing building would be. Geometry, materials, and lights make the Plaza fountain, Harbor moving canal water and boats, roads with centre dashes, Plaza paving tiles, soft contact shadows, round trees, blossom trees, Gate queue pads, and one lit grave lamp for each buried ghost. There are no scenery assets. Eight procedural building shapes are distinct across the building kinds.
+- **Controls.** The top bar has City, Gate, Graveyard, and Keeper's log tabs with live ghost counts. `Rescan .kiro` is read-only server discovery that writes no repository files. The bottom dock is collapsible and has District focus, Whole city, and Hide labels controls. `H` collapses or expands the dock, and keyboard controls show visible focus.
+- **Inspector and Keeper's log.** Selection opens the Inspector for a building, Crew figure, district, or ghost. A building shows its path, kind, and ghosts; a district shows its buildings and ghost count; a Crew figure shows its matching agent file path; and a ghost shows its source, evidence, surface, session, status, and per-ghost local-preview history. Keeper's log lists local-preview actions and buried ghosts and offers a local-preview Revive action for each buried ghost. Previews are visibly labelled, require a non-empty bury reason, make no MCP call or persistent change, and disappear on reload; after the MCP server exists, actions use it.
+- **Boundaries.** Draw buildings only for real discovered `.kiro/` items, Crew only when matching agent definition files exist, and ghosts only with `file:line` sources. Camera, motion, labels, dock, focus, and preview state are ephemeral. Crew figures and ghosts are original characters only.
 
 ## `web/` first task
 One procedural building with four ghosts from `web/src/data/ghosts.mock.json`. Click a ghost to see source, evidence, surface, session and status. There is no server call. Ghost controls are labelled local preview. Their results are in memory only. Bury requires a reason. Covers requirements 8, 11, 14 and 15.

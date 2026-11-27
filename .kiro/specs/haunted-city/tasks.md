@@ -1,4 +1,10 @@
-# Tasks: Haunted city
+# Implementation Plan: Haunted city
+
+## Overview
+
+Incremental implementation plan for the Haunted city.
+
+## Tasks
 
 - [x] 1. Build the `web/` first slice.
   - [x] 1.1 Scaffold a Next.js, TypeScript and R3F application. (covers req 11)
@@ -24,3 +30,73 @@
 - [ ] 8. Four crew agents with their own steering.
 - [ ] 9. Kiro Crew App forwarder.
 - [ ] 10. Keep `docs/kiro-usage.md` current, then the write-up, video, blog and social post.
+- [ ] 11. Build the second-pass web city.
+  - [ ] 11.1 Give each open ghost a gentle repeating vertical bob when motion is allowed. (covers req 19)
+  - [ ] 11.2 Fly approved and exorcised ghosts away, show one burst ring, then remove them. (covers req 20)
+  - [ ] 11.3 Fly buried ghosts to the Graveyard before placing them there. (covers req 21)
+  - [ ] 11.4 Draw a ground ring beneath the selected ghost. (covers req 22)
+  - [ ] 11.5 Draw a tether from each Gate ghost to its expected district. (covers req 23)
+  - [ ] 11.6 Move the camera to a focused district or ghost with damped interpolation. (covers req 24)
+  - [ ] 11.7 Render camera, ghost, action and scenery states at final positions when reduced motion is requested. (covers req 25)
+  - [ ] 11.8 Generate the required city scenery from geometry, materials and lights without asset files. (covers req 26)
+  - [ ] 11.9 Render one lit grave lamp for every buried ghost. (covers req 27)
+  - [ ] 11.10 Add City, Gate, Graveyard and Keeper's log tabs with live ghost counts. (covers req 28)
+  - [ ] 11.11 Make `Rescan .kiro` request read-only server discovery without repository writes. (covers req 29)
+  - [ ] 11.12 Add a collapsible bottom dock with its District focus, Whole city, and Hide labels controls. (covers req 30)
+  - [ ] 11.13 Make `H` toggle the dock collapsed state and give every keyboard control a visible focus state. (covers req 31)
+  - [ ] 11.14 List local preview actions and buried ghosts in Keeper's log, with local-preview revive controls. (covers req 32)
+  - [ ] 11.15 Open the Inspector when a building, Crew figure or district is clicked. (covers req 33)
+  - [ ] 11.16 Show a selected building's `.kiro/` path, kind and associated ghosts in the Inspector. (covers req 34)
+  - [ ] 11.17 Show a selected district's contents and building count in the Inspector. (covers req 35)
+  - [ ] 11.18 Render a Crew figure only when its matching real agent file exists. (covers req 36)
+  - [ ] 11.19 Show a selected ghost's local-preview action history in the Inspector. (covers req 37)
+  - [ ] 11.20 Use distinct procedural building shapes for spec, skill, steering, hook, MCP server, agent and workflow items. (covers req 38)
+  - [ ] 11.21 Render only original Crew figures and ghost characters. (covers req 39)
+  - [ ]* 11.22 Add example tests for the required motion states, action flights and reduced-motion end states. (covers req 19, 20, 21, 22, 23, 24, 25)
+  - [ ]* 11.23 Add example tests that validate tabs, read-only rescan, dock controls, the `H` dock-collapse shortcut, and keyboard focus. (covers req 28, 29, 30, 31)
+  - [ ]* 11.24 Add accessible rendering checks for Keeper's log, Inspector views, Crew filtering, item shapes and original characters. (covers req 32, 33, 34, 35, 36, 37, 38, 39)
+## Notes
+
+- Tasks marked with `*` are optional example-based tests and accessibility checks.
+- The second-pass city work does not use property-based testing for visual animation.
+
+## Task Dependency Graph
+
+```json
+{
+  "waves": [
+    { "id": 0, "tasks": ["2"] },
+    { "id": 1, "tasks": ["3"] },
+    { "id": 2, "tasks": ["4"] },
+    { "id": 3, "tasks": ["6"] },
+    { "id": 4, "tasks": ["7"] },
+    { "id": 5, "tasks": ["8"] },
+    { "id": 6, "tasks": ["9"] },
+    { "id": 7, "tasks": ["10"] },
+    { "id": 8, "tasks": ["11.1"] },
+    { "id": 9, "tasks": ["11.2"] },
+    { "id": 10, "tasks": ["11.3"] },
+    { "id": 11, "tasks": ["11.4"] },
+    { "id": 12, "tasks": ["11.5"] },
+    { "id": 13, "tasks": ["11.6"] },
+    { "id": 14, "tasks": ["11.7"] },
+    { "id": 15, "tasks": ["11.8"] },
+    { "id": 16, "tasks": ["11.9"] },
+    { "id": 17, "tasks": ["11.10"] },
+    { "id": 18, "tasks": ["11.11"] },
+    { "id": 19, "tasks": ["11.12"] },
+    { "id": 20, "tasks": ["11.13"] },
+    { "id": 21, "tasks": ["11.14"] },
+    { "id": 22, "tasks": ["11.15"] },
+    { "id": 23, "tasks": ["11.16"] },
+    { "id": 24, "tasks": ["11.17"] },
+    { "id": 25, "tasks": ["11.18"] },
+    { "id": 26, "tasks": ["11.19"] },
+    { "id": 27, "tasks": ["11.20"] },
+    { "id": 28, "tasks": ["11.21"] },
+    { "id": 29, "tasks": ["11.22"] },
+    { "id": 30, "tasks": ["11.23"] },
+    { "id": 31, "tasks": ["11.24"] }
+  ]
+}
+```
