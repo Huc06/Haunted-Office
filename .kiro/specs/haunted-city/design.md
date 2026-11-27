@@ -15,6 +15,22 @@ The existing Ghost schema is shared by the server and `web/`. It requires a `sou
 ## Ghost store
 The Node 22 TypeScript store lives in `server/`. One shared TypeScript Ghost schema is the source of truth for the server and `web/`. The store persists ghost records and burial reasons in an atomic plain JSON file; it does not use a database or external store. It serializes in-process mutations by resolved store file path so concurrent transitions cannot overwrite one another. Every ghost needs a valid `file:line` source. Valid transitions are `open` to `approved`, `exorcised`, or `buried`, and `buried` to `open` on revive. Each transition derives the allowed actions from the shared policy for its resulting type and status. A ghost that leaves `buried` has no burial reason. Burial requires a non-empty reason. Ephemeral UI state is never stored.
 
+## MCP server
+Task 3 adds one Node 22 MCP server using a pinned version of the official `@modelcontextprotocol/sdk`. It exposes Streamable HTTP MCP. In production, the endpoint uses HTTPS. In development, plain HTTP accepts requests only from localhost. The port and Ghost Store file path come from environment variables. The store file stays uncommitted.
+
+Every request needs a bearer token in the `Authorization` header. The server compares it with the environment token in constant time. Missing or invalid credentials return HTTP 401 before any tool runs. The server never logs the header or either token. It never writes a token to a repository file.
+
+`.kiro/settings/mcp.json` points clients to the remote HTTPS endpoint. Its `Authorization` header is populated from an environment variable. It never contains a literal token.
+
+The MCP tools use JSON inputs and outputs:
+
+- `list_ghosts` takes `{}` and returns `{ ghosts: Ghost[] }`. It reports a store error if records cannot be read.
+- `resolve_ghost` takes `{ id: string, action: "approve" | "exorcise" | "bury" | "revive", reason?: string }` and returns `{ ghost: Ghost }`. It calls `GhostStore.transition` directly. It reports `NOT_FOUND`, `VALIDATION`, `TRANSITION`, or store errors. A `bury` action needs a non-empty `reason`.
+- `record_decision` takes `{ guard: string, reason: string, source: string }` and returns `{ decision: RecordedDecision }`. It records a guarded decision only when `source` has a non-empty file portion and a positive line number after its final colon. It reports `VALIDATION` or store errors.
+- `check_approval` takes `{ toolName: string, toolInput: unknown, surface: "ide" | "cli" | "web" | "crew", session: string }` and returns `{ matched: boolean, reason?: string, source?: string, ghostId?: string }`. It reports whether the proposed action matches a recorded decision. On a match, it creates a decision Ghost from the recorded `file:line` source and the submitted `toolInput`, then returns its reason and ID. It reports `VALIDATION` or store errors. A later task 4 hook uses this result to block the matching action.
+
+All tools return the HTTP authentication failure above before tool-specific errors. `resolve_ghost` uses the shared store, so a completed transition has the same status for every surface. The decision tools establish the contract for later `decisions.md` and hook work. Task 3 does not add that hook or the file.
+
 ## Error Handling
 The store rejects an invalid source or unsupported transition without replacing the JSON file. A bury request without a non-empty reason is rejected without changing the Ghost record.
 
@@ -40,7 +56,7 @@ For every valid set of Ghost records and burial reasons, reading the JSON file a
 
 ### Property 4: Concurrent transitions preserve every change
 
-**Validates: Requirement 52**
+**Validates: Requirements 52**
 
 For every set of concurrent transitions targeting distinct Ghost records in the same store file, the final snapshot contains every resulting transition.
 

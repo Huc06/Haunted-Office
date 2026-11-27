@@ -12,6 +12,14 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 - **Surface**: Kiro IDE, CLI, Web or Crew.
 - **Ghost Store**: the server component that validates, persists, and transitions Ghost records.
 - **Shared Ghost Schema**: the TypeScript Ghost record definition used by the server and `web/`.
+- **MCP Server**: the server that exposes shared Ghost Store tools through MCP.
+- **MCP Endpoint**: the Streamable HTTP URL exposed by the MCP Server.
+- **Production Environment**: an environment that is not configured for development.
+- **Development Environment**: an environment configured for local development.
+- **Bearer Token**: the credential supplied in an HTTP `Authorization` header.
+- **Constant-Time Comparison**: a credential comparison whose duration does not vary with matching credential prefixes.
+- **Recorded Decision**: a decision stored by `record_decision` with a source.
+- **Proposed Tool Action**: the tool name and input submitted to `check_approval`.
 
 ## Requirements
 
@@ -69,3 +77,17 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 50. WHEN the Ghost Store transitions a Ghost, THE stored Ghost actions SHALL equal the actions allowed by the Shared Ghost Schema for the Ghost type and resulting status.
 51. WHEN a Ghost leaves the buried status, THE Ghost Store SHALL remove its burial reason from the stored Ghost.
 52. THE Ghost Store SHALL serialize in-process mutations for each resolved store file path so concurrent transitions do not lose changes.
+
+53. WHERE the Production Environment is active, THE MCP Server SHALL expose one remote Streamable HTTP MCP Endpoint through HTTPS.
+54. WHERE the Development Environment is active, THE MCP Server SHALL accept HTTP MCP Endpoint requests only from localhost.
+55. THE MCP Server SHALL expose `list_ghosts`, `resolve_ghost`, `check_approval`, and `record_decision` through the MCP Endpoint.
+56. WHEN an MCP Endpoint request includes a Bearer Token, THE MCP Server SHALL compare the Bearer Token with the environment-supplied token using a Constant-Time Comparison.
+57. IF an MCP Endpoint request has a missing or invalid Bearer Token, THEN THE MCP Server SHALL return HTTP 401 before running a tool.
+58. THE MCP Server SHALL exclude Bearer Tokens and environment-supplied tokens from application logs.
+59. THE MCP Server SHALL exclude Bearer Tokens and environment-supplied tokens from repository-tracked files.
+60. WHEN the MCP Server starts, THE MCP Server SHALL obtain the listening port and Ghost Store file path from environment variables.
+61. THE Ghost Store SHALL persist Ghost records in an uncommitted file at the configured Ghost Store file path.
+62. WHEN a Surface invokes `resolve_ghost`, THE MCP Server SHALL apply the Ghost status transition through the shared Ghost Store.
+63. WHEN a client invokes `check_approval` with a Proposed Tool Action, THE MCP Server SHALL report whether the Proposed Tool Action matches a Recorded Decision.
+64. WHEN a client invokes `record_decision` with a source containing a non-empty file portion and a positive integer line portion separated by one final colon, THE MCP Server SHALL record the Recorded Decision with the source.
+65. IF a `record_decision` request has a source that lacks a non-empty file portion and a positive integer line portion separated by one final colon, THEN THE MCP Server SHALL return a validation error and leave Recorded Decisions unchanged.
