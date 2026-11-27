@@ -22,8 +22,15 @@ export interface Ghost {
  * Stale-task ghosts do not represent a decision, so they cannot be approved.
  */
 export function actionsForGhost(type: GhostType, status: GhostStatus): GhostAction[] {
-  if (status !== "open") return ["revive"];
+  if (status === "buried") return ["revive"];
+  if (status !== "open") return [];
   return type === "decision"
     ? ["approve", "exorcise", "bury"]
     : ["exorcise", "bury"];
+}
+
+/** Removes invalid or stale stored actions before rendering Ghost controls. */
+export function visibleActionsForGhost(ghost: Ghost): GhostAction[] {
+  const allowed = actionsForGhost(ghost.type, ghost.status);
+  return ghost.actions.filter((action) => allowed.includes(action));
 }

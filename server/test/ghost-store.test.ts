@@ -159,14 +159,14 @@ test("transitioned ghosts use their policy actions for the resulting type and st
         initialStatus: "open",
         action: "approve",
         expectedStatus: "approved",
-        expectedActions: ["revive"],
+        expectedActions: [],
       },
       {
         type: "decision",
         initialStatus: "open",
         action: "exorcise",
         expectedStatus: "exorcised",
-        expectedActions: ["revive"],
+        expectedActions: [],
       },
       {
         type: "decision",
@@ -181,7 +181,7 @@ test("transitioned ghosts use their policy actions for the resulting type and st
         initialStatus: "open",
         action: "exorcise",
         expectedStatus: "exorcised",
-        expectedActions: ["revive"],
+        expectedActions: [],
       },
       {
         type: "stale-task",

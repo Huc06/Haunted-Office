@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import ghostsData from "@/data/ghosts.mock.json";
 import { DISTRICTS, districtById, type CityData, type DistrictDefinition } from "@/lib/city";
+import type { CityGhostData, GhostActionResponse } from "@/lib/ghost-data";
 import { cityAudio } from "@/lib/city-audio";
 import { actionsForGhost, type Ghost, type GhostAction } from "@/lib/ghost";
 import GhostPanel, { type InspectorSelection, type PreviewLogEntry } from "./GhostPanel";
@@ -21,8 +21,6 @@ import {
 } from "./city/layout";
 import { TopBar } from "./city/TopBar";
 import type { CameraFocus, Flight, Position } from "./city/types";
-
-const initialGhosts = ghostsData as Ghost[];
 
 function useReducedMotion() {
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -52,9 +50,19 @@ function wholeCityFocus(aspect: number, key: string): CameraFocus {
   };
 }
 
-export default function CityView({ city: initialCity }: { city: CityData }) {
+export default function CityView({
+  city: initialCity,
+  ghostData: initialGhostData,
+}: {
+  city: CityData;
+  ghostData: CityGhostData;
+}) {
   const [city, setCity] = useState(initialCity);
-  const [ghosts, setGhosts] = useState(initialGhosts);
+  const [ghosts, setGhosts] = useState(initialGhostData.ghosts);
+  const [connection, setConnection] = useState(initialGhostData.connection);
+  const [availabilityNotice, setAvailabilityNotice] = useState(initialGhostData.notice);
+  const [inspectorError, setInspectorError] = useState("");
+  const [actionProgress, setActionProgress] = useState("");
   const [selection, setSelection] = useState<InspectorSelection | null>(null);
   const [muted, setMuted] = useState(false);
   const [labelsVisible, setLabelsVisible] = useState(true);
@@ -232,6 +240,37 @@ export default function CityView({ city: initialCity }: { city: CityData }) {
     [buriedGhosts.length, city.buildings, completeAction, ghosts, reducedMotion],
   );
 
+  const runGhostAction = useCallback(async (ghost: Ghost, action: GhostAction, reason?: string) => {
+    setInspectorError("");
+    if (connection === "local-preview") {
+      previewAction(ghost, action, reason);
+      return "Local preview updated. It disappears on reload.";
+    }
+
+    setActionProgress(ghost.id);
+    try {
+      const response = await fetch("/api/ghosts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: ghost.id, action, ...(reason === undefined ? {} : { reason }) }),
+      });
+      const payload = await response.json() as Partial<GhostActionResponse> & { error?: unknown };
+      if (!response.ok || !Array.isArray(payload.ghosts) || payload.connection !== "real") {
+        throw new Error(typeof payload.error === "string" ? payload.error : "MCP could not complete this request. Received ghost records were kept.");
+      }
+      setGhosts(payload.ghosts);
+      setConnection("real");
+      setAvailabilityNotice(payload.notice);
+      return "Shared Ghost record refreshed through MCP.";
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "MCP could not complete this request. Received ghost records were kept.";
+      setInspectorError(message);
+      return undefined;
+    } finally {
+      setActionProgress("");
+    }
+  }, [connection, previewAction]);
+
   const rescan = useCallback(async () => {
     setRescanMessage("Rescanning real .kiro items…");
 
@@ -239,10 +278,13 @@ export default function CityView({ city: initialCity }: { city: CityData }) {
       const response = await fetch("/api/city", { cache: "no-store" });
       if (!response.ok) throw new Error("request failed");
 
-      const data = (await response.json()) as CityData;
-      setCity(data);
-      const suffix = data.buildings.length === 1 ? "" : "s";
-      setRescanMessage(`Read-only rescan found ${data.buildings.length} building${suffix}.`);
+      const data = await response.json() as { city: CityData } & CityGhostData;
+      setCity(data.city);
+      setGhosts(data.ghosts);
+      setConnection(data.connection);
+      setAvailabilityNotice(data.notice);
+      const suffix = data.city.buildings.length === 1 ? "" : "s";
+      setRescanMessage(`Read-only rescan found ${data.city.buildings.length} building${suffix}.`);
     } catch {
       setRescanMessage("Rescan could not reach the server. Nothing was changed.");
     }
@@ -291,8 +333,9 @@ export default function CityView({ city: initialCity }: { city: CityData }) {
           onSelect={select}
         />
       </section>
+      <p className="availabilityBanner" role="status">{availabilityNotice ?? "Shared MCP records are live."}</p>
       <p className="srOnly" role="status">
-        {rescanMessage}
+        {`${ghosts.length} ${connection === "local-preview" ? "mock Ghost records loaded for local preview." : "shared Ghost records loaded."} ${rescanMessage}`}
       </p>
       <Dock
         districts={DISTRICTS}
@@ -316,7 +359,7 @@ export default function CityView({ city: initialCity }: { city: CityData }) {
           <i className="swatch buried" />
           Buried ghosts rest in the Graveyard.
         </span>
-        <span>Preview state stays in this tab.</span>
+        <span>{connection === "real" ? "Shared MCP records are live." : "Preview state stays in this tab."}</span>
       </footer>
       <GhostPanel
         selection={selection}
@@ -325,7 +368,11 @@ export default function CityView({ city: initialCity }: { city: CityData }) {
         districts={DISTRICTS}
         crew={city.crew}
         history={history}
-        onAction={previewAction}
+        connection={connection}
+        notice={availabilityNotice}
+        error={inspectorError}
+        actionProgress={actionProgress}
+        onAction={runGhostAction}
         onClose={() => setSelection(null)}
       />
       {ledgerOpen ? (

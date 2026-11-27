@@ -131,3 +131,5 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 94. IF `list_ghosts` or `resolve_ghost` returns an error after the web city receives Ghost records, THEN THE web city SHALL retain the received Ghost records and show the error in the Inspector.
 95. WHEN a user selects Rescan `.kiro/`, THE web city SHALL refresh displayed server Ghost records through server-side `list_ghosts` access.
 96. THE web city SHALL keep selection, animation, action-progress, availability-notice, and Inspector-error state only in memory.
+97. WHEN a Ghost is approved or exorcised, THE Ghost action policy SHALL expose no actions; only a buried Ghost SHALL expose revive.
+98. THE web city SHALL accept `POST /api/ghosts` only when an `application/json` request has a same-origin `Origin`, or a same-origin `Referer` when `Origin` is absent.
