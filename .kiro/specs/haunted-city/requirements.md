@@ -66,3 +66,6 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 48. IF a Ghost status transition is not open to approved, open to exorcised, open to buried, or buried to open, THEN THE Ghost Store SHALL return a transition error and leave the stored Ghost record unchanged.
 
 49. IF a bury action targets an open Ghost with an empty reason, THEN THE Ghost Store SHALL return a validation error and leave the stored Ghost record unchanged.
+50. WHEN the Ghost Store transitions a Ghost, THE stored Ghost actions SHALL equal the actions allowed by the Shared Ghost Schema for the Ghost type and resulting status.
+51. WHEN a Ghost leaves the buried status, THE Ghost Store SHALL remove its burial reason from the stored Ghost.
+52. THE Ghost Store SHALL serialize in-process mutations for each resolved store file path so concurrent transitions do not lose changes.
