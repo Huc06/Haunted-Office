@@ -16,11 +16,17 @@ The existing Ghost schema is shared by the server and `web/`. It requires a `sou
 The Node 22 TypeScript store lives in `server/`. One shared TypeScript Ghost schema is the source of truth for the server and `web/`. The store persists ghost records and burial reasons in an atomic plain JSON file; it does not use a database or external store. It serializes in-process mutations by resolved store file path so concurrent transitions cannot overwrite one another. Every ghost needs a valid `file:line` source. Valid transitions are `open` to `approved`, `exorcised`, or `buried`, and `buried` to `open` on revive. Each transition derives the allowed actions from the shared policy for its resulting type and status. A ghost that leaves `buried` has no burial reason. Burial requires a non-empty reason. Ephemeral UI state is never stored.
 
 ## MCP server
-Task 3 adds one Node 22 MCP server using a pinned version of the official `@modelcontextprotocol/sdk`. It exposes Streamable HTTP MCP. In production, the endpoint uses HTTPS. In development, plain HTTP accepts requests only from localhost. The port and Ghost Store file path come from environment variables. The store file stays uncommitted.
+Task 3 adds one Node 22 MCP server using a pinned version of the official `@modelcontextprotocol/sdk`. It exposes Streamable HTTP. The server listens on plain HTTP: development always binds `127.0.0.1`, while production binds the configured host for platform TLS termination; when both TLS path variables are set, production serves HTTPS itself. The port and Ghost Store file path come from environment variables. The store file stays uncommitted.
 
 Every request needs a bearer token in the `Authorization` header. The server compares it with the environment token in constant time. Missing or invalid credentials return HTTP 401 before any tool runs. The server never logs the header or either token. It never writes a token to a repository file.
 
-`.kiro/settings/mcp.json` points clients to the remote HTTPS endpoint. Its `Authorization` header is populated from an environment variable. It never contains a literal token.
+`HAUNTED_OFFICE_TOKEN` is required at startup; `PORT`, `HAUNTED_OFFICE_STORE` (default `server/data/ghosts.json`), and `HAUNTED_OFFICE_HOST` configure the listener and store. `HAUNTED_OFFICE_TLS_CERT` and `HAUNTED_OFFICE_TLS_KEY` are optional PEM file paths that must be set together for process-managed HTTPS.
+
+Recorded decisions share the Ghost Store snapshot in a `decisions` array at version 2; a version-1 snapshot reads as an empty decisions array. Decision and Ghost writes use the same per-path lock and atomic replacement.
+
+`check_approval` matches a non-empty decision guard case-insensitively when it is a substring of `toolName + " " + JSON.stringify(toolInput)`. A match writes one open decision Ghost on the source path with a short tool-call summary, submitted surface and session, and the action policy for an open decision Ghost.
+
+`.kiro/settings/mcp.json` points clients to the remote HTTPS endpoint. Its URL and `Authorization` header use Kiro's `${VARIABLE_NAME}` environment-variable syntax, so it never contains a literal token or production URL.
 
 The MCP tools use JSON inputs and outputs:
 

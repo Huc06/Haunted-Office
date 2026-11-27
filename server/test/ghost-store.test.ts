@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -330,5 +330,27 @@ test("property: atomic JSON store round trips valid records and burial reasons",
       }),
       { numRuns: 75 },
     );
+  });
+});
+
+
+test("reads version-1 snapshots with no recorded decisions and upgrades on decision write", async () => {
+  await withStore(async (store, path) => {
+    await writeFile(path, `${JSON.stringify({ version: 1, ghosts: [ghost()] })}\n`, "utf8");
+
+    assert.deepEqual(await store.listDecisions(), []);
+    const decision = await store.recordDecision({
+      id: "decision-1",
+      guard: "write_file",
+      reason: "The team recorded this rule.",
+      source: ".kiro/steering/decisions.md:8",
+      createdAt: "2026-11-27T00:00:00.000Z",
+    });
+
+    assert.equal(decision.id, "decision-1");
+    assert.deepEqual(await store.list(), [ghost()]);
+    const persisted = JSON.parse(await readFile(path, "utf8")) as { version: number; decisions: unknown[] };
+    assert.equal(persisted.version, 2);
+    assert.equal(persisted.decisions.length, 1);
   });
 });

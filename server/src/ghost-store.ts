@@ -38,9 +38,18 @@ export class GhostStoreError extends Error {
   }
 }
 
+export interface RecordedDecision {
+  id: string;
+  guard: string;
+  reason: string;
+  source: string;
+  createdAt: string;
+}
+
 export interface GhostStoreSnapshot {
-  version: 1;
+  version: 2;
   ghosts: Ghost[];
+  decisions: RecordedDecision[];
 }
 
 /**
@@ -73,15 +82,19 @@ function isString(value: unknown): value is string {
   return typeof value === "string";
 }
 
+function validateNonBlankString(value: unknown, field: string): asserts value is string {
+  if (!isString(value) || value.trim().length === 0) {
+    throw new GhostStoreError("validation", `${field} must be a non-empty string.`);
+  }
+}
+
 function validateGhost(value: unknown): Ghost {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new GhostStoreError("validation", "Each Ghost record must be an object.");
   }
 
   const ghost = value as Partial<Ghost>;
-  if (!isString(ghost.id) || ghost.id.trim().length === 0) {
-    throw new GhostStoreError("validation", "Ghost id must be a non-empty string.");
-  }
+  validateNonBlankString(ghost.id, "Ghost id");
   if (!GHOST_TYPES.has(ghost.type as GhostType)) {
     throw new GhostStoreError("validation", "Ghost type is invalid.");
   }
@@ -126,17 +139,50 @@ function validateGhost(value: unknown): Ghost {
   };
 }
 
+function validateDecision(value: unknown): RecordedDecision {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new GhostStoreError("validation", "Each RecordedDecision must be an object.");
+  }
+
+  const decision = value as Partial<RecordedDecision>;
+  validateNonBlankString(decision.id, "RecordedDecision id");
+  validateNonBlankString(decision.guard, "RecordedDecision guard");
+  validateNonBlankString(decision.reason, "RecordedDecision reason");
+  validateGhostSource(decision.source);
+  validateNonBlankString(decision.createdAt, "RecordedDecision createdAt");
+
+  return {
+    id: decision.id,
+    guard: decision.guard,
+    reason: decision.reason,
+    source: decision.source,
+    createdAt: decision.createdAt,
+  };
+}
+
 function validateSnapshot(value: unknown): GhostStoreSnapshot {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new GhostStoreError("storage", "Ghost store JSON must be an object.");
   }
 
-  const snapshot = value as Partial<GhostStoreSnapshot>;
-  if (snapshot.version !== 1 || !Array.isArray(snapshot.ghosts)) {
+  const snapshot = value as {
+    version?: unknown;
+    ghosts?: unknown;
+    decisions?: unknown;
+  };
+  if (!Array.isArray(snapshot.ghosts)) {
     throw new GhostStoreError("storage", "Ghost store JSON has an invalid shape.");
+  }
+  if (snapshot.version !== 1 && snapshot.version !== 2) {
+    throw new GhostStoreError("storage", "Ghost store JSON has an invalid version.");
+  }
+  if (snapshot.version === 2 && !Array.isArray(snapshot.decisions)) {
+    throw new GhostStoreError("storage", "Ghost store JSON has an invalid decisions shape.");
   }
 
   const ghosts = snapshot.ghosts.map(validateGhost);
+  const rawDecisions: unknown[] = snapshot.version === 1 ? [] : snapshot.decisions as unknown[];
+  const decisions = rawDecisions.map(validateDecision);
   const ids = new Set<string>();
   for (const ghost of ghosts) {
     if (ids.has(ghost.id)) {
@@ -144,14 +190,30 @@ function validateSnapshot(value: unknown): GhostStoreSnapshot {
     }
     ids.add(ghost.id);
   }
+  const decisionIds = new Set<string>();
+  for (const decision of decisions) {
+    if (decisionIds.has(decision.id)) {
+      throw new GhostStoreError("storage", `Ghost store has duplicate RecordedDecision id: ${decision.id}`);
+    }
+    decisionIds.add(decision.id);
+  }
 
-  return { version: 1, ghosts };
+  return { version: 2, ghosts, decisions };
+}
+
+function cloneGhost(ghost: Ghost): Ghost {
+  return { ...ghost, actions: [...ghost.actions] };
+}
+
+function cloneDecision(decision: RecordedDecision): RecordedDecision {
+  return { ...decision };
 }
 
 function cloneSnapshot(snapshot: GhostStoreSnapshot): GhostStoreSnapshot {
   return {
-    version: 1,
-    ghosts: snapshot.ghosts.map((ghost) => ({ ...ghost, actions: [...ghost.actions] })),
+    version: 2,
+    ghosts: snapshot.ghosts.map(cloneGhost),
+    decisions: snapshot.decisions.map(cloneDecision),
   };
 }
 
@@ -164,6 +226,27 @@ function targetStatus(status: GhostStatus, action: GhostAction): GhostStatus | u
   if (status === "buried" && action === "revive") return "open";
   return undefined;
 }
+
+function sourcePath(source: string): string {
+  return source.slice(0, source.lastIndexOf(":"));
+}
+
+function summarizeToolCall(toolName: string, toolInput: unknown): string {
+  const input = JSON.stringify(toolInput);
+  const summary = `Tool ${toolName} requested with ${input === undefined ? "undefined" : input}.`;
+  return summary.length <= 240 ? summary : `${summary.slice(0, 237)}...`;
+}
+
+export interface ApprovalCheckInput {
+  toolName: string;
+  toolInput: unknown;
+  surface: GhostSurface;
+  session: string;
+}
+
+export type ApprovalCheckResult =
+  | { matched: false }
+  | { matched: true; reason: string; source: string; ghostId: string };
 
 export class GhostStore {
   private static readonly mutationChains = new Map<string, Promise<void>>();
@@ -180,7 +263,7 @@ export class GhostStore {
       return cloneSnapshot(validateSnapshot(JSON.parse(source)));
     } catch (error) {
       if (isErrnoException(error, "ENOENT")) {
-        return { version: 1, ghosts: [] };
+        return { version: 2, ghosts: [], decisions: [] };
       }
       if (error instanceof GhostStoreError) throw error;
       if (error instanceof SyntaxError) {
@@ -190,20 +273,86 @@ export class GhostStore {
     }
   }
 
-  /** Replaces the complete JSON snapshot only after all input records validate. */
+  /** Replaces Ghost records only after all inputs validate, retaining recorded decisions. */
   async save(ghosts: readonly Ghost[]): Promise<void> {
-    const snapshot = validateSnapshot({ version: 1, ghosts });
-    await this.mutate(() => this.writeAtomically(snapshot));
+    const validatedGhosts = ghosts.map(validateGhost);
+    const ids = new Set<string>();
+    for (const ghost of validatedGhosts) {
+      if (ids.has(ghost.id)) {
+        throw new GhostStoreError("validation", `Ghost store has duplicate id: ${ghost.id}`);
+      }
+      ids.add(ghost.id);
+    }
+
+    await this.mutate(async () => {
+      const current = await this.read();
+      await this.writeAtomically({ version: 2, ghosts: validatedGhosts, decisions: current.decisions });
+    });
   }
 
   async list(): Promise<Ghost[]> {
     return (await this.read()).ghosts;
   }
 
-  async transition(id: string, action: GhostAction, reason?: string): Promise<Ghost> {
-    if (!isString(id) || id.trim().length === 0) {
-      throw new GhostStoreError("validation", "Ghost id must be a non-empty string.");
+  async listDecisions(): Promise<RecordedDecision[]> {
+    return (await this.read()).decisions;
+  }
+
+  async recordDecision(decision: RecordedDecision): Promise<RecordedDecision> {
+    const validated = validateDecision(decision);
+
+    return this.mutate(async () => {
+      const snapshot = await this.read();
+      if (snapshot.decisions.some((current) => current.id === validated.id)) {
+        throw new GhostStoreError("validation", `RecordedDecision already exists: ${validated.id}`);
+      }
+      snapshot.decisions.push(validated);
+      await this.writeAtomically(snapshot);
+      return cloneDecision(validated);
+    });
+  }
+
+  async checkApproval(input: ApprovalCheckInput): Promise<ApprovalCheckResult> {
+    validateNonBlankString(input.toolName, "Tool name");
+    if (!GHOST_SURFACES.has(input.surface)) {
+      throw new GhostStoreError("validation", "Ghost surface is invalid.");
     }
+    if (!isString(input.session)) {
+      throw new GhostStoreError("validation", "Session must be a string.");
+    }
+
+    return this.mutate(async () => {
+      const snapshot = await this.read();
+      const proposedAction = `${input.toolName} ${JSON.stringify(input.toolInput)}`.toLocaleLowerCase();
+      const decision = snapshot.decisions.find((current) =>
+        proposedAction.includes(current.guard.toLocaleLowerCase()),
+      );
+      if (decision === undefined) return { matched: false };
+
+      const ghost = validateGhost({
+        id: randomUUID(),
+        type: "decision",
+        building: sourcePath(decision.source),
+        source: decision.source,
+        evidence: summarizeToolCall(input.toolName, input.toolInput),
+        surface: input.surface,
+        session: input.session,
+        status: "open",
+        actions: actionsForGhost("decision", "open"),
+      });
+      snapshot.ghosts.push(ghost);
+      await this.writeAtomically(snapshot);
+      return {
+        matched: true,
+        reason: decision.reason,
+        source: decision.source,
+        ghostId: ghost.id,
+      };
+    });
+  }
+
+  async transition(id: string, action: GhostAction, reason?: string): Promise<Ghost> {
+    validateNonBlankString(id, "Ghost id");
     if (!GHOST_ACTIONS.has(action)) {
       throw new GhostStoreError("validation", "Ghost action is invalid.");
     }
@@ -239,7 +388,7 @@ export class GhostStore {
       });
       snapshot.ghosts[index] = updated;
       await this.writeAtomically(snapshot);
-      return { ...updated, actions: [...updated.actions] };
+      return cloneGhost(updated);
     });
   }
 
