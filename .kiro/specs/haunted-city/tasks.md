@@ -14,7 +14,19 @@ Incremental implementation plan for the Haunted city.
   - [x] 1.5 Keep camera, selection and animation state in memory only. (covers req 11)
   - [x] 1.6 Label approve, exorcise, bury and revive as local preview actions that make no server call or persistent write. (covers req 14)
   - [x] 1.7 Require a non-empty reason before showing a local-preview burial result. (covers req 15)
-- [ ] 2. Ghost schema and store in `server/`, with property-based tests (covers req 2, 3, 10).
+- [ ] 2. Prepare the Ghost Store in `server/`.
+  - [ ] 2.1 Create the Node 22 TypeScript server package, pin `fast-check`, use Node's built-in `node:test` runner without a test-runner dependency, and commit `server/package-lock.json`. (enables reqs 40-49)
+  - [ ] 2.2 Define the Shared Ghost Schema as the one TypeScript schema used by `server/` and `web/`. (covers req 43)
+  - [ ] 2.3 Validate that a Ghost source has a non-empty file portion and a positive integer line portion. (covers reqs 40, 41)
+  - [ ] 2.4 Persist all Ghost records and burial reasons by atomically replacing one plain JSON store file. (covers req 42)
+  - [ ] 2.5 Transition an open Ghost to approved when an approve action is requested. (covers req 44)
+  - [ ] 2.6 Transition an open Ghost to exorcised when an exorcise action is requested. (covers req 45)
+  - [ ] 2.7 Transition an open Ghost to buried when the bury action includes a non-empty reason. (covers req 46)
+  - [ ] 2.8 Reject a bury action with an empty reason without changing the stored Ghost record. (covers req 49)
+  - [ ] 2.9 Transition a buried Ghost to open when a revive action is requested. (covers req 47)
+  - [ ] 2.10 Reject each unsupported Ghost status transition without changing the stored Ghost record. (covers req 48)
+  - [ ]* 2.11 Add `fast-check` properties for source validation and rejection without writes. (covers reqs 40, 41)
+  - [ ]* 2.12 Add `fast-check` properties for allowed transitions, rejected transitions, burial reasons, and JSON-store round trips. (covers reqs 42, 44, 45, 46, 47, 48, 49)
 - [ ] 3. MCP server with `list_ghosts`, `resolve_ghost`, `check_approval`, `record_decision` (covers req 5, 6).
 - [ ] 4. Decision guard hook and `decisions.md` (covers req 1, 2, 12).
 - [x] 5. Build the real-item city after task 1.
@@ -65,38 +77,45 @@ Incremental implementation plan for the Haunted city.
 ```json
 {
   "waves": [
-    { "id": 0, "tasks": ["2"] },
-    { "id": 1, "tasks": ["3"] },
-    { "id": 2, "tasks": ["4"] },
-    { "id": 3, "tasks": ["6"] },
-    { "id": 4, "tasks": ["7"] },
-    { "id": 5, "tasks": ["8"] },
-    { "id": 6, "tasks": ["9"] },
-    { "id": 7, "tasks": ["10"] },
-    { "id": 8, "tasks": ["11.1"] },
-    { "id": 9, "tasks": ["11.2"] },
-    { "id": 10, "tasks": ["11.3"] },
-    { "id": 11, "tasks": ["11.4"] },
-    { "id": 12, "tasks": ["11.5"] },
-    { "id": 13, "tasks": ["11.6"] },
-    { "id": 14, "tasks": ["11.7"] },
-    { "id": 15, "tasks": ["11.8"] },
-    { "id": 16, "tasks": ["11.9"] },
-    { "id": 17, "tasks": ["11.10"] },
-    { "id": 18, "tasks": ["11.11"] },
-    { "id": 19, "tasks": ["11.12"] },
-    { "id": 20, "tasks": ["11.13"] },
-    { "id": 21, "tasks": ["11.14"] },
-    { "id": 22, "tasks": ["11.15"] },
-    { "id": 23, "tasks": ["11.16"] },
-    { "id": 24, "tasks": ["11.17"] },
-    { "id": 25, "tasks": ["11.18"] },
-    { "id": 26, "tasks": ["11.19"] },
-    { "id": 27, "tasks": ["11.20"] },
-    { "id": 28, "tasks": ["11.21"] },
-    { "id": 29, "tasks": ["11.22"] },
-    { "id": 30, "tasks": ["11.23"] },
-    { "id": 31, "tasks": ["11.24"] }
+    { "id": 0, "tasks": ["2.1"] },
+    { "id": 1, "tasks": ["2.2"] },
+    { "id": 2, "tasks": ["2.3"] },
+    { "id": 3, "tasks": ["2.4"] },
+    { "id": 4, "tasks": ["2.5", "2.6", "2.7"] },
+    { "id": 5, "tasks": ["2.8"] },
+    { "id": 6, "tasks": ["2.9", "2.10"] },
+    { "id": 7, "tasks": ["2.11", "2.12"] },
+    { "id": 8, "tasks": ["3"] },
+    { "id": 9, "tasks": ["4"] },
+    { "id": 10, "tasks": ["6"] },
+    { "id": 11, "tasks": ["7"] },
+    { "id": 12, "tasks": ["8"] },
+    { "id": 13, "tasks": ["9"] },
+    { "id": 14, "tasks": ["10"] },
+    { "id": 15, "tasks": ["11.1"] },
+    { "id": 16, "tasks": ["11.2"] },
+    { "id": 17, "tasks": ["11.3"] },
+    { "id": 18, "tasks": ["11.4"] },
+    { "id": 19, "tasks": ["11.5"] },
+    { "id": 20, "tasks": ["11.6"] },
+    { "id": 21, "tasks": ["11.7"] },
+    { "id": 22, "tasks": ["11.8"] },
+    { "id": 23, "tasks": ["11.9"] },
+    { "id": 24, "tasks": ["11.10"] },
+    { "id": 25, "tasks": ["11.11"] },
+    { "id": 26, "tasks": ["11.12"] },
+    { "id": 27, "tasks": ["11.13"] },
+    { "id": 28, "tasks": ["11.14"] },
+    { "id": 29, "tasks": ["11.15"] },
+    { "id": 30, "tasks": ["11.16"] },
+    { "id": 31, "tasks": ["11.17"] },
+    { "id": 32, "tasks": ["11.18"] },
+    { "id": 33, "tasks": ["11.19"] },
+    { "id": 34, "tasks": ["11.20"] },
+    { "id": 35, "tasks": ["11.21"] },
+    { "id": 36, "tasks": ["11.22"] },
+    { "id": 37, "tasks": ["11.23"] },
+    { "id": 38, "tasks": ["11.24"] }
   ]
 }
 ```

@@ -10,6 +10,8 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 - **Building**: one real item under `.kiro/`.
 - **Decision**: a guarded rule written in a steering file, one guard per line.
 - **Surface**: Kiro IDE, CLI, Web or Crew.
+- **Ghost Store**: the server component that validates, persists, and transitions Ghost records.
+- **Shared Ghost Schema**: the TypeScript Ghost record definition used by the server and `web/`.
 
 ## Requirements
 
@@ -52,3 +54,15 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 37. WHEN the inspector shows a ghost, THE inspector SHALL show the ghost source, evidence, surface, session, status, and per-ghost local preview history.
 38. THE web city SHALL use eight distinct procedural building shapes for the building kinds.
 39. THE web city SHALL use only original Crew figures and ghost characters.
+
+40. WHEN the Ghost Store validates a Ghost source, THE Ghost Store SHALL accept a source with a non-empty file portion and a positive integer line portion separated by one final colon.
+41. IF a Ghost source fails the source format, THEN THE Ghost Store SHALL return a validation error and leave the stored Ghost records unchanged.
+42. WHEN the Ghost Store changes a Ghost record or burial reason, THE Ghost Store SHALL atomically replace one plain JSON file containing all stored Ghost records and burial reasons.
+43. THE Ghost Store SHALL use the Shared Ghost Schema as the single TypeScript Ghost record definition for the server and `web/`.
+44. WHEN an approve action targets an open Ghost, THE Ghost Store SHALL change the Ghost status to approved.
+45. WHEN an exorcise action targets an open Ghost, THE Ghost Store SHALL change the Ghost status to exorcised.
+46. WHEN a bury action targets an open Ghost with a non-empty reason, THE Ghost Store SHALL change the Ghost status to buried and persist the burial reason.
+47. WHEN a revive action targets a buried Ghost, THE Ghost Store SHALL change the Ghost status to open.
+48. IF a Ghost status transition is not open to approved, open to exorcised, open to buried, or buried to open, THEN THE Ghost Store SHALL return a transition error and leave the stored Ghost record unchanged.
+
+49. IF a bury action targets an open Ghost with an empty reason, THEN THE Ghost Store SHALL return a validation error and leave the stored Ghost record unchanged.
