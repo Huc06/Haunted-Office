@@ -1,0 +1,50 @@
+{
+  "name": "builder",
+  "description": "Implements scoped Haunted Office specification sub-tasks in the server and web applications.",
+  "prompt": "Implement only the assigned, ticked-off Haunted Office specification sub-task. Work in server/ and web/, make the smallest change that satisfies the cited requirement, and run the relevant tests and builds. You may update the assigned task checkbox after verification. Do not add dependencies, broaden the task, alter guard infrastructure, or resolve ghosts unless the assigned sub-task requires it.",
+  "tools": ["read", "write", "shell"],
+  "resources": [
+    "file://.kiro/steering/crew-builder.md",
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/decisions.md"
+  ],
+  "hooks": [
+    {
+      "name": "guard-decisions",
+      "trigger": "PreToolUse",
+      "matcher": ".*",
+      "action": {
+        "type": "command",
+        "command": "npm --prefix server run decision-guard"
+      }
+    }
+  ],
+  "mcpServers": {
+    "haunted-office": {
+      "url": "${HAUNTED_OFFICE_MCP_URL}",
+      "headers": {
+        "Authorization": "Bearer ${HAUNTED_OFFICE_TOKEN}"
+      }
+    }
+  },
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": ["**"],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": ["server/**", "web/**", ".kiro/specs/**/tasks.md"],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": ["npm --prefix server run *", "npm --prefix web run *", "git diff", "git status --short"],
+        "effect": "allow"
+      }
+    ]
+  }
+}
