@@ -26,6 +26,17 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 - **Tool Payload**: the PreToolUse request JSON read from standard input.
 - **Guard Server**: the MCP Endpoint contacted by the Guard Hook.
 - **Guard Fail-open Setting**: the `HAUNTED_OFFICE_GUARD_FAIL_OPEN` environment variable.
+- **Stale Task Scanner**: the server-side component that evaluates Spec Task Files for stale Unticked Task Lines.
+- **Spec Task File**: a file whose repository-relative path matches `.kiro/specs/*/tasks.md`.
+- **Unticked Task Line**: a line containing `- [ ]` after zero or more indentation characters.
+- **Line Author Time**: the author timestamp returned for one committed line by `git blame --line-porcelain`.
+- **Stale Threshold**: the duration represented by the positive whole-day value in `HAUNTED_OFFICE_STALE_DAYS`, or three days when that environment variable is absent.
+- **Stale Task Ghost**: a Ghost whose type is `stale-task`.
+- **Stale Task Identity**: the stable Ghost identifier derived from a Spec Task File path and Unticked Task Line text without the line number.
+- **Unticked Day Count**: the number of complete 24-hour periods elapsed since a Line Author Time.
+- **Scan-Stale Script**: the npm script named `scan-stale` that runs the Stale Task Scanner.
+- **Stale Task Scanner Test Suite**: the automated tests for the Stale Task Scanner.
+- **Git Fixture Repository**: a temporary Git repository used only by Stale Task Scanner tests.
 
 ## Requirements
 
@@ -133,3 +144,27 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 96. THE web city SHALL keep selection, animation, action-progress, availability-notice, and Inspector-error state only in memory.
 97. WHEN a Ghost is approved or exorcised, THE Ghost action policy SHALL expose no actions; only a buried Ghost SHALL expose revive.
 98. THE web city SHALL accept `POST /api/ghosts` only when an `application/json` request has a same-origin `Origin`, or a same-origin `Referer` when `Origin` is absent.
+
+99. WHEN the Stale Task Scanner scans the repository, THE Stale Task Scanner SHALL read only Spec Task Files whose resolved paths remain inside the repository root.
+100. WHEN the Stale Task Scanner reads a Spec Task File, THE Stale Task Scanner SHALL identify every Unticked Task Line at any indentation level.
+101. WHEN the Stale Task Scanner evaluates an Unticked Task Line, THE Stale Task Scanner SHALL obtain the Line Author Time with `git blame --line-porcelain` for that line.
+102. IF `git blame --line-porcelain` identifies an Unticked Task Line as uncommitted, THEN THE Stale Task Scanner SHALL exclude that Unticked Task Line from stale-task evaluation.
+103. WHERE `HAUNTED_OFFICE_STALE_DAYS` is absent, THE Stale Task Scanner SHALL use a Stale Threshold of three days.
+104. WHERE `HAUNTED_OFFICE_STALE_DAYS` is present, THE Stale Task Scanner SHALL use the positive whole-day value of `HAUNTED_OFFICE_STALE_DAYS` as the Stale Threshold.
+105. WHEN the elapsed time since an Unticked Task Line's Line Author Time is strictly greater than the Stale Threshold, THE Stale Task Scanner SHALL treat the Unticked Task Line as stale.
+106. WHEN the Stale Task Scanner finds a stale Unticked Task Line, THE Stale Task Scanner SHALL create or update exactly one open Stale Task Ghost for the Unticked Task Line.
+107. WHEN the Stale Task Scanner creates or updates a Stale Task Ghost, THE Stale Task Scanner SHALL set the Ghost building to `.kiro/specs/<name>`.
+108. WHEN the Stale Task Scanner creates or updates a Stale Task Ghost, THE Stale Task Scanner SHALL set the Ghost source to `.kiro/specs/<name>/tasks.md:<line>`.
+109. WHEN the Stale Task Scanner creates or updates a Stale Task Ghost, THE Stale Task Scanner SHALL set the Ghost evidence to the Unticked Task Line followed only by ` (unticked for N days)`, where N is the Unticked Day Count.
+110. WHEN the Stale Task Scanner creates a Stale Task Ghost, THE Stale Task Scanner SHALL derive the Stale Task Identity from the Spec Task File path and Unticked Task Line text without the line number.
+111. WHEN an Unticked Task Line moves to a different line in the same Spec Task File without changing text, THE Stale Task Scanner SHALL update the source of the Stale Task Ghost with the matching Stale Task Identity.
+112. WHEN the Stale Task Scanner repeats a scan with unchanged Spec Task Files, THE Stale Task Scanner SHALL retain exactly one Stale Task Ghost for each stale Unticked Task Line.
+113. WHEN a stale Unticked Task Line is ticked or removed, THE Stale Task Scanner SHALL change the matching open Stale Task Ghost status to exorcised.
+114. WHEN a stale Unticked Task Line is ticked or removed and the matching Stale Task Ghost is buried, THE Stale Task Scanner SHALL retain the buried Stale Task Ghost without changing its status or reopening it.
+115. WHEN the Scan-Stale Script runs, THE Stale Task Scanner SHALL write Ghost records through `HAUNTED_OFFICE_STORE`.
+116. WHEN the Scan-Stale Script runs, THE Stale Task Scanner SHALL use the Ghost Store per-path lock for Ghost record writes.
+117. WHEN the Scan-Stale Script runs, THE Stale Task Scanner SHALL make no network request.
+118. WHEN the Stale Task Scanner Test Suite runs, THE Stale Task Scanner Test Suite SHALL use Node `node:test` and `fast-check` with Git Fixture Repositories.
+119. WHEN the Stale Task Scanner Test Suite creates committed Unticked Task Lines, THE Stale Task Scanner Test Suite SHALL create backdated commits by setting `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE`.
+120. WHEN the Stale Task Scanner Test Suite exercises stale-task evaluation, THE Stale Task Scanner Test Suite SHALL cover indented Unticked Task Lines, uncommitted Unticked Task Lines, default and configured Stale Thresholds, and strict threshold comparison.
+121. WHEN the Stale Task Scanner Test Suite exercises stale-task reconciliation, THE Stale Task Scanner Test Suite SHALL cover stable identities after line moves, idempotent scans, open-Ghost exorcism, and buried-Ghost preservation.
