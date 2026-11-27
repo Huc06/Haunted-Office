@@ -2,7 +2,11 @@
   "name": "builder",
   "description": "Implements scoped Haunted Office specification sub-tasks in the server and web applications.",
   "prompt": "Implement only the assigned, ticked-off Haunted Office specification sub-task. Work in server/ and web/, make the smallest change that satisfies the cited requirement, and run the relevant tests and builds. You may update the assigned task checkbox after verification. Do not add dependencies, broaden the task, alter guard infrastructure, or resolve ghosts unless the assigned sub-task requires it.",
-  "tools": ["read", "write", "shell"],
+  "tools": [
+    "read",
+    "write",
+    "shell"
+  ],
   "resources": [
     "file://.kiro/steering/crew-builder.md",
     "file://.kiro/steering/product.md",
@@ -31,18 +35,49 @@
   "permissions": {
     "rules": [
       {
+        "capability": "fs_write",
+        "match": [
+          "server/src/decision-guard.ts",
+          "server/src/mcp-client.ts",
+          "server/src/ghost-store.ts",
+          "**/package.json",
+          "**/package-lock.json",
+          "**/tsconfig.json",
+          ".kiro/steering/**",
+          ".kiro/hooks/**",
+          ".kiro/agents/**",
+          ".kiro/settings/**"
+        ],
+        "effect": "deny"
+      },
+      {
         "capability": "fs_read",
-        "match": ["**"],
+        "match": [
+          "**"
+        ],
         "effect": "allow"
       },
       {
         "capability": "fs_write",
-        "match": ["server/**", "web/**", ".kiro/specs/**/tasks.md"],
+        "match": [
+          "server/src/**",
+          "server/test/**",
+          "web/src/**",
+          "web/test/**",
+          ".kiro/specs/**/tasks.md"
+        ],
         "effect": "allow"
       },
       {
         "capability": "shell",
-        "match": ["npm --prefix server run *", "npm --prefix web run *", "git diff", "git status --short"],
+        "match": [
+          "npm --prefix server test",
+          "npm --prefix server run build",
+          "npm --prefix web test",
+          "npm --prefix web run build",
+          "git diff",
+          "git status --short"
+        ],
         "effect": "allow"
       }
     ]

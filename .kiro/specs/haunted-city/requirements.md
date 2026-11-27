@@ -187,3 +187,4 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 136. WHEN the web city discovers Crew members, THE web city SHALL discover all four Crew profiles.
 
 137. THE Crew SHALL declare `inclusion: manual` in the front matter of each of the four Crew-specific steering files.
+138. THE Crew SHALL limit the `builder` profile's write permission to `server/src/`, `server/test/`, `web/src/`, `web/test/` and spec `tasks.md` files, deny its writes to `package.json`, lockfiles, `tsconfig.json`, guard source files and `.kiro/` configuration, and allow only exact test and build shell commands without wildcards.

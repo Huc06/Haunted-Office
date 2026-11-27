@@ -111,10 +111,22 @@ test("Crew profiles keep role-specific tools and permissions least-privileged", 
   assert.equal(allows(profiles.scout.permissions.rules, "shell", "npm --prefix server run scan-stale"), true);
 
   assert.deepEqual(profiles.builder.tools, ["read", "write", "shell"]);
-  assert.equal(allows(profiles.builder.permissions.rules, "fs_write", "server/**"), true);
-  assert.equal(allows(profiles.builder.permissions.rules, "fs_write", "web/**"), true);
-  assert.equal(allows(profiles.builder.permissions.rules, "shell", "npm --prefix server run *"), true);
-  assert.equal(allows(profiles.builder.permissions.rules, "shell", "npm --prefix web run *"), true);
+  const builderRules = profiles.builder.permissions.rules;
+  for (const path of ["server/src/**", "server/test/**", "web/src/**", "web/test/**", ".kiro/specs/**/tasks.md"]) {
+    assert.equal(allows(builderRules, "fs_write", path), true, path);
+  }
+  for (const command of ["npm --prefix server test", "npm --prefix server run build", "npm --prefix web test", "npm --prefix web run build"]) {
+    assert.equal(allows(builderRules, "shell", command), true, command);
+  }
+  // Builder must not be able to rewrite npm scripts or guard sources, then run them.
+  const writeAllows = builderRules.filter((rule) => rule.capability === "fs_write" && rule.effect === "allow").flatMap((rule) => rule.match ?? []);
+  for (const broad of ["**", "server/**", "web/**"]) assert.equal(writeAllows.includes(broad), false, broad);
+  const shellAllows = builderRules.filter((rule) => rule.capability === "shell" && rule.effect === "allow").flatMap((rule) => rule.match ?? []);
+  assert.equal(shellAllows.some((command) => command.includes("*")), false);
+  const writeDenies = builderRules.filter((rule) => rule.capability === "fs_write" && rule.effect === "deny").flatMap((rule) => rule.match ?? []);
+  for (const path of ["server/src/decision-guard.ts", "server/src/mcp-client.ts", "server/src/ghost-store.ts", "**/package.json", "**/package-lock.json", ".kiro/hooks/**", ".kiro/agents/**"]) {
+    assert.equal(writeDenies.includes(path), true, path);
+  }
 
   assert.deepEqual(profiles.keeper.tools, ["read", "@haunted-office/list_ghosts"]);
   assert.equal(deniesWrites(profiles.keeper), true);
