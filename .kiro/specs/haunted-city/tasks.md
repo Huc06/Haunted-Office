@@ -30,7 +30,23 @@ Incremental implementation plan for the Haunted city.
   - [x] 2.13 Derive stored Ghost actions from the shared action policy after every transition. (covers req 50)
   - [x] 2.14 Remove a Ghost's burial reason when it revives. (covers req 51)
   - [x] 2.15 Serialize mutations by resolved store file path and test concurrent transitions. (covers req 52)
-- [ ] 3. MCP server with `list_ghosts`, `resolve_ghost`, `check_approval`, `record_decision` (covers req 5, 6).
+- [x] 3. Prepare the MCP server.
+  - [x] 3.1 Pin the official `@modelcontextprotocol/sdk` dependency and commit the updated server lockfile. (covers reqs 53, 55)
+  - [x] 3.2 Create the Node 22 Streamable HTTP MCP endpoint with HTTPS production mode and localhost-only HTTP development mode. (covers reqs 53, 54)
+  - [x] 3.3 Read the MCP listening port from an environment variable. (covers req 60)
+  - [x] 3.4 Read the Ghost Store path from an environment variable and keep its store file uncommitted. (covers reqs 60, 61)
+  - [x] 3.5 Compare each MCP request bearer token to the environment-supplied token in constant time. (covers req 56)
+  - [x] 3.6 Return HTTP 401 before running a tool for a missing or invalid bearer token. (covers req 57)
+  - [x] 3.7 Exclude bearer tokens and environment-supplied tokens from application logs. (covers req 58)
+  - [x] 3.8 Exclude bearer tokens and environment-supplied tokens from repository-tracked files. (covers req 59)
+  - [x] 3.9 Expose `list_ghosts` to return the shared Ghost Store records. (covers reqs 5, 55)
+  - [x] 3.10 Expose `resolve_ghost` to map valid action input to `GhostStore.transition` and return the shared resulting status. (covers reqs 5, 6, 62)
+  - [x] 3.11 Expose `record_decision` to record a decision only when its source is a valid `file:line` value. (covers reqs 55, 64, 65)
+  - [x] 3.12 Expose `check_approval` to match a proposed tool action against recorded decisions. (covers reqs 55, 63)
+  - [x] 3.13 Configure `.kiro/settings/mcp.json` for the remote endpoint with an environment-populated Authorization header and no literal token. (covers reqs 53, 59)
+  - [x] 3.14 Add `node:test` endpoint tests and `fast-check` properties that every missing or invalid bearer token returns HTTP 401 before any tool runs. (covers req 57)
+  - [x] 3.15 Add `node:test` endpoint tests and `fast-check` properties that invalid `resolve_ghost` input, including an empty burial reason, returns a validation error without changing the stored Ghost record. (covers req 49)
+  - [x] 3.16 Add `node:test` endpoint tests and `fast-check` properties that invalid `record_decision` source input returns a validation error without changing stored Recorded Decisions. (covers req 65)
 - [ ] 4. Decision guard hook and `decisions.md` (covers req 1, 2, 12).
 - [x] 5. Build the real-item city after task 1.
   - [x] 5.1 Add a server-only `.kiro/` reader that resolves each candidate path and excludes paths outside the real repository root. (covers req 13)
@@ -88,37 +104,52 @@ Incremental implementation plan for the Haunted city.
     { "id": 5, "tasks": ["2.8"] },
     { "id": 6, "tasks": ["2.9", "2.10"] },
     { "id": 7, "tasks": ["2.11", "2.12"] },
-    { "id": 8, "tasks": ["3"] },
-    { "id": 9, "tasks": ["4"] },
-    { "id": 10, "tasks": ["6"] },
-    { "id": 11, "tasks": ["7"] },
-    { "id": 12, "tasks": ["8"] },
-    { "id": 13, "tasks": ["9"] },
-    { "id": 14, "tasks": ["10"] },
-    { "id": 15, "tasks": ["11.1"] },
-    { "id": 16, "tasks": ["11.2"] },
-    { "id": 17, "tasks": ["11.3"] },
-    { "id": 18, "tasks": ["11.4"] },
-    { "id": 19, "tasks": ["11.5"] },
-    { "id": 20, "tasks": ["11.6"] },
-    { "id": 21, "tasks": ["11.7"] },
-    { "id": 22, "tasks": ["11.8"] },
-    { "id": 23, "tasks": ["11.9"] },
-    { "id": 24, "tasks": ["11.10"] },
-    { "id": 25, "tasks": ["11.11"] },
-    { "id": 26, "tasks": ["11.12"] },
-    { "id": 27, "tasks": ["11.13"] },
-    { "id": 28, "tasks": ["11.14"] },
-    { "id": 29, "tasks": ["11.15"] },
-    { "id": 30, "tasks": ["11.16"] },
-    { "id": 31, "tasks": ["11.17"] },
-    { "id": 32, "tasks": ["11.18"] },
-    { "id": 33, "tasks": ["11.19"] },
-    { "id": 34, "tasks": ["11.20"] },
-    { "id": 35, "tasks": ["11.21"] },
-    { "id": 36, "tasks": ["11.22"] },
-    { "id": 37, "tasks": ["11.23"] },
-    { "id": 38, "tasks": ["11.24"] }
+    { "id": 8, "tasks": ["3.1"] },
+    { "id": 9, "tasks": ["3.2"] },
+    { "id": 10, "tasks": ["3.3"] },
+    { "id": 11, "tasks": ["3.4"] },
+    { "id": 12, "tasks": ["3.5"] },
+    { "id": 13, "tasks": ["3.6"] },
+    { "id": 14, "tasks": ["3.7"] },
+    { "id": 15, "tasks": ["3.8"] },
+    { "id": 16, "tasks": ["3.9"] },
+    { "id": 17, "tasks": ["3.10"] },
+    { "id": 18, "tasks": ["3.11"] },
+    { "id": 19, "tasks": ["3.12"] },
+    { "id": 20, "tasks": ["3.13"] },
+    { "id": 21, "tasks": ["3.14"] },
+    { "id": 22, "tasks": ["3.15"] },
+    { "id": 23, "tasks": ["3.16"] },
+    { "id": 24, "tasks": ["4"] },
+    { "id": 25, "tasks": ["6"] },
+    { "id": 26, "tasks": ["7"] },
+    { "id": 27, "tasks": ["8"] },
+    { "id": 28, "tasks": ["9"] },
+    { "id": 29, "tasks": ["10"] },
+    { "id": 30, "tasks": ["11.1"] },
+    { "id": 31, "tasks": ["11.2"] },
+    { "id": 32, "tasks": ["11.3"] },
+    { "id": 33, "tasks": ["11.4"] },
+    { "id": 34, "tasks": ["11.5"] },
+    { "id": 35, "tasks": ["11.6"] },
+    { "id": 36, "tasks": ["11.7"] },
+    { "id": 37, "tasks": ["11.8"] },
+    { "id": 38, "tasks": ["11.9"] },
+    { "id": 39, "tasks": ["11.10"] },
+    { "id": 40, "tasks": ["11.11"] },
+    { "id": 41, "tasks": ["11.12"] },
+    { "id": 42, "tasks": ["11.13"] },
+    { "id": 43, "tasks": ["11.14"] },
+    { "id": 44, "tasks": ["11.15"] },
+    { "id": 45, "tasks": ["11.16"] },
+    { "id": 46, "tasks": ["11.17"] },
+    { "id": 47, "tasks": ["11.18"] },
+    { "id": 48, "tasks": ["11.19"] },
+    { "id": 49, "tasks": ["11.20"] },
+    { "id": 50, "tasks": ["11.21"] },
+    { "id": 51, "tasks": ["11.22"] },
+    { "id": 52, "tasks": ["11.23"] },
+    { "id": 53, "tasks": ["11.24"] }
   ]
 }
 ```

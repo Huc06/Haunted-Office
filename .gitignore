@@ -3,6 +3,7 @@ node_modules/
 .env.local
 dist/
 server/dist/
+server/data/ghosts.json
 .next/
 web/next-env.d.ts
 *.tsbuildinfo
