@@ -163,6 +163,23 @@ h2 {
   inset: 78px 0 37px;
 }
 
+.availabilityBanner {
+  position: absolute;
+  z-index: 41;
+  top: 86px;
+  left: 50%;
+  max-width: min(540px, calc(100vw - 32px));
+  padding: 6px 10px;
+  color: #fff8e9;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  background: rgb(45 28 64 / 92%);
+  border: 2px solid #21142f;
+  border-radius: 8px;
+  transform: translateX(-50%);
+}
+
 .cityLabel {
   display: grid;
   gap: 2px;

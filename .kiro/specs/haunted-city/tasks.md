@@ -73,7 +73,18 @@ Incremental implementation plan for the Haunted city.
   - [x] 5.5 Show each open ghost above its discovered building. (covers req 16)
   - [x] 5.6 Show each open ghost with no discovered building at the Gate. (covers req 17)
   - [x] 5.7 Show each buried ghost in the Graveyard. (covers req 18)
-- [ ] 6. City actions call the MCP server (covers req 9).
+- [x] 6. Connect city ghost actions to the server-side MCP client.
+  - [x] 6.1 Create a server-only web MCP client wrapper that reads `HAUNTED_OFFICE_MCP_URL` and `HAUNTED_OFFICE_TOKEN` only on the Next.js server, and ensure browser responses never expose either credential. (covers reqs 85, 86)
+  - [x] 6.2 Load current Ghost records through server-side `list_ghosts`, render its results, and use fallback mock Ghost records when the server is not configured or cannot be reached before records are received. (covers reqs 87, 91)
+  - [x] 6.3 Send approve, exorcise, bury, and revive as real `resolve_ghost` actions when server access is available, then refresh rendered Ghost records through `list_ghosts` after a successful resolution. (covers reqs 88, 89)
+  - [x] 6.4 Reject empty or whitespace-only burial reasons before calling `resolve_ghost`, and show validation feedback in the Inspector. (covers req 90)
+  - [x] 6.5 Label actions as real or local preview based on server availability, show safe configured/unreachable notices without credential details, and retain received Ghost records while showing later MCP errors in the Inspector. (covers reqs 92, 93, 94)
+  - [x] 6.6 Make `Rescan .kiro` refresh Ghost records through the same server-side `list_ghosts` path without writing repository files. (covers req 95)
+  - [x] 6.7 Keep selection, animation, action-progress, availability-notice, and Inspector-error state in browser memory only. (covers req 96)
+  - [x] 6.8 Add required `node:test` tests, run with `tsx`, for the server-only MCP client wrapper: credentials remain server-only, `list_ghosts` requests, all `resolve_ghost` actions, and post-action refresh behavior. Do not add a browser test framework. (covers reqs 85, 86, 87, 88, 89)
+  - [x] 6.9 Add required `node:test` tests, run with `tsx`, for configured, unreachable, and not-configured city data paths; fallback mocks, real/local-preview labels, safe notices, pre-call burial validation, retained Ghost records with Inspector errors, Rescan refresh, and ephemeral UI state. Do not add a browser test framework. (covers reqs 90, 91, 92, 93, 94, 95, 96)
+  - [x] 6.10 Expose revive only for buried Ghosts; approved and exorcised Ghosts have no actions, so departed Ghosts cannot render a Revive control. (covers req 97)
+  - [x] 6.11 Require same-origin `application/json` requests for Ghost mutations and test origin, Referer, content-type, and burial-validation rejection paths. (covers req 98)
 - [ ] 7. Stale spec task ghosts (covers req 4).
 - [ ] 8. Four crew agents with their own steering.
 - [ ] 9. Kiro Crew App forwarder.
@@ -148,35 +159,43 @@ Incremental implementation plan for the Haunted city.
     { "id": 32, "tasks": ["4.9"] },
     { "id": 33, "tasks": ["4.10"] },
     { "id": 34, "tasks": ["4.11"] },
-    { "id": 35, "tasks": ["6"] },
-    { "id": 36, "tasks": ["7"] },
-    { "id": 37, "tasks": ["8"] },
-    { "id": 38, "tasks": ["9"] },
-    { "id": 39, "tasks": ["10"] },
-    { "id": 40, "tasks": ["11.1"] },
-    { "id": 41, "tasks": ["11.2"] },
-    { "id": 42, "tasks": ["11.3"] },
-    { "id": 43, "tasks": ["11.4"] },
-    { "id": 44, "tasks": ["11.5"] },
-    { "id": 45, "tasks": ["11.6"] },
-    { "id": 46, "tasks": ["11.7"] },
-    { "id": 47, "tasks": ["11.8"] },
-    { "id": 48, "tasks": ["11.9"] },
-    { "id": 49, "tasks": ["11.10"] },
-    { "id": 50, "tasks": ["11.11"] },
-    { "id": 51, "tasks": ["11.12"] },
-    { "id": 52, "tasks": ["11.13"] },
-    { "id": 53, "tasks": ["11.14"] },
-    { "id": 54, "tasks": ["11.15"] },
-    { "id": 55, "tasks": ["11.16"] },
-    { "id": 56, "tasks": ["11.17"] },
-    { "id": 57, "tasks": ["11.18"] },
-    { "id": 58, "tasks": ["11.19"] },
-    { "id": 59, "tasks": ["11.20"] },
-    { "id": 60, "tasks": ["11.21"] },
-    { "id": 61, "tasks": ["11.22"] },
-    { "id": 62, "tasks": ["11.23"] },
-    { "id": 63, "tasks": ["11.24"] }
+    { "id": 35, "tasks": ["6.1"] },
+    { "id": 36, "tasks": ["6.2"] },
+    { "id": 37, "tasks": ["6.3"] },
+    { "id": 38, "tasks": ["6.4"] },
+    { "id": 39, "tasks": ["6.5"] },
+    { "id": 40, "tasks": ["6.6"] },
+    { "id": 41, "tasks": ["6.7"] },
+    { "id": 42, "tasks": ["6.8"] },
+    { "id": 43, "tasks": ["6.9"] },
+    { "id": 44, "tasks": ["7"] },
+    { "id": 45, "tasks": ["8"] },
+    { "id": 46, "tasks": ["9"] },
+    { "id": 47, "tasks": ["10"] },
+    { "id": 48, "tasks": ["11.1"] },
+    { "id": 49, "tasks": ["11.2"] },
+    { "id": 50, "tasks": ["11.3"] },
+    { "id": 51, "tasks": ["11.4"] },
+    { "id": 52, "tasks": ["11.5"] },
+    { "id": 53, "tasks": ["11.6"] },
+    { "id": 54, "tasks": ["11.7"] },
+    { "id": 55, "tasks": ["11.8"] },
+    { "id": 56, "tasks": ["11.9"] },
+    { "id": 57, "tasks": ["11.10"] },
+    { "id": 58, "tasks": ["11.11"] },
+    { "id": 59, "tasks": ["11.12"] },
+    { "id": 60, "tasks": ["11.13"] },
+    { "id": 61, "tasks": ["11.14"] },
+    { "id": 62, "tasks": ["11.15"] },
+    { "id": 63, "tasks": ["11.16"] },
+    { "id": 64, "tasks": ["11.17"] },
+    { "id": 65, "tasks": ["11.18"] },
+    { "id": 66, "tasks": ["11.19"] },
+    { "id": 67, "tasks": ["11.20"] },
+    { "id": 68, "tasks": ["11.21"] },
+    { "id": 69, "tasks": ["11.22"] },
+    { "id": 70, "tasks": ["11.23"] },
+    { "id": 71, "tasks": ["11.24"] }
   ]
 }
 ```

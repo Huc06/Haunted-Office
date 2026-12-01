@@ -26,4 +26,8 @@ Open [http://localhost:3000](http://localhost:3000). Use `npm run build` for the
 - The Keeper's log records only those in-memory preview actions.
 - Camera focus, selection, animations, and sound mute state remain in memory. Web Audio tones are generated after a user gesture; there are no audio assets.
 
+## Deployment security
+
+`POST /api/ghosts` accepts only same-origin JSON requests to limit cross-site requests. This is not user authentication. Do not expose the web app publicly unless real authentication and authorization protect it in front of the app; the server-side MCP token can change shared Ghost records.
+
 Crew figures appear in the Plaza only when matching real agent definitions exist under `.kiro/agents/`; task 8 adds those definitions.
