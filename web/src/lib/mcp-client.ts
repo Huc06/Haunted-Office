@@ -13,7 +13,7 @@ export class WebMcpClientError extends Error {
 
 export interface McpEnvironment {
   HAUNTED_OFFICE_MCP_URL?: string;
-  HAUNTED_OFFICE_TOKEN?: string;
+  HAUNTED_OFFICE_RESOLVER_TOKEN?: string;
 }
 
 export interface WebMcpClientOptions {
@@ -78,7 +78,7 @@ export function createHauntedOfficeWebMcpClient(
 ): HauntedOfficeWebMcpClient {
   const environment = options.environment ?? process.env;
   const endpoint = requireEnvironmentValue(environment.HAUNTED_OFFICE_MCP_URL);
-  const token = requireEnvironmentValue(environment.HAUNTED_OFFICE_TOKEN);
+  const token = requireEnvironmentValue(environment.HAUNTED_OFFICE_RESOLVER_TOKEN);
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 

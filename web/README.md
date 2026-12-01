@@ -28,6 +28,6 @@ Open [http://localhost:3000](http://localhost:3000). Use `npm run build` for the
 
 ## Deployment security
 
-`POST /api/ghosts` accepts only same-origin JSON requests to limit cross-site requests. This is not user authentication. Do not expose the web app publicly unless real authentication and authorization protect it in front of the app; the server-side MCP token can change shared Ghost records.
+`POST /api/ghosts` accepts only same-origin JSON requests to limit cross-site requests. This is not user authentication. Do not expose the web app publicly unless real authentication and authorization protect it in front of the app; the server-side MCP Resolver Token (`HAUNTED_OFFICE_RESOLVER_TOKEN`) can change shared Ghost records. Without that variable the city falls back to local preview.
 
 Crew figures appear in the Plaza only when matching real agent definitions exist under `.kiro/agents/`; task 8 adds those definitions.

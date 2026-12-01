@@ -11,10 +11,13 @@ import fc from "fast-check";
 import { GhostStore } from "../src/ghost-store.js";
 import {
   createMcpRequestHandler,
+  readMcpServerConfig,
   type McpServerConfig,
 } from "../src/mcp-server.js";
 
-const TEST_TOKEN = "test-bearer-token";
+// TEST_TOKEN is the Resolver Token, so the existing tests keep calling every tool.
+const TEST_TOKEN = "test-resolver-token";
+const AGENT_TOKEN = "test-agent-token";
 
 interface TestServer {
   endpoint: string;
@@ -29,7 +32,8 @@ async function withServer(run: (server: TestServer) => Promise<void>): Promise<v
   const toolCalls: string[] = [];
   const config: McpServerConfig = {
     environment: "development",
-    token: TEST_TOKEN,
+    token: AGENT_TOKEN,
+    resolverToken: TEST_TOKEN,
     port: 8787,
     storePath,
     host: "127.0.0.1",
@@ -121,7 +125,7 @@ test("authenticated tools/list reports the Haunted Office tools", async () => {
 
 test("property: missing or invalid bearer tokens return 401 before a tool runs", async () => {
   await withServer(async ({ endpoint, store, toolCalls }) => {
-    const invalidToken = fc.string({ maxLength: 50 }).filter((value) => value !== TEST_TOKEN);
+    const invalidToken = fc.string({ maxLength: 50 }).filter((value) => value !== TEST_TOKEN && value !== AGENT_TOKEN);
     await fc.assert(
       fc.asyncProperty(fc.option(invalidToken, { nil: null }), async (token) => {
         const response = await callTool(endpoint, "record_decision", {
@@ -225,5 +229,159 @@ test("record_decision persists and check_approval creates one source-cited decis
     assert.equal(ghost.surface, "ide");
     assert.equal(ghost.session, "session-2");
     assert.match(ghost.evidence, /write_file/);
+  });
+});
+
+async function listTools(endpoint: string, token: string): Promise<Response> {
+  return fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+  });
+}
+
+test("Agent Token gets 403 on resolve_ghost and the Ghost Store is unchanged", async () => {
+  await withServer(async ({ endpoint, store, storePath, toolCalls }) => {
+    const ghost = {
+      id: "ghost-agent-1",
+      type: "decision" as const,
+      building: ".kiro/steering/decisions.md",
+      source: ".kiro/steering/decisions.md:4",
+      evidence: "An agent action was blocked.",
+      surface: "cli" as const,
+      session: "session-agent",
+      status: "open" as const,
+      actions: ["approve", "exorcise", "bury"] as const,
+    };
+    await store.save([ghost]);
+    const before = await readFile(storePath, "utf8");
+
+    for (const action of ["approve", "exorcise", "bury", "revive"]) {
+      const response = await callTool(endpoint, "resolve_ghost", { id: "ghost-agent-1", action, reason: "no" }, AGENT_TOKEN);
+      assert.equal(response.status, 403, action);
+    }
+
+    assert.equal(await readFile(storePath, "utf8"), before);
+    assert.deepEqual(await store.list(), [ghost]);
+    assert.deepEqual(toolCalls, []);
+  });
+});
+
+test("Agent Token gets 403 on record_decision and no decision is stored", async () => {
+  await withServer(async ({ endpoint, store, toolCalls }) => {
+    const response = await callTool(endpoint, "record_decision", {
+      guard: "anything",
+      reason: "An agent tried to record its own exception.",
+      source: ".kiro/steering/decisions.md:4",
+    }, AGENT_TOKEN);
+
+    assert.equal(response.status, 403);
+    assert.deepEqual(await store.listDecisions(), []);
+    assert.deepEqual(toolCalls, []);
+  });
+});
+
+test("Agent Token gets 403 when a restricted call hides in a JSON-RPC batch", async () => {
+  await withServer(async ({ endpoint, store, toolCalls }) => {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        authorization: `Bearer ${AGENT_TOKEN}`,
+      },
+      body: JSON.stringify([
+        { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_ghosts", arguments: {} } },
+        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "resolve_ghost", arguments: { id: "x", action: "approve" } } },
+      ]),
+    });
+
+    assert.equal(response.status, 403);
+    assert.deepEqual(await store.list(), []);
+    assert.deepEqual(toolCalls, []);
+  });
+});
+
+test("Agent Token can still call list_ghosts, list_decisions and check_approval", async () => {
+  await withServer(async ({ endpoint }) => {
+    const listed = await callTool(endpoint, "list_ghosts", {}, AGENT_TOKEN);
+    assert.equal(listed.status, 200);
+    assert.match(await responseText(listed), /"ghosts"/);
+
+    const decisions = await callTool(endpoint, "list_decisions", {}, AGENT_TOKEN);
+    assert.equal(decisions.status, 200);
+    assert.match(await responseText(decisions), /"decisions"/);
+
+    const approval = await callTool(endpoint, "check_approval", {
+      toolName: "write_file",
+      toolInput: { path: "anything.md" },
+      surface: "cli",
+      session: "session-agent",
+    }, AGENT_TOKEN);
+    assert.equal(approval.status, 200);
+    assert.match(await responseText(approval), /"matched":false/);
+  });
+});
+
+test("tools/list shows three tools to the Agent Token and five to the Resolver Token", async () => {
+  await withServer(async ({ endpoint }) => {
+    const agent = await responseText(await listTools(endpoint, AGENT_TOKEN));
+    assert.match(agent, /list_ghosts/);
+    assert.match(agent, /list_decisions/);
+    assert.match(agent, /check_approval/);
+    assert.doesNotMatch(agent, /resolve_ghost/);
+    assert.doesNotMatch(agent, /record_decision/);
+
+    const resolver = await responseText(await listTools(endpoint, TEST_TOKEN));
+    for (const name of ["list_ghosts", "list_decisions", "check_approval", "resolve_ghost", "record_decision"]) {
+      assert.match(resolver, new RegExp(name));
+    }
+  });
+});
+
+test("Resolver Token can resolve a Ghost", async () => {
+  await withServer(async ({ endpoint, store }) => {
+    await store.save([{
+      id: "ghost-resolver-1",
+      type: "decision",
+      building: ".kiro/steering/decisions.md",
+      source: ".kiro/steering/decisions.md:4",
+      evidence: "A protected decision was challenged.",
+      surface: "cli",
+      session: "session-resolver",
+      status: "open",
+      actions: ["approve", "exorcise", "bury"],
+    }]);
+
+    const response = await callTool(endpoint, "resolve_ghost", { id: "ghost-resolver-1", action: "exorcise" });
+    assert.equal(response.status, 200);
+    const [ghost] = await store.list();
+    assert.equal(ghost.status, "exorcised");
+  });
+});
+
+test("startup needs two different non-empty tokens", () => {
+  assert.throws(() => readMcpServerConfig({ HAUNTED_OFFICE_TOKEN: "a-token" }), /HAUNTED_OFFICE_RESOLVER_TOKEN/);
+  assert.throws(() => readMcpServerConfig({ HAUNTED_OFFICE_RESOLVER_TOKEN: "a-token" }), /HAUNTED_OFFICE_TOKEN must be set/);
+  assert.throws(
+    () => readMcpServerConfig({ HAUNTED_OFFICE_TOKEN: "same-token", HAUNTED_OFFICE_RESOLVER_TOKEN: "same-token" }),
+    /must be different/,
+  );
+  const config = readMcpServerConfig({ HAUNTED_OFFICE_TOKEN: "agent-one", HAUNTED_OFFICE_RESOLVER_TOKEN: "resolver-one" });
+  assert.equal(config.token, "agent-one");
+  assert.equal(config.resolverToken, "resolver-one");
+});
+
+test("neither token appears in a 403 response", async () => {
+  await withServer(async ({ endpoint }) => {
+    const response = await callTool(endpoint, "resolve_ghost", { id: "x", action: "approve" }, AGENT_TOKEN);
+    const text = await response.text();
+    assert.equal(response.status, 403);
+    assert.doesNotMatch(text, new RegExp(AGENT_TOKEN));
+    assert.doesNotMatch(text, new RegExp(TEST_TOKEN));
   });
 });

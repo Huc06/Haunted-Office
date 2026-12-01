@@ -19,7 +19,7 @@ test("the MCP wrapper stays server-only and sends list_ghosts with bearer authen
   assert.match(source, /import "server-only"/);
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const client = createHauntedOfficeWebMcpClient({
-    environment: { HAUNTED_OFFICE_MCP_URL: "https://mcp.example/mcp", HAUNTED_OFFICE_TOKEN: "private-test-token" },
+    environment: { HAUNTED_OFFICE_MCP_URL: "https://mcp.example/mcp", HAUNTED_OFFICE_RESOLVER_TOKEN: "private-test-token" },
     fetchImpl: async (url, init) => { calls.push({ url: String(url), init }); return mcpResponse({ ghosts: [ghost] }); },
   });
 
@@ -35,7 +35,7 @@ test("the MCP wrapper sends every resolve_ghost action", async () => {
   for (const action of ["approve", "exorcise", "bury", "revive"] as const) {
     const calls: RequestInit[] = [];
     const client = createHauntedOfficeWebMcpClient({
-      environment: { HAUNTED_OFFICE_MCP_URL: "https://mcp.example/mcp", HAUNTED_OFFICE_TOKEN: "private-test-token" },
+      environment: { HAUNTED_OFFICE_MCP_URL: "https://mcp.example/mcp", HAUNTED_OFFICE_RESOLVER_TOKEN: "private-test-token" },
       fetchImpl: async (_url, init) => { calls.push(init ?? {}); return mcpResponse({ ghost }); },
     });
     await client.resolveGhost({ id: ghost.id, action, ...(action === "bury" ? { reason: "documented" } : {}) });

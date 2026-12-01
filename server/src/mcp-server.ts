@@ -17,9 +17,19 @@ import {
 const DEFAULT_PORT = 8787;
 const DEFAULT_STORE_PATH = "data/ghosts.json";
 
+export type McpRole = "agent" | "resolver";
+
+/** Tools only the Resolver Token may call. The Agent Token gets 403 on these. */
+export const RESOLVER_ONLY_TOOLS: readonly string[] = ["resolve_ghost", "record_decision"];
+
+const MAX_BODY_BYTES = 1_048_576;
+
 export interface McpServerConfig {
   environment: "development" | "production";
+  /** Agent Token: list_ghosts, list_decisions and check_approval only. */
   token: string;
+  /** Resolver Token: all five tools. Given only to human surfaces. */
+  resolverToken: string;
   port: number;
   storePath: string;
   host: string;
@@ -36,6 +46,13 @@ export function readMcpServerConfig(environment: NodeJS.ProcessEnv = process.env
   if (token === undefined || token.trim().length === 0) {
     throw new Error("HAUNTED_OFFICE_TOKEN must be set before the server can start.");
   }
+  const resolverToken = environment.HAUNTED_OFFICE_RESOLVER_TOKEN;
+  if (resolverToken === undefined || resolverToken.trim().length === 0) {
+    throw new Error("HAUNTED_OFFICE_RESOLVER_TOKEN must be set before the server can start.");
+  }
+  if (resolverToken === token) {
+    throw new Error("HAUNTED_OFFICE_TOKEN and HAUNTED_OFFICE_RESOLVER_TOKEN must be different.");
+  }
 
   const port = parsePort(environment.PORT);
   const isProduction = environment.NODE_ENV === "production";
@@ -48,6 +65,7 @@ export function readMcpServerConfig(environment: NodeJS.ProcessEnv = process.env
   return {
     environment: isProduction ? "production" : "development",
     token,
+    resolverToken,
     port,
     storePath: resolve(environment.HAUNTED_OFFICE_STORE ?? DEFAULT_STORE_PATH),
     host: isProduction ? (environment.HAUNTED_OFFICE_HOST ?? "0.0.0.0") : "127.0.0.1",
@@ -70,7 +88,51 @@ function tokenMatches(authorization: string | undefined, expectedToken: string):
   const suppliedToken = match?.[1] ?? "";
   const expectedDigest = createHash("sha256").update(expectedToken).digest();
   const suppliedDigest = createHash("sha256").update(suppliedToken).digest();
-  return match !== undefined && timingSafeEqual(expectedDigest, suppliedDigest);
+  // Compare both digests every time so the work does not depend on the result.
+  const equal = timingSafeEqual(expectedDigest, suppliedDigest);
+  return match !== null && match !== undefined && equal;
+}
+
+/** Returns the caller's role, or null for a missing or unknown token. */
+export function roleForAuthorization(
+  authorization: string | undefined,
+  config: Pick<McpServerConfig, "token" | "resolverToken">,
+): McpRole | null {
+  const isResolver = tokenMatches(authorization, config.resolverToken);
+  const isAgent = tokenMatches(authorization, config.token);
+  if (isResolver) return "resolver";
+  if (isAgent) return "agent";
+  return null;
+}
+
+class BodyTooLargeError extends Error {}
+
+async function readJsonBody(request: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
+    size += buffer.length;
+    if (size > MAX_BODY_BYTES) throw new BodyTooLargeError();
+    chunks.push(buffer);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+}
+
+function calledToolNames(message: unknown): string[] {
+  const messages = Array.isArray(message) ? message : [message];
+  const names: string[] = [];
+  for (const item of messages) {
+    if (typeof item !== "object" || item === null) continue;
+    const record = item as Record<string, unknown>;
+    if (record.method !== "tools/call") continue;
+    const params = record.params;
+    if (typeof params === "object" && params !== null) {
+      const name = (params as Record<string, unknown>).name;
+      if (typeof name === "string") names.push(name);
+    }
+  }
+  return names;
 }
 
 function sendJson(response: ServerResponse, statusCode: number, body: unknown): void {
@@ -98,7 +160,7 @@ function successResult(value: Record<string, unknown>) {
   };
 }
 
-function createToolServer(store: GhostStore, options: McpServerOptions): McpServer {
+function createToolServer(store: GhostStore, options: McpServerOptions, role: McpRole): McpServer {
   const server = new McpServer(
     { name: "haunted-office", version: "0.1.0" },
     { maxToolInputElements: 10_000 },
@@ -137,55 +199,57 @@ function createToolServer(store: GhostStore, options: McpServerOptions): McpServ
     },
   );
 
-  server.registerTool(
-    "resolve_ghost",
-    {
-      description: "Approve, exorcise, bury, or revive one shared Ghost.",
-      inputSchema: {
-        id: z.string().trim().min(1),
-        action: z.enum(["approve", "exorcise", "bury", "revive"]),
-        reason: z.string().trim().min(1).optional(),
+  if (role === "resolver") {
+    server.registerTool(
+      "resolve_ghost",
+      {
+        description: "Approve, exorcise, bury, or revive one shared Ghost.",
+        inputSchema: {
+          id: z.string().trim().min(1),
+          action: z.enum(["approve", "exorcise", "bury", "revive"]),
+          reason: z.string().trim().min(1).optional(),
+        },
       },
-    },
-    async ({ id, action, reason }) => {
-      toolInvoked("resolve_ghost");
-      try {
-        if (action === "bury" && reason === undefined) {
-          return errorResult(new GhostStoreError("validation", "Burying a Ghost requires a non-empty reason."));
+      async ({ id, action, reason }) => {
+        toolInvoked("resolve_ghost");
+        try {
+          if (action === "bury" && reason === undefined) {
+            return errorResult(new GhostStoreError("validation", "Burying a Ghost requires a non-empty reason."));
+          }
+          return successResult({ ghost: await store.transition(id, action, reason) });
+        } catch (error) {
+          return errorResult(error);
         }
-        return successResult({ ghost: await store.transition(id, action, reason) });
-      } catch (error) {
-        return errorResult(error);
-      }
-    },
-  );
-
-  server.registerTool(
-    "record_decision",
-    {
-      description: "Record a source-cited decision that guards matching tool actions.",
-      inputSchema: {
-        guard: z.string().trim().min(1),
-        reason: z.string().trim().min(1),
-        source: z.string(),
       },
-    },
-    async ({ guard, reason, source }) => {
-      toolInvoked("record_decision");
-      try {
-        const decision: RecordedDecision = {
-          id: randomUUID(),
-          guard,
-          reason,
-          source,
-          createdAt: new Date().toISOString(),
-        };
-        return successResult({ decision: await store.recordDecision(decision) });
-      } catch (error) {
-        return errorResult(error);
-      }
-    },
-  );
+    );
+
+    server.registerTool(
+      "record_decision",
+      {
+        description: "Record a source-cited decision that guards matching tool actions.",
+        inputSchema: {
+          guard: z.string().trim().min(1),
+          reason: z.string().trim().min(1),
+          source: z.string(),
+        },
+      },
+      async ({ guard, reason, source }) => {
+        toolInvoked("record_decision");
+        try {
+          const decision: RecordedDecision = {
+            id: randomUUID(),
+            guard,
+            reason,
+            source,
+            createdAt: new Date().toISOString(),
+          };
+          return successResult({ decision: await store.recordDecision(decision) });
+        } catch (error) {
+          return errorResult(error);
+        }
+      },
+    );
+  }
 
   server.registerTool(
     "check_approval",
@@ -227,20 +291,44 @@ export function createMcpRequestHandler(
     const authorization = typeof request.headers.authorization === "string"
       ? request.headers.authorization
       : undefined;
-    if (!tokenMatches(authorization, config.token)) {
+    const role = roleForAuthorization(authorization, config);
+    if (role === null) {
       response.writeHead(401, { "www-authenticate": "Bearer" });
       response.end();
       return;
+    }
+
+    let parsedBody: unknown;
+    if (request.method === "POST") {
+      try {
+        parsedBody = await readJsonBody(request);
+      } catch (error) {
+        const tooLarge = error instanceof BodyTooLargeError;
+        sendJson(response, tooLarge ? 413 : 400, {
+          jsonrpc: "2.0",
+          error: { code: -32700, message: tooLarge ? "Request too large" : "Parse error" },
+          id: null,
+        });
+        return;
+      }
+      if (role === "agent" && calledToolNames(parsedBody).some((name) => RESOLVER_ONLY_TOOLS.includes(name))) {
+        sendJson(response, 403, {
+          jsonrpc: "2.0",
+          error: { code: -32001, message: "Forbidden: this token cannot call that tool." },
+          id: null,
+        });
+        return;
+      }
     }
 
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
     });
-    const server = createToolServer(store, options);
+    const server = createToolServer(store, options, role);
     try {
       await server.connect(transport);
-      await transport.handleRequest(request, response);
+      await transport.handleRequest(request, response, parsedBody);
     } catch {
       if (!response.headersSent) {
         sendJson(response, 500, {

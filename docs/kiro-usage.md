@@ -11,6 +11,13 @@ Evidence of which Kiro feature did which job. Add an entry at the time the featu
 - Result: `.kiro/specs/haunted-briefing/requirements.md` and `tasks.md`.
 - What worked or did not: design.md is still missing.
 
+### Specs and MCP: two-role tokens (task 12, issue #15)
+- Date: 2026-11-28
+- Task or issue: issue #15, PR for branch `feat/split-mcp-token`
+- What we asked Kiro to do: split the MCP bearer token into an Agent Token and a Resolver Token, so an agent cannot call `resolve_ghost` or `record_decision`.
+- Result: spec commit first (requirements 139-149, design section, task 12), then `server/src/mcp-server.ts`, `server/src/mcp-client.ts`, tests and docs. Written by the Kiro Web agent in this repository's session, not by Kiro CLI.
+- What worked or did not: the Kiro Web sandbox blocks npm, so the new tests were written but not run there. Task 12.7 stays unticked until `npm --prefix server test` and `npm --prefix web test` pass locally.
+
 ### Steering: product and tech rules
 - Date: 2026-11-14
 - Task or issue: initial planning

@@ -14,7 +14,7 @@ function response(value: object) {
   return new Response(JSON.stringify({ result: { structuredContent: value, content: [] } }), { status: 200 });
 }
 
-const configuredEnvironment = { HAUNTED_OFFICE_MCP_URL: "https://mcp.example/mcp", HAUNTED_OFFICE_TOKEN: "test-token" };
+const configuredEnvironment = { HAUNTED_OFFICE_MCP_URL: "https://mcp.example/mcp", HAUNTED_OFFICE_RESOLVER_TOKEN: "test-token" };
 
 test("city data uses real records when configured, mock records when absent, and a safe unavailable notice", async () => {
   const configured = await loadCityGhosts({ environment: configuredEnvironment, fetchImpl: async () => response({ ghosts: [ghost] }) });

@@ -7,6 +7,22 @@ Built for Kiroween 2026, Costume Contest category.
 ## Status
 `web/` now draws one building per real `.kiro/` item with mock ghosts (spec tasks 1 and 5). Ghost actions are a labelled local preview until the MCP server exists; see [`web/README.md`](web/README.md) to run it.
 
+## Attacks we tried
+
+The guard says an agent cannot unblock itself. Each row below is an attempt, what stops it, and the test that checks it. Run `npm --prefix server test` to re-check. The last rows are what is **not** stopped.
+
+| Attempt | What happens | Test |
+|---|---|---|
+| An agent writes to `.kiro/steering/decisions.md` or the hook file | Guard self-protection blocks it (exit 2) | `blocks protected write paths after normalizing relative and alternate separators`, `blocks shell commands that mention protected paths` in `server/test/decision-guard.test.ts` |
+| An agent edits the guard source (`server/src/decision-guard.ts`) or its import chain | Blocked | `blocks package infrastructure and every guarded import-chain source` in `server/test/decision-guard.test.ts` |
+| An agent calls `resolve_ghost` with `approve` on its own ghost, using the Agent Token | HTTP 403, no tool runs, store unchanged | `Agent Token gets 403 on resolve_ghost and the Ghost Store is unchanged` in `server/test/mcp-server.test.ts` |
+| An agent calls `record_decision` to record its own exception | HTTP 403 from the server; the agent client also refuses before sending | `Agent Token gets 403 on record_decision and no decision is stored` in `server/test/mcp-server.test.ts`, `the agent client cannot record a decision and sends no request` in `server/test/decision-guard.test.ts` |
+| An agent hides `resolve_ghost` inside a JSON-RPC batch next to an allowed call | HTTP 403 for the whole batch | `Agent Token gets 403 when a restricted call hides in a JSON-RPC batch` in `server/test/mcp-server.test.ts` |
+| An agent lists the tools to find the resolver tools | `tools/list` shows only three tools to the Agent Token | `tools/list shows three tools to the Agent Token and five to the Resolver Token` in `server/test/mcp-server.test.ts` |
+| An agent puts `HAUNTED_OFFICE_GUARD_FAIL_OPEN=1` or `HAUNTED_OFFICE_GUARD_MAINTENANCE=1` inside its own shell command | The guard reads these only from its own process environment, so the command text changes nothing (exit 2) | `a command that sets the escape variables for itself does not relax the guard` in `server/test/decision-guard.test.ts` |
+| Not stopped: an agent that can read the Resolver Token from its environment or a file | It could then call every tool. Keep the Resolver Token out of `.kiro/` and out of the agent's environment | no test, by design |
+| Not tested: whether Kiro passes an agent's exported variables into the hook process | The test above only covers the command text. Check on a real Kiro session | no test yet |
+
 ## Prior work
 TODO (Hulk, John): list earlier related projects here and state that no files were copied. Kiroween requires new projects only.
 - The city's look (districts, toy-city meshes, panels, sounds) was first prototyped in Google AI Studio on 2026-11-26 as a Vite app with made-up data; that prototype is not in this repo; the `web/` city was then written with Kiro through the haunted-city spec, using the prototype only as visual reference.
