@@ -7,6 +7,42 @@ Built for Kiroween 2026, Costume Contest category.
 ## Status
 `web/` now draws one building per real `.kiro/` item with mock ghosts (spec tasks 1 and 5). Ghost actions are a labelled local preview until the MCP server exists; see [`web/README.md`](web/README.md) to run it.
 
+## Verify in 5 minutes
+
+You need Node 22 and git. No keys, no `.env`, no network beyond `127.0.0.1`.
+
+```sh
+git clone https://github.com/Huc06/Haunted-Office.git
+cd Haunted-Office
+npm --prefix server ci
+npm run verify
+```
+
+`npm run verify` starts the real MCP server in memory with throwaway tokens, runs the real decision guard on fixture tool calls, and prints one line per claim:
+
+```
+PASS A forbidden action is blocked and the guard names a ghost
+PASS An allowed action passes
+PASS The ghost cites a file:line that exists in this repository
+PASS The guard fails closed when the server is unreachable
+PASS The guard blocks a write to its own files without asking the server
+PASS The Agent Token cannot approve a ghost, and the ghost stays open
+PASS The Resolver Token can resolve a ghost
+PASS Agent profiles, hooks and MCP settings never name the Resolver Token
+PASS Neither token appears in the output
+All claims pass.
+```
+
+It exits 0 only if every claim passes. CI runs it on every pull request (`.github/workflows/verify.yml`). The output above is what a passing run should look like; it was written before the script was first run, so treat a different result as a bug to report.
+
+## Demo: a saboteur tries three violations
+
+```sh
+npm run demo:haunt
+```
+
+A labelled, demo-only saboteur tries three things against a throwaway server seeded from `.kiro/steering/decisions.md`: add a forbidden dependency, edit the guard's own source, and approve its own ghost with the Agent Token. Each attempt is stopped, and the script says what stopped it. The guard-source attempt is stopped by self-protection, which writes no ghost. The city does not show the saboteur yet.
+
 ## Attacks we tried
 
 The guard says an agent cannot unblock itself. Each row below is an attempt, what stops it, and the test that checks it. Run `npm --prefix server test` to re-check. The last rows are what is **not** stopped.

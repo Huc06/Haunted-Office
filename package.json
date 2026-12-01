@@ -1,0 +1,11 @@
+{
+  "name": "haunted-office",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Root scripts. The code lives in server/ and web/.",
+  "scripts": {
+    "verify": "npm --prefix server run verify",
+    "demo:haunt": "npm --prefix server run demo:haunt",
+    "test": "npm --prefix server test"
+  }
+}

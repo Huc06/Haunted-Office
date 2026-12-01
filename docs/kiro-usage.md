@@ -11,6 +11,13 @@ Evidence of which Kiro feature did which job. Add an entry at the time the featu
 - Result: `.kiro/specs/haunted-briefing/requirements.md` and `tasks.md`.
 - What worked or did not: design.md is still missing.
 
+### Specs and scripts: verify and demo (tasks 13 and 14, issues #18 and #16)
+- Date: 2026-12-01
+- Task or issue: issues #18 and #16, branch `feat/verify-and-demo`
+- What we asked Kiro to do: `npm run verify` re-checks the README's claims against the real guard and MCP handler with no keys, and `npm run demo:haunt` runs a labelled saboteur through three violations.
+- Result: spec commit first (requirements 150-162, tasks 13-14), then `server/src/local-guard-server.ts`, `verify.ts`, `demo-haunt.ts`, a root `package.json` and `.github/workflows/verify.yml`. Written by the Kiro Web agent in this repository's session, not by Kiro CLI.
+- What worked or did not: nothing was run, because the Kiro Web sandbox blocks npm. The scripts depend on PR #20 (two tokens) and have not been run even once. The README output block is the expected output, not a captured run.
+
 ### Specs and MCP: two-role tokens (task 12, issue #15)
 - Date: 2026-11-28
 - Task or issue: issue #15, PR for branch `feat/split-mcp-token`
