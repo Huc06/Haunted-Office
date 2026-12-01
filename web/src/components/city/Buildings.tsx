@@ -1,0 +1,374 @@
+import { Html, Text } from "@react-three/drei";
+import type { ThreeEvent } from "@react-three/fiber";
+import type { CityBuilding, DistrictDefinition } from "@/lib/city";
+import { districtById } from "@/lib/city";
+import type { InspectorSelection } from "../GhostPanel";
+import type { Position } from "./types";
+
+interface BuildingsProps {
+  buildings: CityBuilding[];
+  positions: Map<string, Position>;
+  selection: InspectorSelection | null;
+  labelsVisible: boolean;
+  onSelect: (selection: InspectorSelection) => void;
+}
+
+function stopAndSelect(
+  event: ThreeEvent<MouseEvent>,
+  selection: InspectorSelection,
+  onSelect: (selection: InspectorSelection) => void,
+) {
+  event.stopPropagation();
+  onSelect(selection);
+}
+
+export function DistrictLots({
+  districts,
+  buildings,
+  ghostsPresent,
+  labelsVisible,
+  onSelect,
+}: {
+  districts: DistrictDefinition[];
+  buildings: CityBuilding[];
+  ghostsPresent: { gate: boolean; graveyard: boolean };
+  labelsVisible: boolean;
+  onSelect: (selection: InspectorSelection) => void;
+}) {
+  return (
+    <>
+      {districts.map((district) => {
+        const occupied =
+          buildings.some((building) => building.district === district.id) ||
+          (district.id === "gate" && ghostsPresent.gate) ||
+          (district.id === "graveyard" && ghostsPresent.graveyard);
+
+        return (
+          <group
+            key={district.id}
+            position={[district.x, 0, district.z]}
+            onClick={(event) =>
+              stopAndSelect(event, { type: "district", id: district.id }, onSelect)
+            }
+          >
+            <mesh receiveShadow>
+              <boxGeometry args={[district.width, 0.26, district.depth]} />
+              <meshStandardMaterial color={occupied ? "#f4ead9" : "#e5ebd9"} roughness={0.9} />
+            </mesh>
+            <mesh position={[0, 0.15, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[district.width - 0.4, district.depth - 0.4]} />
+              <meshBasicMaterial
+                color={district.color}
+                transparent
+                opacity={occupied ? 0.12 : 0.06}
+              />
+            </mesh>
+            {labelsVisible ? <DistrictCard district={district} /> : null}
+          </group>
+        );
+      })}
+    </>
+  );
+}
+
+function DistrictCard({ district }: { district: DistrictDefinition }) {
+  const z = district.depth / 2 + 0.28;
+
+  return (
+    <Html center position={[0, 0.5, z]} zIndexRange={[20, 0]}>
+      <div className="cityLabel districtLabel" aria-hidden="true">
+        <strong>{district.name}</strong>
+        <span>{district.subtitle}</span>
+      </div>
+    </Html>
+  );
+}
+
+export function Buildings({
+  buildings,
+  positions,
+  selection,
+  labelsVisible,
+  onSelect,
+}: BuildingsProps) {
+  return (
+    <>
+      {buildings.map((building) => (
+        <ToyBuilding
+          key={building.id}
+          building={building}
+          position={positions.get(building.id) ?? [0, 0, 0]}
+          selected={selection?.type === "building" && selection.id === building.id}
+          labelsVisible={labelsVisible}
+          onSelect={() => onSelect({ type: "building", id: building.id })}
+        />
+      ))}
+    </>
+  );
+}
+
+function ToyBuilding({
+  building,
+  position,
+  selected,
+  labelsVisible,
+  onSelect,
+}: {
+  building: CityBuilding;
+  position: Position;
+  selected: boolean;
+  labelsVisible: boolean;
+  onSelect: () => void;
+}) {
+  const accent = districtById[building.district].color;
+  const roofHeight = building.kind === "hook" ? 4.15 : building.kind === "steering" ? 3.65 : 3.25;
+
+  return (
+    <group
+      position={position}
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelect();
+      }}
+    >
+      <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[1.7, 24]} />
+        <meshBasicMaterial color="#506273" transparent opacity={0.16} />
+      </mesh>
+      <BeveledBase accent={accent} />
+      {building.kind === "spec" ? <SpecHall accent={accent} /> : null}
+      {building.kind === "steering" ? <Court accent={accent} /> : null}
+      {building.kind === "hook" ? <GuardTower accent={accent} /> : null}
+      {building.kind === "mcp" ? <HarborPier accent={accent} /> : null}
+      {building.kind === "skill" ? <Library accent={accent} /> : null}
+      {building.kind === "agent" ? <Residence accent={accent} /> : null}
+      {building.kind === "workflow" ? <TrainCar accent={accent} /> : null}
+      {selected ? <SelectionRing /> : null}
+      {labelsVisible ? <BuildingLabel label={building.label} height={roofHeight} /> : null}
+    </group>
+  );
+}
+
+function BeveledBase({ accent }: { accent: string }) {
+  return (
+    <>
+      <mesh castShadow receiveShadow position={[0, 0.18, 0]}>
+        <cylinderGeometry args={[1.48, 1.66, 0.3, 8]} />
+        <meshStandardMaterial color="#dfcfb5" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 0.36, 0]}>
+        <cylinderGeometry args={[1.38, 1.42, 0.12, 8]} />
+        <meshStandardMaterial color={accent} roughness={0.7} />
+      </mesh>
+    </>
+  );
+}
+
+function BuildingLabel({ label, height }: { label: string; height: number }) {
+  return (
+    <Html center position={[0, height + 2.4, 0]} zIndexRange={[20, 0]}>
+      <div className="cityLabel buildingLabel" aria-hidden="true">
+        {label}
+      </div>
+    </Html>
+  );
+}
+
+function SelectionRing() {
+  return (
+    <mesh position={[0, 0.36, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[1.5, 1.68, 32]} />
+      <meshBasicMaterial color="#ffe46d" />
+    </mesh>
+  );
+}
+
+function HouseShell({
+  accent,
+  children,
+}: {
+  accent: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <>
+      <mesh castShadow position={[0, 1.25, 0]}>
+        <boxGeometry args={[2.3, 1.8, 1.9]} />
+        <meshStandardMaterial color="#fff7e9" />
+      </mesh>
+      <mesh position={[0, 2.25, 0]}>
+        <boxGeometry args={[2.52, 0.16, 2.12]} />
+        <meshStandardMaterial color={accent} />
+      </mesh>
+      <DoorAndWindows />
+      {children}
+    </>
+  );
+}
+
+function DoorAndWindows() {
+  return (
+    <>
+      <mesh position={[0, 0.92, 0.97]}>
+        <boxGeometry args={[0.42, 0.82, 0.06]} />
+        <meshStandardMaterial color="#8a5b4a" />
+      </mesh>
+      {[-0.72, 0.72].map((x) => (
+        <mesh key={x} position={[x, 1.42, 0.98]}>
+          <boxGeometry args={[0.34, 0.42, 0.06]} />
+          <meshStandardMaterial color="#84d8e3" emissive="#5baabc" emissiveIntensity={0.3} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+function SpecHall({ accent }: { accent: string }) {
+  return (
+    <HouseShell accent={accent}>
+      <mesh castShadow position={[0, 2.72, 0]} rotation={[0, Math.PI / 4, 0]}>
+        <octahedronGeometry args={[0.72, 0]} />
+        <meshStandardMaterial color="#7bd8ed" emissive="#4fbddd" emissiveIntensity={0.3} />
+      </mesh>
+      <Sign text="SPEC" color={accent} position={[0, 2.55, 0.98]} />
+    </HouseShell>
+  );
+}
+
+function Court({ accent }: { accent: string }) {
+  return (
+    <>
+      <HouseShell accent={accent}>
+        <mesh position={[0, 2.72, 0]}>
+          <cylinderGeometry args={[1.18, 1.42, 0.35, 8]} />
+          <meshStandardMaterial color={accent} />
+        </mesh>
+        {[-0.72, -0.24, 0.24, 0.72].map((x) => (
+          <mesh key={x} position={[x, 1.36, 1.02]}>
+            <cylinderGeometry args={[0.09, 0.11, 1.25, 8]} />
+            <meshStandardMaterial color="#f0dec1" />
+          </mesh>
+        ))}
+        <Sign text="RULES" color="#f7cb59" position={[0, 3.15, 0.15]} />
+      </HouseShell>
+    </>
+  );
+}
+
+function GuardTower({ accent }: { accent: string }) {
+  return (
+    <>
+      <mesh castShadow position={[0, 1.55, 0]}>
+        <boxGeometry args={[1.35, 2.5, 1.35]} />
+        <meshStandardMaterial color="#fff7e9" />
+      </mesh>
+      <mesh position={[0, 2.88, 0]}>
+        <cylinderGeometry args={[0.88, 0.88, 0.18, 12]} />
+        <meshStandardMaterial color={accent} />
+      </mesh>
+      <mesh position={[0, 3.35, 0]}>
+        <coneGeometry args={[1, 0.9, 4]} />
+        <meshStandardMaterial color="#4f5669" />
+      </mesh>
+      <mesh position={[0, 2.7, 0.76]}>
+        <sphereGeometry args={[0.2, 12, 12]} />
+        <meshStandardMaterial color="#ffe16c" emissive="#ffb33b" emissiveIntensity={0.8} />
+      </mesh>
+      <Sign text="HOOK" color={accent} position={[0, 2.2, 0.7]} />
+    </>
+  );
+}
+
+function HarborPier({ accent }: { accent: string }) {
+  return (
+    <>
+      <mesh castShadow position={[0, 0.55, 0]}>
+        <boxGeometry args={[2.85, 0.42, 2.5]} />
+        <meshStandardMaterial color="#be8254" />
+      </mesh>
+      <HouseShell accent={accent}>
+        <mesh position={[0.82, 2.25, 0.7]}>
+          <cylinderGeometry args={[0.07, 0.09, 2.4, 8]} />
+          <meshStandardMaterial color="#f2c45e" />
+        </mesh>
+        <mesh position={[0.82, 3.35, 0.7]}>
+          <sphereGeometry args={[0.14, 10, 10]} />
+          <meshStandardMaterial color="#fff3a4" emissive="#ffc45b" emissiveIntensity={0.8} />
+        </mesh>
+        <Sign text="MCP" color={accent} position={[0, 2.62, 0.98]} />
+      </HouseShell>
+    </>
+  );
+}
+
+function Library({ accent }: { accent: string }) {
+  return (
+    <HouseShell accent={accent}>
+      <mesh castShadow position={[0, 2.78, 0]}>
+        <boxGeometry args={[1.48, 0.85, 1.48]} />
+        <meshStandardMaterial color="#fff7e9" />
+      </mesh>
+      <mesh position={[0, 3.38, 0]} rotation={[0, Math.PI / 4, 0]}>
+        <coneGeometry args={[1.2, 0.8, 4]} />
+        <meshStandardMaterial color={accent} />
+      </mesh>
+      <Sign text="SKILL" color={accent} position={[0, 2.58, 0.98]} />
+    </HouseShell>
+  );
+}
+
+function Residence({ accent }: { accent: string }) {
+  return (
+    <HouseShell accent={accent}>
+      <mesh position={[0, 2.76, 0]} rotation={[0, Math.PI / 4, 0]}>
+        <coneGeometry args={[1.58, 1.15, 4]} />
+        <meshStandardMaterial color={accent} />
+      </mesh>
+      <mesh position={[0.72, 2.65, -0.25]}>
+        <boxGeometry args={[0.3, 0.9, 0.3]} />
+        <meshStandardMaterial color="#4f5669" />
+      </mesh>
+      <Sign text="AGENT" color={accent} position={[0, 2.55, 0.98]} />
+    </HouseShell>
+  );
+}
+
+function TrainCar({ accent }: { accent: string }) {
+  return (
+    <>
+      <mesh castShadow position={[0, 0.62, 0]}>
+        <boxGeometry args={[2.75, 0.42, 1.48]} />
+        <meshStandardMaterial color="#566278" />
+      </mesh>
+      <mesh castShadow position={[0, 1.35, 0]}>
+        <boxGeometry args={[2.45, 1.15, 1.3]} />
+        <meshStandardMaterial color={accent} />
+      </mesh>
+      <mesh position={[0, 2.05, 0]}>
+        <boxGeometry args={[2.65, 0.2, 1.45]} />
+        <meshStandardMaterial color="#fff7e9" />
+      </mesh>
+      {[-0.9, 0.9].map((x) => (
+        <mesh key={x} position={[x, 0.42, 0.73]} rotation={[-Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.23, 0.23, 0.12, 12]} />
+          <meshStandardMaterial color="#3d4758" />
+        </mesh>
+      ))}
+      <Sign text="FLOW" color="#fff8e9" position={[0, 1.55, 0.7]} />
+    </>
+  );
+}
+
+function Sign({ text, color, position }: { text: string; color: string; position: Position }) {
+  return (
+    <group position={position}>
+      <mesh>
+        <boxGeometry args={[0.82, 0.28, 0.06]} />
+        <meshStandardMaterial color={color} />
+      </mesh>
+      <Text position={[0, 0, 0.04]} anchorX="center" anchorY="middle" color="#2e2541" fontSize={0.13}>
+        {text}
+      </Text>
+    </group>
+  );
+}

@@ -1,95 +1,344 @@
 "use client";
 
-import { useState } from "react";
-import { Canvas } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ghostsData from "@/data/ghosts.mock.json";
-import type { Ghost } from "@/lib/ghost";
-import GhostPanel from "./GhostPanel";
+import { DISTRICTS, districtById, type CityData, type DistrictDefinition } from "@/lib/city";
+import { cityAudio } from "@/lib/city-audio";
+import { actionsForGhost, type Ghost, type GhostAction } from "@/lib/ghost";
+import GhostPanel, { type InspectorSelection, type PreviewLogEntry } from "./GhostPanel";
+import { CameraRig } from "./city/CameraRig";
+import { CityScene } from "./city/CityScene";
+import { Dock } from "./city/Dock";
+import { KeeperLog } from "./city/KeeperLog";
+import {
+  buildPositions,
+  ghostPosition,
+  graveGhostPosition,
+  hostForGhost,
+  positionForBuilding,
+  wholeCityDistance,
+  wholeCityPosition,
+} from "./city/layout";
+import { TopBar } from "./city/TopBar";
+import type { CameraFocus, Flight, Position } from "./city/types";
 
-const ghosts = ghostsData as Ghost[];
+const initialGhosts = ghostsData as Ghost[];
 
-const STATUS_COLOR: Record<Ghost["status"], string> = {
-  open: "#ff8a1f",
-  approved: "#7bd88f",
-  exorcised: "#b58cff",
-  buried: "#6b6b7a",
-};
+function useReducedMotion() {
+  const [reducedMotion, setReducedMotion] = useState(false);
 
-// Placeholder positions. Layout is UI state and is never stored.
-const POSITIONS: [number, number, number][] = [
-  [-2.4, 1.6, 0],
-  [-0.8, 1.9, 0.6],
-  [0.8, 1.7, -0.4],
-  [2.4, 1.8, 0.2],
-];
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(query.matches);
 
-function Building() {
-  return (
-    <mesh position={[0, 0.75, 0]}>
-      <boxGeometry args={[7, 1.5, 3]} />
-      <meshStandardMaterial color="#3b2a57" />
-    </mesh>
-  );
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  return reducedMotion;
 }
 
-function GhostBlock({
-  ghost,
-  position,
-  selected,
-  onSelect,
-}: {
-  ghost: Ghost;
-  position: [number, number, number];
-  selected: boolean;
-  onSelect: () => void;
-}) {
+function viewportAspect() {
+  if (typeof window === "undefined") return 16 / 9;
+  return window.innerWidth / Math.max(1, window.innerHeight - 115);
+}
+
+function wholeCityFocus(aspect: number, key: string): CameraFocus {
+  return {
+    position: wholeCityPosition(),
+    distance: wholeCityDistance(aspect),
+    key,
+  };
+}
+
+export default function CityView({ city: initialCity }: { city: CityData }) {
+  const [city, setCity] = useState(initialCity);
+  const [ghosts, setGhosts] = useState(initialGhosts);
+  const [selection, setSelection] = useState<InspectorSelection | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [labelsVisible, setLabelsVisible] = useState(true);
+  const [ledgerOpen, setLedgerOpen] = useState(false);
+  const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [canvasAspect, setCanvasAspect] = useState(viewportAspect);
+  const [focus, setFocus] = useState<CameraFocus>(() => wholeCityFocus(viewportAspect(), "whole"));
+  const [history, setHistory] = useState<PreviewLogEntry[]>([]);
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [rescanMessage, setRescanMessage] = useState("");
+  const timers = useRef<number[]>([]);
+  const reducedMotion = useReducedMotion();
+
+  const departedGhosts = ghosts.filter(
+    (ghost) => ghost.status === "approved" || ghost.status === "exorcised",
+  );
+  const buriedGhosts = ghosts.filter((ghost) => ghost.status === "buried");
+  const gateGhosts = ghosts.filter(
+    (ghost) => ghost.status === "open" && !hostForGhost(ghost, city.buildings),
+  );
+
+  useEffect(() => {
+    const updateAspect = () => setCanvasAspect(viewportAspect());
+    window.addEventListener("resize", updateAspect);
+    return () => window.removeEventListener("resize", updateAspect);
+  }, []);
+
+  useEffect(() => {
+    setFocus((current) =>
+      current.key.startsWith("whole") ? wholeCityFocus(canvasAspect, `whole-${Date.now()}`) : current,
+    );
+  }, [canvasAspect]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isFormField = target?.matches("input, textarea, select, [contenteditable=true]");
+
+      if (event.key.toLowerCase() === "h" && !isFormField) {
+        setDockCollapsed((collapsed) => !collapsed);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    return () => timers.current.forEach((timer) => window.clearTimeout(timer));
+  }, []);
+
+  const focusWholeCity = useCallback(() => {
+    setFocus(wholeCityFocus(canvasAspect, `whole-${Date.now()}`));
+  }, [canvasAspect]);
+
+  const focusDistrict = useCallback((district: DistrictDefinition) => {
+    setFocus({
+      position: [district.x, 0, district.z],
+      distance: 18.5,
+      key: `${district.id}-${Date.now()}`,
+    });
+  }, []);
+
+  const select = useCallback(
+    (next: InspectorSelection | null) => {
+      setSelection(next);
+      if (!next) return;
+
+      if (next.type === "ghost") {
+        cityAudio.select();
+        const ghost = ghosts.find((item) => item.id === next.id);
+        if (!ghost) return;
+
+        setFocus({
+          position: ghostPosition(ghost, city.buildings, buildPositions(city.buildings), ghosts),
+          distance: 15.5,
+          key: `${next.id}-${Date.now()}`,
+        });
+        return;
+      }
+
+      if (next.type === "building") {
+        const building = city.buildings.find((item) => item.id === next.id);
+        if (!building) return;
+
+        setFocus({
+          position: positionForBuilding(building, city.buildings),
+          distance: 16,
+          key: `${next.id}-${Date.now()}`,
+        });
+        return;
+      }
+
+      if (next.type === "district") {
+        const district = DISTRICTS.find((item) => item.id === next.id);
+        if (district) focusDistrict(district);
+      }
+    },
+    [city.buildings, focusDistrict, ghosts],
+  );
+
+  const completeAction = useCallback((ghost: Ghost, action: GhostAction, reason?: string) => {
+    const status =
+      action === "approve"
+        ? "approved"
+        : action === "exorcise"
+          ? "exorcised"
+          : action === "bury"
+            ? "buried"
+            : "open";
+
+    setGhosts((current) =>
+      current.map((item) =>
+        item.id === ghost.id
+          ? {
+              ...item,
+              status,
+              reason: action === "bury" ? reason : undefined,
+              actions: actionsForGhost(item.type, status),
+            }
+          : item,
+      ),
+    );
+    setHistory((entries) => [
+      {
+        id: `${ghost.id}-${Date.now()}`,
+        ghostId: ghost.id,
+        action: `${action} (local preview)`,
+        source: ghost.source,
+        reason,
+      },
+      ...entries,
+    ]);
+  }, []);
+
+  const previewAction = useCallback(
+    (ghost: Ghost, action: GhostAction, reason?: string) => {
+      cityAudio.action(action);
+      const positions = buildPositions(city.buildings);
+      const from = ghostPosition(ghost, city.buildings, positions, ghosts);
+      const gatePosition: Position = [-1.7, 1.35, -13.2];
+      const reviveTarget = hostForGhost(ghost, city.buildings)
+        ? ghostPosition({ ...ghost, status: "open" }, city.buildings, positions, ghosts)
+        : gatePosition;
+      const to: Position =
+        action === "bury"
+          ? graveGhostPosition(buriedGhosts.length)
+          : action === "revive"
+            ? reviveTarget
+            : [from[0] + (action === "approve" ? 5 : -5), from[1] + 5, from[2] - 7];
+
+      if (reducedMotion) {
+        completeAction(ghost, action, reason);
+        return;
+      }
+
+      const flight: Flight = {
+        ghostId: ghost.id,
+        action,
+        from,
+        to,
+        startedAt: performance.now(),
+        duration: action === "bury" || action === "revive" ? 780 : 620,
+        reason,
+      };
+
+      setFlights((current) => [...current.filter((item) => item.ghostId !== ghost.id), flight]);
+      const timer = window.setTimeout(() => {
+        completeAction(ghost, action, reason);
+        setFlights((current) => current.filter((item) => item.ghostId !== ghost.id));
+      }, flight.duration);
+
+      timers.current.push(timer);
+    },
+    [buriedGhosts.length, city.buildings, completeAction, ghosts, reducedMotion],
+  );
+
+  const rescan = useCallback(async () => {
+    setRescanMessage("Rescanning real .kiro items…");
+
+    try {
+      const response = await fetch("/api/city", { cache: "no-store" });
+      if (!response.ok) throw new Error("request failed");
+
+      const data = (await response.json()) as CityData;
+      setCity(data);
+      const suffix = data.buildings.length === 1 ? "" : "s";
+      setRescanMessage(`Read-only rescan found ${data.buildings.length} building${suffix}.`);
+    } catch {
+      setRescanMessage("Rescan could not reach the server. Nothing was changed.");
+    }
+  }, []);
+
+  const tabs = [
+    {
+      id: "city",
+      label: "City",
+      count: ghosts.filter((ghost) => ghost.status === "open").length,
+      onClick: focusWholeCity,
+    },
+    {
+      id: "gate",
+      label: "Gate",
+      count: gateGhosts.length,
+      onClick: () => focusDistrict(districtById.gate),
+    },
+    {
+      id: "graveyard",
+      label: "Graveyard",
+      count: buriedGhosts.length,
+      onClick: () => focusDistrict(districtById.graveyard),
+    },
+  ];
+
   return (
-    <mesh
-      position={position}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect();
-      }}
-    >
-      <boxGeometry args={[0.7, 0.9, 0.7]} />
-      <meshStandardMaterial
-        color={STATUS_COLOR[ghost.status]}
-        emissive={selected ? "#ffffff" : "#000000"}
-        emissiveIntensity={selected ? 0.4 : 0}
+    <main className="cityShell">
+      <TopBar
+        tabs={tabs}
+        historyCount={history.length}
+        muted={muted}
+        onOpenLedger={() => setLedgerOpen(true)}
+        onRescan={rescan}
+        onToggleMuted={() => setMuted(cityAudio.toggleMuted())}
       />
-    </mesh>
+      <section className="cityCanvas" aria-label="The Haunted Office city">
+        <CityScene
+          city={city}
+          ghosts={ghosts}
+          selection={selection}
+          labelsVisible={labelsVisible}
+          focus={focus}
+          flights={flights}
+          reducedMotion={reducedMotion}
+          onSelect={select}
+        />
+      </section>
+      <p className="srOnly" role="status">
+        {rescanMessage}
+      </p>
+      <Dock
+        districts={DISTRICTS}
+        collapsed={dockCollapsed}
+        labelsVisible={labelsVisible}
+        onToggle={() => setDockCollapsed((collapsed) => !collapsed)}
+        onFocusDistrict={focusDistrict}
+        onFocusWholeCity={focusWholeCity}
+        onToggleLabels={() => setLabelsVisible((visible) => !visible)}
+      />
+      <footer className="legend">
+        <span>
+          <i className="swatch open" />
+          Open ghosts haunt their source.
+        </span>
+        <span>
+          <i className="swatch gate" />
+          Gate ghosts await a building.
+        </span>
+        <span>
+          <i className="swatch buried" />
+          Buried ghosts rest in the Graveyard.
+        </span>
+        <span>Preview state stays in this tab.</span>
+      </footer>
+      <GhostPanel
+        selection={selection}
+        ghosts={ghosts}
+        buildings={city.buildings}
+        districts={DISTRICTS}
+        crew={city.crew}
+        history={history}
+        onAction={previewAction}
+        onClose={() => setSelection(null)}
+      />
+      {ledgerOpen ? (
+        <KeeperLog
+          buriedGhosts={buriedGhosts}
+          departedGhosts={departedGhosts}
+          history={history}
+          onClose={() => setLedgerOpen(false)}
+          onRevive={previewAction}
+        />
+      ) : null}
+    </main>
   );
 }
 
-export default function CityView() {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = ghosts.find((g) => g.id === selectedId) ?? null;
-
-  return (
-    <div style={{ display: "flex", height: "100vh" }}>
-      <div style={{ flex: 1 }}>
-        <Canvas
-          camera={{ position: [0, 5, 9], fov: 50 }}
-          onPointerMissed={() => setSelectedId(null)}
-        >
-          <color attach="background" args={["#1a1024"]} />
-          <ambientLight intensity={0.6} />
-          <pointLight position={[4, 6, 4]} intensity={60} color="#ffb066" />
-          <Building />
-          {ghosts.map((g, i) => (
-            <GhostBlock
-              key={g.id}
-              ghost={g}
-              position={POSITIONS[i % POSITIONS.length]}
-              selected={g.id === selectedId}
-              onSelect={() => setSelectedId(g.id)}
-            />
-          ))}
-          <OrbitControls enablePan={false} />
-        </Canvas>
-      </div>
-      <GhostPanel ghost={selected} />
-    </div>
-  );
-}
+export { CameraRig };
