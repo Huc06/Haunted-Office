@@ -12,6 +12,41 @@ The city renderer draws buildings only for discovered `.kiro/` items, districts,
 ## Data Models
 The existing Ghost schema is shared by the server and `web/`. It requires a `source` in `file:line` form, associates a ghost with a `.kiro/` building path or the Gate fallback, and records its status, available actions, and optional burial reason. Local-preview history exists only in memory until reload.
 
+## Ghost store
+The Node 22 TypeScript store lives in `server/`. One shared TypeScript Ghost schema is the source of truth for the server and `web/`. The store persists ghost records and burial reasons in an atomic plain JSON file; it does not use a database or external store. It serializes in-process mutations by resolved store file path so concurrent transitions cannot overwrite one another. Every ghost needs a valid `file:line` source. Valid transitions are `open` to `approved`, `exorcised`, or `buried`, and `buried` to `open` on revive. Each transition derives the allowed actions from the shared policy for its resulting type and status. A ghost that leaves `buried` has no burial reason. Burial requires a non-empty reason. Ephemeral UI state is never stored.
+
+## Error Handling
+The store rejects an invalid source or unsupported transition without replacing the JSON file. A bury request without a non-empty reason is rejected without changing the Ghost record.
+
+## Correctness Properties
+
+### Property 1: Source validation preserves stored records
+
+**Validates: Requirements 40, 41**
+
+For every invalid Ghost source, validation returns an error and leaves stored Ghost records unchanged.
+
+### Property 2: Ghost transitions preserve status rules and derived fields
+
+**Validates: Requirements 44, 45, 46, 47, 48, 49, 50, 51**
+
+For every supported Ghost action, the stored Ghost reaches the named status with the actions allowed for its resulting type and status. A revived Ghost has no burial reason. For every unsupported action, the stored Ghost record remains unchanged.
+
+### Property 3: JSON-store round trip preserves records
+
+**Validates: Requirements 42**
+
+For every valid set of Ghost records and burial reasons, reading the JSON file after a successful write reproduces the same records and reasons.
+
+### Property 4: Concurrent transitions preserve every change
+
+**Validates: Requirement 52**
+
+For every set of concurrent transitions targeting distinct Ghost records in the same store file, the final snapshot contains every resulting transition.
+
+## Testing Strategy
+Use Node's built-in `node:test` runner and pinned `fast-check` for property tests against temporary JSON store files. Test source validation, transitions, derived actions, burial-reason removal, rejection without writes, concurrent transitions, and JSON-store round trips.
+
 ## First slice (target Nov 22)
 1. Courthouse: `.kiro/steering/decisions.md` with one guarded decision, one guard per line.
 2. Guard post: `.kiro/hooks/decision-guard.json`, a `PreToolUse` hook on write and shell tools. It posts `tool_input` to our server and exits 2 on a match.
