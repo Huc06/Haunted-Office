@@ -1,19 +1,25 @@
 # Tech and structure
 
 ## Stack
-- TypeScript on Node 22 for the server (Telegram bot, scheduler, memory adapter).
-- Next.js and React for the web office. Three.js is optional; a 2D scene is acceptable for the MVP.
-- Walrus Memory is the memory layer. Use only its official methods: remember, waitForRememberJob, recall, analyze, ask, restore, health. Do not invent other calls.
-- Tatum is used to read Sui data for the receipt of each memory (optional for MVP, required for the "verified on Sui" label).
+- TypeScript on Node 22 for the server (MCP server, ghost engine, hook endpoint).
+- `web/`: Next.js (App Router, TypeScript), React, three.js with React Three Fiber and drei. WebGLRenderer for the MVP. Effects (bloom, depth of field) come after the core works.
+- Pin exact versions and commit the lockfile. Versions in `web/package.json` were taken from npm on 2026-11-17 and must be confirmed on first local install.
+- One remote HTTPS MCP server with bearer-header auth. Kiro Web ignores `oauth`, cannot reach localhost, and stdio servers run once per client, so the shared state must live in a remote server.
+- Our own store for ghosts and buried reasons. No external memory store in the MVP.
 
 ## Layout
-- server/: bot, scheduler, memory adapter, API.
-- web/: the haunted office.
-- docs/: write-up on how Kiro was used (required by the hackathon).
-- .kiro/: steering, specs, hooks. Must stay in the repo root and must not be gitignored.
+- `server/`: MCP server, ghost engine, hook endpoint.
+- `web/`: the city.
+- `docs/`: handbook and Kiro usage log.
+- `.kiro/`: steering, specs, hooks, agents, skills, workflows, `settings/mcp.json`. Stays in the repo root and is never gitignored.
+
+## Kiro facts we rely on (checked in #3, partly untested)
+- No API lists specs, hooks, skills or workflows. The city reads the repo's `.kiro/` files.
+- Powers are global (`~/.kiro/powers/`), so they cannot be repo buildings.
+- `PreToolUse` hooks block with exit code 2. Kiro Web has no interactive approvals, so our hook is its only gate.
+- Crew Gateway is local (`localhost:5476`). A Crew App forwards events to our server.
+- Untested: Crew `approval` payload, whether a hook's `curl` in Kiro Web follows the sandbox network setting, the `tasks.md` checkbox format.
 
 ## Kiro workflow
-- Specs first: each feature has requirements, design and tasks under .kiro/specs/.
-- Steering keeps the rules above in every session.
-- Hooks: plan a hook that runs the test suite on save and another that checks every briefing line has a citation.
-- Record which Kiro surface did which job (IDE, CLI, Crew) for the write-up.
+- Specs first: each feature has requirements, design and tasks under `.kiro/specs/`.
+- Follow `docs/kiro-handbook.md`. Log evidence in `docs/kiro-usage.md`.
