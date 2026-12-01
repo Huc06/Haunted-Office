@@ -8,7 +8,8 @@ Built for Kiroween 2026, Costume Contest category.
 `web/` now draws one building per real `.kiro/` item with mock ghosts (spec tasks 1 and 5). Ghost actions are a labelled local preview until the MCP server exists; see [`web/README.md`](web/README.md) to run it.
 
 ## Prior work
-TODO (Hulk, John): list earlier related projects here and state that no files were copied. Kiroween requires new projects only.
+Kiroween accepts new projects only. Earlier related work:
+- An earlier Walrus Memory and Telegram briefing idea by the same team (see issue #2). Its planning documents were rewritten for the current scope. Authors have not yet confirmed that no files were copied from that project.
 - The city's look (districts, toy-city meshes, panels, sounds) was first prototyped in Google AI Studio on 2026-11-26 as a Vite app with made-up data; that prototype is not in this repo; the `web/` city was then written with Kiro through the haunted-city spec, using the prototype only as visual reference.
 
 ## Docs
