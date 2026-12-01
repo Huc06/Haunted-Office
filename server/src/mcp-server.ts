@@ -122,6 +122,22 @@ function createToolServer(store: GhostStore, options: McpServerOptions): McpServ
   );
 
   server.registerTool(
+    "list_decisions",
+    {
+      description: "List recorded decisions so the decision synchronizer can avoid duplicates.",
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      toolInvoked("list_decisions");
+      try {
+        return successResult({ decisions: await store.listDecisions() });
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
     "resolve_ghost",
     {
       description: "Approve, exorcise, bury, or revive one shared Ghost.",

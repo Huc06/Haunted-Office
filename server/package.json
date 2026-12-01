@@ -9,6 +9,8 @@
     "build": "tsc -p tsconfig.json",
     "dev": "tsx watch src/mcp-server.ts",
     "start": "node dist/server/src/mcp-server.js",
+    "sync-decisions": "tsx src/sync-decisions.ts",
+    "decision-guard": "tsx src/decision-guard.ts",
     "test": "tsx --test test/**/*.test.ts"
   },
   "dependencies": {

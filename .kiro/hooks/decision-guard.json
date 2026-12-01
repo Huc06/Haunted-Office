@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Guard recorded decisions",
+      "trigger": "PreToolUse",
+      "description": "Block unapproved actions and protect the guard configuration.",
+      "matcher": ".*",
+      "action": {
+        "type": "command",
+        "command": "npm --prefix server run decision-guard",
+        "timeout": 10
+      }
+    }
+  ]
+}
