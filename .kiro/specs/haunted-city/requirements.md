@@ -188,3 +188,15 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 
 137. THE Crew SHALL declare `inclusion: manual` in the front matter of each of the four Crew-specific steering files.
 138. THE Crew SHALL limit the `builder` profile's write permission to `server/src/`, `server/test/`, `web/src/`, `web/test/` and spec `tasks.md` files, deny its writes to `package.json`, lockfiles, `tsconfig.json`, guard source files and `.kiro/` configuration, and allow only exact test and build shell commands without wildcards.
+
+139. THE MCP server SHALL require two different tokens at startup: an Agent Token from `HAUNTED_OFFICE_TOKEN` and a Resolver Token from `HAUNTED_OFFICE_RESOLVER_TOKEN`, and SHALL refuse to start when either is missing or both are equal.
+140. WHEN a request carries the Agent Token, THE MCP server SHALL allow only `list_ghosts`, `list_decisions` and `check_approval`.
+141. WHEN a request carries the Resolver Token, THE MCP server SHALL allow all five tools.
+142. IF a request carries the Agent Token and calls `resolve_ghost` or `record_decision`, THEN THE MCP server SHALL answer HTTP 403, SHALL NOT run the tool and SHALL NOT change the Ghost Store.
+143. WHEN a request carries the Agent Token, THE MCP server SHALL list only the three allowed tools in `tools/list`.
+144. IF a request carries any other token or none, THEN THE MCP server SHALL answer HTTP 401 before it reads the request body.
+145. THE decision guard hook and every Crew profile SHALL use only the Agent Token and SHALL NOT read or send the Resolver Token.
+146. THE web city's server-side MCP client and the decision sync script SHALL use the Resolver Token from `HAUNTED_OFFICE_RESOLVER_TOKEN`.
+147. WHERE `HAUNTED_OFFICE_RESOLVER_TOKEN` is not set for the web city, THE web city SHALL fall back to local preview as in requirement 96.
+148. THE system SHALL NOT log, return or store either token, and `.kiro/` files SHALL contain only the placeholder `${HAUNTED_OFFICE_TOKEN}`.
+149. THE README SHALL list each attack tried against the guard, what stopped it and the name of the test that proves it, and SHALL describe each attack as it behaves today.

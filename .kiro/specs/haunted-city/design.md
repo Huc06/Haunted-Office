@@ -37,6 +37,16 @@ The MCP tools use JSON inputs and outputs:
 
 All tools return the HTTP authentication failure above before tool-specific errors. `resolve_ghost` uses the shared store, so a completed transition has the same status for every surface. The decision tools establish the contract for later `decisions.md` and hook work. Task 3 does not add that hook or the file.
 
+## Two-role MCP tokens
+Issue #15. One token used to unlock all five tools, so anything running with an agent's environment could call `resolve_ghost approve` on the ghost that had just blocked it. The server now has two roles.
+
+- **Agent Token** (`HAUNTED_OFFICE_TOKEN`, unchanged name): `list_ghosts`, `list_decisions`, `check_approval`. The decision guard hook and every Crew profile get only this one.
+- **Resolver Token** (`HAUNTED_OFFICE_RESOLVER_TOKEN`): all five tools. Only human surfaces get it: the city's server-side MCP client, the decision sync script and the IDE.
+
+Startup fails if either token is missing or both are equal. Each request is matched against the two tokens in constant time, using the existing SHA-256 digest comparison. No match gives 401 before the body is read. For an Agent Token request the handler reads the body (limit 1 MiB), parses the JSON-RPC message or batch, and answers 403 with a JSON-RPC error if any `tools/call` names `resolve_ghost` or `record_decision`. The tool never runs and the store is untouched. The parsed body is then passed to the transport. A role-specific tool server also registers only the three allowed tools for the Agent Token, so `tools/list` does not show the other two. The server-side MCP client takes a role: `agent` sends `HAUNTED_OFFICE_TOKEN` and cannot call `record_decision`; `human` sends `HAUNTED_OFFICE_RESOLVER_TOKEN`. The guard uses `agent`; the sync script and the web client use `human`.
+
+What this does not stop: an agent that can read the Resolver Token from the environment or from a file it can open. The Resolver Token must never be in `.kiro/`, agent profiles or the agent's shell environment. The README "Attacks we tried" table records exactly what each attempt does today, including the attempts that are not blocked.
+
 ## City actions through MCP
 The browser never receives `HAUNTED_OFFICE_MCP_URL` or `HAUNTED_OFFICE_TOKEN`. A server-only Next.js module, called only by route handlers or Server Actions, uses those environment variables to invoke the MCP endpoint. Browser responses omit both credentials.
 

@@ -133,6 +133,15 @@ Incremental implementation plan for the Haunted city.
   - [ ]* 11.22 Add example tests for the required motion states, action flights and reduced-motion end states. (covers req 19, 20, 21, 22, 23, 24, 25)
   - [ ]* 11.23 Add example tests that validate tabs, read-only rescan, dock controls, the `H` dock-collapse shortcut, and keyboard focus. (covers req 28, 29, 30, 31)
   - [ ]* 11.24 Add accessible rendering checks for Keeper's log, Inspector views, Crew filtering, item shapes and original characters. (covers req 32, 33, 34, 35, 36, 37, 38, 39)
+- [ ] 12. Split the MCP bearer token into an Agent Token and a Resolver Token (issue #15).
+  - [ ] 12.1 Read both tokens in `readMcpServerConfig`, require both, and reject equal values. (covers req 139)
+  - [ ] 12.2 Resolve the caller's role in constant time, answer 401 before reading the body for an unknown token, and answer 403 for restricted tool calls with the Agent Token, with no tool run and no store change. (covers reqs 140, 141, 142, 144)
+  - [ ] 12.3 Register only the three allowed tools for the Agent Token role. (covers req 143)
+  - [ ] 12.4 Give the server-side MCP client an `agent` or `human` role, use `agent` in the guard and `human` in the sync script. (covers reqs 145, 146)
+  - [ ] 12.5 Make the web city's MCP client use `HAUNTED_OFFICE_RESOLVER_TOKEN` and fall back to local preview when it is missing. (covers reqs 146, 147)
+  - [ ] 12.6 Update `.env.example` and `server/README.md` to list both tokens, and keep `.kiro/` files on `${HAUNTED_OFFICE_TOKEN}` only. (covers reqs 145, 148)
+  - [ ] 12.7 Add mandatory `node:test` and `fast-check` tests: Agent Token gets 403 on both write tools with the store unchanged, sees three tools, Resolver Token gets all five, unknown tokens get 401, equal or missing tokens stop startup, no token appears in output. (covers reqs 139 to 148)
+  - [ ] 12.8 Add the README "Attacks we tried" table, each row linked to a test name, with the shell attempt (`HAUNTED_OFFICE_GUARD_FAIL_OPEN`, `HAUNTED_OFFICE_GUARD_MAINTENANCE`) tested and written as it behaves. (covers req 149)
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.
@@ -230,7 +239,12 @@ Incremental implementation plan for the Haunted city.
     { "id": 84, "tasks": ["7.9"] },
     { "id": 85, "tasks": ["7.10"] },
     { "id": 86, "tasks": ["7.11"] },
-    { "id": 87, "tasks": ["7.12"] }
+    { "id": 87, "tasks": ["7.12"] },
+    { "id": 88, "tasks": ["12.1"] },
+    { "id": 89, "tasks": ["12.2", "12.3"] },
+    { "id": 90, "tasks": ["12.4", "12.5", "12.6"] },
+    { "id": 91, "tasks": ["12.7"] },
+    { "id": 92, "tasks": ["12.8"] }
   ]
 }
 ```
