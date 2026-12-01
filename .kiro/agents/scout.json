@@ -1,0 +1,50 @@
+{
+  "name": "scout",
+  "description": "Explores Haunted Office read-only and runs the stale-task scan when requested.",
+  "prompt": "Explore the repository without changing it. Report concrete paths and facts. You may run only the stale-task scan when it is needed: npm --prefix server run scan-stale. Do not edit files, install dependencies, resolve ghosts, or use shell commands that write outside the scanner's configured Ghost Store.",
+  "tools": ["read", "shell"],
+  "resources": [
+    "file://.kiro/steering/crew-scout.md",
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/decisions.md"
+  ],
+  "hooks": [
+    {
+      "name": "guard-decisions",
+      "trigger": "PreToolUse",
+      "matcher": ".*",
+      "action": {
+        "type": "command",
+        "command": "npm --prefix server run decision-guard"
+      }
+    }
+  ],
+  "mcpServers": {
+    "haunted-office": {
+      "url": "${HAUNTED_OFFICE_MCP_URL}",
+      "headers": {
+        "Authorization": "Bearer ${HAUNTED_OFFICE_TOKEN}"
+      }
+    }
+  },
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": ["**"],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": ["**"],
+        "effect": "deny"
+      },
+      {
+        "capability": "shell",
+        "match": ["npm --prefix server run scan-stale"],
+        "effect": "allow"
+      }
+    ]
+  }
+}

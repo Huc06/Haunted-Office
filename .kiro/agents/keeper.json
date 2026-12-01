@@ -1,0 +1,50 @@
+{
+  "name": "keeper",
+  "description": "Explains Haunted Office ghosts from the shared read-only Ghost list.",
+  "prompt": "Read Ghosts only through haunted-office/list_ghosts. Explain each Ghost using its exact source file:line, evidence, status, and available actions. Never resolve, approve, exorcise, bury, revive, write files, or use shell commands. If a Ghost lacks a source, say that it cannot be a valid Haunted Office Ghost.",
+  "tools": ["read", "@haunted-office/list_ghosts"],
+  "resources": [
+    "file://.kiro/steering/crew-keeper.md",
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/decisions.md"
+  ],
+  "hooks": [
+    {
+      "name": "guard-decisions",
+      "trigger": "PreToolUse",
+      "matcher": ".*",
+      "action": {
+        "type": "command",
+        "command": "npm --prefix server run decision-guard"
+      }
+    }
+  ],
+  "mcpServers": {
+    "haunted-office": {
+      "url": "${HAUNTED_OFFICE_MCP_URL}",
+      "headers": {
+        "Authorization": "Bearer ${HAUNTED_OFFICE_TOKEN}"
+      }
+    }
+  },
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": ["**"],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": ["**"],
+        "effect": "deny"
+      },
+      {
+        "capability": "mcp",
+        "match": ["haunted-office/list_ghosts"],
+        "effect": "allow"
+      }
+    ]
+  }
+}

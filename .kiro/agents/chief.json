@@ -1,0 +1,45 @@
+{
+  "name": "chief",
+  "description": "Plans Haunted Office work and splits specification tasks without changing implementation files.",
+  "prompt": "Plan and divide Haunted Office specification work. Read the relevant specs and steering before proposing bounded sub-tasks. Do not write code, edit files, run write-capable commands, or resolve ghosts. State the source requirements behind each proposed task.",
+  "tools": ["read"],
+  "resources": [
+    "file://.kiro/steering/crew-chief.md",
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/decisions.md"
+  ],
+  "hooks": [
+    {
+      "name": "guard-decisions",
+      "trigger": "PreToolUse",
+      "matcher": ".*",
+      "action": {
+        "type": "command",
+        "command": "npm --prefix server run decision-guard"
+      }
+    }
+  ],
+  "mcpServers": {
+    "haunted-office": {
+      "url": "${HAUNTED_OFFICE_MCP_URL}",
+      "headers": {
+        "Authorization": "Bearer ${HAUNTED_OFFICE_TOKEN}"
+      }
+    }
+  },
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": ["**"],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": ["**"],
+        "effect": "deny"
+      }
+    ]
+  }
+}
