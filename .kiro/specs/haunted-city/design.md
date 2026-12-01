@@ -61,6 +61,13 @@ The request has a five-second timeout. Unreachable servers and timeouts may exit
 
 Shell self-protection is a lexical check of command text. Variables, globs, `cd`, and generated paths can bypass it. Real protection needs OS-level read-only permissions on guard files or a guard that runs outside the agent's writable workspace. That is future work.
 
+## Stale task ghosts
+A server-side Stale Task Scanner runs locally through `npm run scan-stale`. It discovers every repository-local `.kiro/specs/*/tasks.md` whose resolved path remains inside the repository root, and makes no network requests. It recognizes every line matching any indentation followed by `- [ ]`, then obtains that line's author time with `git blame --line-porcelain`. Uncommitted lines are excluded.
+
+The scanner reads a positive whole-day `HAUNTED_OFFICE_STALE_DAYS` value, defaulting to three days when absent. A task is stale only when its elapsed age is strictly greater than that threshold. For each stale line, it creates or updates exactly one open `stale-task` Ghost with a stable ID derived from the spec task-file path and unticked task text, excluding the line number. The Ghost haunts `.kiro/specs/<name>`, cites `.kiro/specs/<name>/tasks.md:<line>`, and has evidence exactly equal to the task line followed by ` (unticked for N days)`, where N is the number of complete elapsed days. Evidence never includes any other file content. Repeated scans are idempotent; moving an unchanged task line updates its source. When a stale task is ticked or removed, its matching open Ghost is exorcised. A matching buried Ghost remains buried and is never reopened.
+
+The scanner writes through the existing GhostStore to the same `HAUNTED_OFFICE_STORE` file as MCP and uses GhostStore's resolved per-path lock. Tests use Node's `node:test` and `fast-check` in temporary Git repositories. They create committed task lines with backdated `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE`, and cover indentation, uncommitted lines, default and configured thresholds, strict threshold handling, stable IDs after moves, idempotent scans, open-Ghost exorcism, and buried-Ghost preservation.
+
 ## Error Handling
 The store rejects an invalid source or unsupported transition without replacing the JSON file. A bury request without a non-empty reason is rejected without changing the Ghost record.
 
@@ -99,7 +106,7 @@ Use Node's built-in `node:test` runner and pinned `fast-check` for property test
 3. Gate: remote MCP server in `.kiro/settings/mcp.json` with `list_ghosts`, `resolve_ghost`, `check_approval`, `record_decision`.
 4. City: reads the repo's `.kiro/` and draws one building per item. The ghost appears on the Courthouse. Buttons call the same server.
 
-Not in the slice: Rail yard, library visuals, stale-task ghosts.
+Not in the slice: Rail yard, library visuals.
 
 ## Ghost schema (shared by server and `web/`)
 ```
