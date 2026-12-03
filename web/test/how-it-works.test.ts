@@ -26,8 +26,10 @@ test("How Haunted Office works starts from one viewport-independent state before
   assert.equal(initialHowItWorksOpen(), true);
 });
 
-test("How Haunted Office works keeps the card open with a wide Inspector and folds only on narrow conflicts", () => {
+test("How Haunted Office works keeps the card open with a wide Inspector, folds on narrow conflicts, and starts folded below 760px", () => {
   assert.equal(shouldFoldHowItWorks({ inspectorOpen: true, dockCollapsed: false, viewportWidth: 1200 }), false);
+  assert.equal(shouldFoldHowItWorks({ inspectorOpen: true, dockCollapsed: false, viewportWidth: 1200, viewportHeight: 759 }), true);
+  assert.equal(defaultHowItWorksOpen(1200, 759), false);
   assert.equal(shouldFoldHowItWorks({ inspectorOpen: true, dockCollapsed: true, viewportWidth: 901 }), false);
   assert.equal(shouldFoldHowItWorks({ inspectorOpen: true, dockCollapsed: true, viewportWidth: 900 }), true);
   assert.equal(shouldFoldHowItWorks({ inspectorOpen: false, dockCollapsed: false, viewportWidth: 900 }), true);

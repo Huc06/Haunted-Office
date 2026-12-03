@@ -2,6 +2,9 @@ import "server-only";
 
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { readLastTouchedFact, readRepositoryGitState } from "./building-age";
+import { readCityTimeline } from "./city-timeline";
+import { readCityTrace } from "./city-traceability";
 import type { Ghost } from "./ghost";
 import { ghostLabel } from "./ghost-label";
 import type {
@@ -17,6 +20,7 @@ import type {
 
 const KIRO_DIRECTORY = ".kiro";
 const DECISIONS_PATH = ".kiro/steering/decisions.md";
+const MAX_SPEC_TASK_FLOORS = 12;
 
 function isInside(root: string, candidate: string) {
   const relative = path.relative(root, candidate);
@@ -38,6 +42,16 @@ async function safeDirectoryEntries(root: string, candidate: string) {
   return fs.readdir(/* turbopackIgnore: true */ realDirectory, { withFileTypes: true });
 }
 
+async function markdownFiles(root: string, directory: string): Promise<string[]> {
+  const files: string[] = [];
+  for (const entry of await safeDirectoryEntries(root, directory)) {
+    const candidate = path.join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...await markdownFiles(root, candidate));
+    else if (entry.isFile() && entry.name.endsWith(".md") && await safeRealPath(root, candidate)) files.push(candidate);
+  }
+  return files;
+}
+
 async function safeFileText(root: string, candidate: string) {
   const realFile = await safeRealPath(root, candidate);
   if (!realFile) return null;
@@ -49,8 +63,9 @@ function fileBuilding(
   label: string,
   district: DistrictId,
   kind: BuildingKind,
+  content?: CityBuilding["content"],
 ): CityBuilding {
-  return { id: relativePath, path: relativePath, label, district, kind };
+  return { id: relativePath, path: relativePath, label, district, kind, ...(content ? { content } : {}) };
 }
 
 function safeJson(value: string | null): Record<string, unknown> | null {
@@ -63,6 +78,53 @@ function safeJson(value: string | null): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+function specContent(tasksPath: string, text: string | null): Extract<NonNullable<CityBuilding["content"]>, { type: "spec" }> {
+  const tasks = (text ?? "").split(/\r?\n/).flatMap((line) => {
+    const match = /^- \[([ x])\](\*)?\s+\S/.exec(line);
+    if (!match || (match[2] && match[1] !== " ")) return [];
+    return [{ done: match[1] === "x", optional: Boolean(match[2]) }];
+  });
+
+  return {
+    type: "spec",
+    tasksPath,
+    taskCount: tasks.length,
+    completedTaskCount: tasks.filter((task) => task.done).length,
+    floorCount: Math.max(1, Math.min(MAX_SPEC_TASK_FLOORS, tasks.length)),
+    floors: tasks.slice(0, MAX_SPEC_TASK_FLOORS),
+    overflowTaskCount: Math.max(0, tasks.length - MAX_SPEC_TASK_FLOORS),
+  };
+}
+
+function steeringContent(pathname: string, text: string): Extract<NonNullable<CityBuilding["content"]>, { type: "steering" }> {
+  const nonEmptyLineCount = text.split(/\r?\n/).filter((line) => line.trim()).length;
+  const decisionCount = pathname === DECISIONS_PATH
+    ? text.split(/\r?\n/).filter((line) => /^\s*[^#\s|][^|]*\|\s*\S/.test(line)).length
+    : 0;
+
+  return {
+    type: "steering",
+    nonEmptyLineCount,
+    height: Number(Math.min(5.4, Math.max(2.2, 1.8 + nonEmptyLineCount * 0.28)).toFixed(2)),
+    decisionCount,
+  };
+}
+
+function agentContent(definition: Record<string, unknown> | null): Extract<NonNullable<CityBuilding["content"]>, { type: "agent" }> {
+  const resources = definition?.resources;
+  return {
+    type: "agent",
+    resourceCount: Array.isArray(resources) ? resources.filter((resource) => typeof resource === "string").length : 0,
+  };
+}
+
+function skillContent(text: string): Extract<NonNullable<CityBuilding["content"]>, { type: "skill" }> {
+  return {
+    type: "skill",
+    shelfCount: text.split(/\r?\n/).filter((line) => /^##\s+\S/.test(line)).length,
+  };
 }
 
 function configuredServers(config: Record<string, unknown>) {
@@ -217,7 +279,7 @@ function indexedLines(
   return content.split(/\r?\n/).flatMap((line, index) => {
     const category = categoryForLine(line);
     const text = cappedText(line);
-    return category && text ? [{ buildingId, file, line: index + 1, text, category }] : [];
+    return category && text && !text.includes("server-only") ? [{ buildingId, file, line: index + 1, text, category }] : [];
   });
 }
 
@@ -259,6 +321,10 @@ function indexForBuilding(building: CityBuilding, contents: Map<string, string>)
       return inFrontMatter && text ? [{ buildingId: building.id, file: building.path, line: index + 1, text, category: "skill" as const }] : [];
     });
   }
+  if (building.kind === "docs") {
+    const category: CitySearchCategory = building.path === "README.md" ? "readme" : "docs";
+    return indexedLines(building.id, building.path, content, (line) => line.trim() ? category : null);
+  }
   return [];
 }
 
@@ -291,6 +357,36 @@ function buildSearchIndex(buildings: CityBuilding[], contents: Map<string, strin
   return entries.sort((a, b) => `${a.file}:${a.line}:${a.text}`.localeCompare(`${b.file}:${b.line}:${b.text}`));
 }
 
+function sourceFilesForBuilding(building: CityBuilding, contents: Map<string, string>) {
+  if (building.kind === "spec") {
+    return ["tasks.md", "requirements.md", "design.md"]
+      .map((name) => `${building.path}/${name}`)
+      .filter((candidate) => contents.has(candidate));
+  }
+  const sourceFile = building.path.split("#", 1)[0];
+  return sourceFile ? [sourceFile] : [];
+}
+
+async function addBuildingLastTouched(
+  root: string,
+  buildings: CityBuilding[],
+  contents: Map<string, string>,
+) {
+  const gitState = await readRepositoryGitState(root);
+  return Promise.all(buildings.map(async (building) => {
+    const facts = await Promise.all(sourceFilesForBuilding(building, contents).map(async (sourceFile) => {
+      const resolved = await safeRealPath(root, path.resolve(root, sourceFile));
+      if (!resolved) return undefined;
+      const relativeFile = path.relative(root, resolved).split(path.sep).join("/");
+      return readLastTouchedFact(root, relativeFile, Date.now(), gitState);
+    }));
+    const latest = facts.reduce<typeof facts[number]>((newest, fact) => (
+      !fact || (newest && newest.timestamp >= fact.timestamp) ? newest : fact
+    ), undefined);
+    return latest ? { ...building, lastTouched: latest.lastTouched } : building;
+  }));
+}
+
 /** Discovers only real .kiro items. Browser clients receive derived data only. */
 export async function discoverCity({
   root: configuredRoot = process.env.HAUNTED_OFFICE_REPO_ROOT ?? path.resolve(process.cwd(), ".."),
@@ -301,7 +397,7 @@ export async function discoverCity({
 } = {}): Promise<CityData> {
   const root = await fs.realpath(configuredRoot);
   const kiroPath = path.join(root, KIRO_DIRECTORY);
-  if (!(await safeRealPath(root, kiroPath))) return { buildings: [], crew: [], relations: [], searchEntries: [] };
+  if (!(await safeRealPath(root, kiroPath))) return { buildings: [], crew: [], relations: [], searchEntries: [], timeline: { commits: [], ruins: [] }, trace: { requirements: [], tasks: [], codeFiles: [] } };
 
   const buildings: CityBuilding[] = [];
   const contents = new Map<string, string>();
@@ -313,12 +409,21 @@ export async function discoverCity({
     if (!entry.isDirectory()) continue;
     const candidate = path.join(specsPath, entry.name);
     if (!(await safeRealPath(root, candidate))) continue;
-    const building = fileBuilding(`${KIRO_DIRECTORY}/specs/${entry.name}`, entry.name, "planning", "spec");
-    buildings.push(building);
+    const buildingPath = `${KIRO_DIRECTORY}/specs/${entry.name}`;
+    const texts = new Map<string, string>();
     for (const name of ["requirements.md", "tasks.md", "design.md"]) {
       const text = await safeFileText(root, path.join(candidate, name));
-      if (text !== null) contents.set(`${building.path}/${name}`, text);
+      if (text !== null) texts.set(name, text);
     }
+    const building = fileBuilding(
+      buildingPath,
+      entry.name,
+      "planning",
+      "spec",
+      specContent(`${buildingPath}/tasks.md`, texts.get("tasks.md") ?? null),
+    );
+    buildings.push(building);
+    for (const [name, text] of texts) contents.set(`${building.path}/${name}`, text);
   }
 
   const skillsPath = path.join(kiroPath, "skills");
@@ -328,7 +433,13 @@ export async function discoverCity({
     const skillFile = path.join(skillDirectory, "SKILL.md");
     const text = await safeFileText(root, skillFile);
     if (!(await safeRealPath(root, skillDirectory)) || text === null) continue;
-    const building = fileBuilding(`${KIRO_DIRECTORY}/skills/${entry.name}/SKILL.md`, entry.name, "library", "skill");
+    const building = fileBuilding(
+      `${KIRO_DIRECTORY}/skills/${entry.name}/SKILL.md`,
+      entry.name,
+      "library",
+      "skill",
+      skillContent(text),
+    );
     buildings.push(building);
     contents.set(building.path, text);
   }
@@ -339,7 +450,8 @@ export async function discoverCity({
     const candidate = path.join(steeringPath, entry.name);
     const text = await safeFileText(root, candidate);
     if (text === null) continue;
-    const building = fileBuilding(`${KIRO_DIRECTORY}/steering/${entry.name}`, entry.name, "courthouse", "steering");
+    const buildingPath = `${KIRO_DIRECTORY}/steering/${entry.name}`;
+    const building = fileBuilding(buildingPath, entry.name, "courthouse", "steering", steeringContent(buildingPath, text));
     buildings.push(building);
     contents.set(building.path, text);
   }
@@ -371,10 +483,10 @@ export async function discoverCity({
     const candidate = path.join(agentsPath, entry.name);
     const text = await safeFileText(root, candidate);
     if (text === null) continue;
-    const building = fileBuilding(`${KIRO_DIRECTORY}/agents/${entry.name}`, entry.name, "residential", "agent");
+    const definition = safeJson(text);
+    const building = fileBuilding(`${KIRO_DIRECTORY}/agents/${entry.name}`, entry.name, "residential", "agent", agentContent(definition));
     buildings.push(building);
     contents.set(building.path, text);
-    const definition = safeJson(text);
     if (definition) agentDefinitions.set(building.id, definition);
   }
 
@@ -386,13 +498,35 @@ export async function discoverCity({
     buildings.push(fileBuilding(`${KIRO_DIRECTORY}/workflows/${entry.name}`, entry.name, "rail-yard", "workflow"));
   }
 
+  const docsPath = path.join(root, "docs");
+  for (const candidate of await markdownFiles(root, docsPath)) {
+    const text = await safeFileText(root, candidate);
+    if (text === null) continue;
+    const relativePath = path.relative(root, candidate).split(path.sep).join("/");
+    buildings.push(fileBuilding(relativePath, path.basename(relativePath), "docs", "docs"));
+    contents.set(relativePath, text);
+  }
+  const readmePath = path.join(root, "README.md");
+  const readme = await safeFileText(root, readmePath);
+  if (readme !== null) {
+    buildings.push(fileBuilding("README.md", "README.md", "docs", "docs"));
+    contents.set("README.md", readme);
+  }
+
   const sortedBuildings = buildings.sort((a, b) => a.path.localeCompare(b.path));
-  const sourceCitedGhosts = await validGhostSources(root, sortedBuildings, ghosts);
+  const agedBuildings = await addBuildingLastTouched(root, sortedBuildings, contents);
+  const trace = await readCityTrace(root);
+  const codeBuildings = trace.codeFiles.map((file) => fileBuilding(file, path.basename(file), "code", "code"));
+  const allBuildings = [...agedBuildings, ...codeBuildings];
+  const sourceCitedGhosts = await validGhostSources(root, allBuildings, ghosts);
+  const timeline = await readCityTimeline(root);
   return {
-    buildings: sortedBuildings,
+    buildings: allBuildings,
     crew: await discoverCrew(root, agentsPath),
-    relations: await deriveRelations({ root, buildings: sortedBuildings, agentDefinitions, hookDefinitions, ghosts: sourceCitedGhosts }),
-    searchEntries: buildSearchIndex(sortedBuildings, contents, sourceCitedGhosts),
+    relations: await deriveRelations({ root, buildings: allBuildings, agentDefinitions, hookDefinitions, ghosts: sourceCitedGhosts }),
+    searchEntries: buildSearchIndex(agedBuildings, contents, sourceCitedGhosts),
+    timeline,
+    trace,
   };
 }
 

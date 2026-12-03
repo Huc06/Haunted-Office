@@ -182,6 +182,63 @@ Incremental implementation plan for the Haunted city.
   - [x] 21.5 Add pure WCAG and scene-palette coverage that reads the CSS rule token pairs used by the named components, the search placeholder, status pairs, material contrast pairs, and dusk luminance. (covers reqs 197, 198, 200)
   - [x] 21.6 Manually inspect the Whole city view at 2880×1624 and confirm all districts, Buildings, paths, water, and labels remain readable. (covers reqs 192, 195, 196)
 
+- [x] 22. Keep city labels from overlapping.
+  - [x] 22.1 Add the label-collision design note and continued EARS requirements. (covers reqs 201, 202, 203, 204)
+  - [x] 22.2 Add a pure screen-space collision helper with stable priorities, small offsets, and guaranteed focused-label placement. (covers reqs 201, 204)
+  - [x] 22.3 Project district, Building, and Crew label anchors through the camera and apply collision visibility, offsets, hover/focus reveals, and marker fallbacks. (covers reqs 201, 202)
+  - [x] 22.4 Reveal all focused-district labels at focused zoom while preserving the existing Hide labels control. (covers req 203)
+  - [x] 22.5 Add required Node `node:test` coverage for collision-free output, priority ordering, and deterministic passes. (covers req 204)
+
+- [x] 23. Show file-derived content on Buildings.
+  - [x] 23.1 Add continued EARS requirements and this bounded Building-content design note. (covers reqs 205, 206, 207, 208, 209, 210, 211)
+  - [x] 23.2 Derive contained Spec task floors, task completion, cap plaque counts, Steering heights and decision lamps, Agent resource lights, and Skill H2 shelves in the server city reader. (covers reqs 205, 206, 207, 208)
+  - [x] 23.3 Render the derived Building floors, windows, plaque, lamps, chimney lights, and shelves through the shared palette without motion. (covers reqs 205, 206, 207, 209)
+  - [x] 23.4 Show the Spec task summary and real `tasks.md` path in the Inspector. (covers req 210)
+  - [x] 23.5 Add Node `node:test` fixture-tree coverage for all derived counts, task states, caps, optional tasks, and malformed lines. (covers req 211)
+
+- [x] 24. Add the fog of forgetting.
+  - [x] 24.1 Add continued EARS requirements and a bounded fog design note with the Git containment, caching, and reduced-motion rules. (covers reqs 212, 213, 214, 217)
+  - [x] 24.2 Derive contained, cached Git Last Touched facts and fog classifications for every Building with one threshold constant. (covers reqs 212, 213)
+  - [x] 24.3 Render palette-backed fog volumes below labels and Ghosts, respecting the static reduced-motion state. (covers reqs 214, 217)
+  - [x] 24.4 Add an enabled-by-default Fog dock toggle and Inspector Last touched Git facts. (covers reqs 215, 216)
+  - [x] 24.5 Add mandatory Node `node:test` temporary-Git-fixture coverage with backdated commits for age, threshold classes, and uncommitted freshness. (covers req 218)
+
+- [x] 25. Add the `.kiro/` time machine and its northern and southern outskirts.
+  - [x] 25.1 Add the bounded Git timeline reader, HEAD-keyed cache, path containment, commit snapshots, rename/deletion facts, and cap. (covers reqs 219, 220, 221)
+  - [x] 25.2 Add temporary-repository Node `node:test` coverage for added, renamed, deleted `.kiro/` paths and the 300-commit cap. (covers req 229)
+  - [x] 25.3 Add timeline data to city responses and keep historical Building selection, live Now ghost/search facts, and Inspector As-of context in memory. (covers reqs 221, 222, 223)
+  - [x] 25.4 Render the accessible slider, markers, selected commit facts, and reduced-motion-aware Play control above the dock. (covers reqs 224, 225)
+  - [x] 25.5 Render palette-backed Old town ruins, Timeline road milestones, dirt-road links, and selected-commit navigation. (covers reqs 226, 227)
+  - [x] 25.6 Extend ring ground, camera, Whole city framing, shadow coverage, and district focus controls without changing the label collision policy. (covers req 228)
+  - [x] 25.7 Add Node `node:test` coverage for time selection helpers and historical/current Building filtering. (covers reqs 221, 222, 224, 225)
+  - [x] 25.8 Add a Node `node:test` import-boundary check that rejects `server-only`, `node:child_process`, and `node:fs` anywhere under a `"use client"` module graph. (covers req 239)
+
+- [x] 26. Add traceability bridges and the Code district.
+  - [x] 26.1 Parse contained requirement and `covers req` task links into source-cited trace records, then use bounded, HEAD-cached `execFile` Git history to locate ticking commits and their in-scope source files. (covers reqs 230, 231, 232, 236)
+  - [x] 26.2 Add Node `node:test` temporary-Git-fixture coverage for link parsing, ticking-commit detection, code-file filtering, and an untraced task. (covers req 238)
+  - [x] 26.3 Render grouped Code district source buildings, east river crossing, road link, ring bounds, Whole city framing, shadows, labels, and focus control using the typed palette. (covers reqs 233, 237)
+  - [x] 26.4 Show clickable Inspector Trace records for requirements, Spec tasks, and Code buildings; draw selected trace bridge lines from Planning office to source buildings with a static reduced-motion state. (covers reqs 234, 235)
+
+- [x] 27. Ask the Keeper and add the western Docs quarter.
+  - [x] 27.1 Move browser-safe time-machine types and helpers to a module with no server-only or Node imports, keep Git reads server-only, and add the client-import boundary test. (covers req 239)
+  - [x] 27.2 Build a contained shared context index and ranked `search_context` MCP tool with auth, scope, line cap, limit, and read-only registration. (covers reqs 240, 241, 242, 243)
+  - [x] 27.3 Permit Keeper context search in its profile, skill, steering, and profile validation without granting resolution capability. (covers req 243)
+  - [x] 27.4 Render Docs quarter, its real Markdown buildings, roads, watchtower, ring framing, and focus control using the typed palette. (covers req 242, 246)
+  - [x] 27.5 Add the Ask the Keeper panel and a reduced-motion-safe watchtower-to-results tour that keeps cited lines in the Inspector. (covers reqs 244, 245)
+  - [x] 27.6 Add Node `node:test` coverage for context-tool auth, scope, limit, ranking and browser tour order. (covers req 248)
+
+- [x] 28. Polish the outskirts ring after Whole city inspection.
+  - [x] 28.1 Add bounded no-wrap labels and collision-aware Old town ruin placement, including same-commit ruins. (covers req 249)
+  - [x] 28.2 Make hidden-label base markers low-priority, bounded per district, and excluded by visible label rectangles. (covers req 250)
+  - [x] 28.3 Put the Time machine in the dock as a wide second row and a narrow expandable Time control. (covers req 251)
+  - [x] 28.4 Place every occupied ring area in compact grids, group Code roots into blocks, and frame the occupied ring in the free Whole-city viewport. (covers reqs 252, 254)
+  - [x] 28.5 Preserve complete Ghost count badge text with the bounded label treatment. (covers req 253)
+  - [x] 28.6 Add `node:test` coverage for label/marker collisions, compact grids, and free-area Whole-city framing; verify the 2880×1624 view and HTTP city and Connect responses. (covers req 255)
+  - [x] 28.7 Keep the dock within the laptop and large-viewport height budgets, with one scrollable District row, trailing toggles, and Time collapsed by default. (covers reqs 256, 257)
+  - [x] 28.8 Measure the dock to reserve the How it works card and city canvas, and fold the card at short heights. (covers req 258)
+  - [x] 28.9 Reject hidden-label markers inside every visible label rectangle, including the Gate district label. (covers req 259)
+  - [x] 28.10 Derive Whole-city free-area framing from the measured dock and left-card reserve, with pure laptop and large-viewport budget and framing tests. (covers req 260)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.

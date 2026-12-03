@@ -5,6 +5,7 @@ import type {
   CityBuilding,
   CityRelation,
   CitySearchEntry,
+  CityTraceData,
   CrewMember,
   DistrictDefinition,
 } from "@/lib/city";
@@ -17,7 +18,8 @@ export type InspectorSelection =
   | { type: "ghost"; id: string }
   | { type: "building"; id: string }
   | { type: "district"; id: string }
-  | { type: "crew"; id: string };
+  | { type: "crew"; id: string }
+  | { type: "task"; id: string; file: string };
 
 export interface PreviewLogEntry {
   id: string;
@@ -42,11 +44,13 @@ interface GhostPanelProps {
   crew: CrewMember[];
   relations: CityRelation[];
   searchMatch: CitySearchEntry | null;
+  trace: CityTraceData;
   history: PreviewLogEntry[];
   connection: GhostConnection;
   notice?: string;
   error?: string;
   actionProgress?: string;
+  asOf?: string;
   onAction: (ghost: Ghost, action: GhostAction, reason?: string) => Promise<string | undefined>;
   onSelectRelation: (selection: InspectorSelection) => void;
   onClose: () => void;
@@ -56,11 +60,14 @@ function BuildingFacts({ building, ghosts }: { building: CityBuilding; ghosts: G
   const associated = ghosts.filter(
     (ghost) => ghost.building === building.path || ghost.building.startsWith(`${building.path}/`),
   );
+  const spec = building.content?.type === "spec" ? building.content : null;
 
   return (
     <dl className="details">
       <dt>Path</dt><dd className="citation">{building.path}</dd>
       <dt>Kind</dt><dd>{building.kind}</dd>
+      {spec ? <><dt>Tasks:</dt><dd>{spec.completedTaskCount} of {spec.taskCount} done</dd><dt>Task file</dt><dd className="citation">{spec.tasksPath}</dd></> : null}
+      {building.lastTouched ? <><dt>Last touched</dt><dd>{building.lastTouched.date} ({building.lastTouched.daysAgo} days ago) in <code>{building.lastTouched.shortSha ?? "uncommitted"}</code></dd></> : null}
       <dt>Ghosts</dt><dd>{associated.length}</dd>
     </dl>
   );
@@ -165,6 +172,69 @@ function SearchMatch({ match }: { match: CitySearchEntry }) {
   );
 }
 
+function TraceDetails({
+  selection,
+  building,
+  searchMatch,
+  trace,
+  onSelect,
+}: {
+  selection: InspectorSelection | null;
+  building: CityBuilding | null;
+  searchMatch: CitySearchEntry | null;
+  trace: CityTraceData;
+  onSelect: (selection: InspectorSelection) => void;
+}) {
+  const task = selection?.type === "task"
+    ? trace.tasks.find((item) => item.id === selection.id && item.file === selection.file)
+    : undefined;
+  const requirement = building && searchMatch?.buildingId === building.id && searchMatch.category === "requirement"
+    ? trace.requirements.find((item) => item.file === searchMatch.file && item.line === searchMatch.line)
+    : undefined;
+  const codeFile = building?.kind === "code" ? building.path : undefined;
+  const tasks = task ? [task] : requirement
+    ? trace.tasks.filter((item) => item.file.replace(/\/tasks\.md$/, "/requirements.md") === requirement.file && item.requirements.includes(requirement.number))
+    : codeFile ? trace.tasks.filter((item) => item.commit?.files.includes(codeFile)) : [];
+  if (!tasks.length && !requirement && !codeFile) return null;
+
+  const requirementRecords = requirement ? [requirement] : task
+    ? trace.requirements.filter((item) => item.file === task.file.replace(/\/tasks\.md$/, "/requirements.md") && task.requirements.includes(item.number))
+    : tasks.flatMap((item) => trace.requirements.filter((requirement) => (
+      requirement.file === item.file.replace(/\/tasks\.md$/, "/requirements.md") && item.requirements.includes(requirement.number)
+    )));
+  const uniqueRequirements = [...new Map(requirementRecords.map((item) => [`${item.file}:${item.line}`, item])).values()];
+
+  return (
+    <section className="recordList">
+      <p className="eyebrow">Trace</p>
+      {uniqueRequirements.map((item) => {
+        const linkedTask = tasks.find((task) => task.requirements.includes(item.number));
+        return (
+        <button className="relationRecord" type="button" key={`${item.file}:${item.line}`} onClick={() => linkedTask ? onSelect({ type: "task", id: linkedTask.id, file: linkedTask.file }) : onSelect({ type: "building", id: item.file.replace(/\/requirements\.md$/, "") })}>
+          <strong>Requirement {item.number}</strong><code>{item.file}:{item.line}</code>
+        </button>
+        );
+      })}
+      {tasks.map((item) => (
+        <article key={`${item.file}:${item.id}`}>
+          <button className="relationRecord" type="button" onClick={() => onSelect({ type: "task", id: item.id, file: item.file })}>
+            <strong>Task {item.id}</strong><code>{item.file}:{item.line}</code>
+          </button>
+          {item.commit ? <button className="relationRecord" type="button" onClick={() => onSelect({ type: "task", id: item.id, file: item.file })}>
+            <strong>{item.commit.shortSha}</strong><span>{item.commit.subject}</span>
+          </button> : <p className="hint">No ticking commit.</p>}
+          {item.commit?.files.map((file) => (
+            <button className="relationRecord" type="button" key={file} onClick={() => onSelect({ type: "building", id: file })}>
+              <strong>File</strong><code>{file}</code>
+            </button>
+          ))}
+        </article>
+      ))}
+      {!tasks.length ? <p className="hint">No traced task reaches this source file.</p> : null}
+    </section>
+  );
+}
+
 export default function GhostPanel({
   selection,
   ghosts,
@@ -173,11 +243,13 @@ export default function GhostPanel({
   crew,
   relations,
   searchMatch,
+  trace,
   history,
   connection,
   notice,
   error,
   actionProgress,
+  asOf,
   onAction,
   onSelectRelation,
   onClose,
@@ -196,6 +268,9 @@ export default function GhostPanel({
   const crewMember = selection?.type === "crew"
     ? crew.find((item) => item.id === selection.id) ?? null
     : null;
+  const selectedTask = selection?.type === "task"
+    ? trace.tasks.find((item) => item.id === selection.id && item.file === selection.file) ?? null
+    : null;
 
   useEffect(() => {
     setBurying(false);
@@ -207,7 +282,8 @@ export default function GhostPanel({
     || (selection.type === "ghost" && !ghost)
     || (selection.type === "building" && !building)
     || (selection.type === "district" && !district)
-    || (selection.type === "crew" && !crewMember);
+    || (selection.type === "crew" && !crewMember)
+    || (selection.type === "task" && !selectedTask);
   if (missingSelection) return null;
 
   const actionMode = connection === "real" ? "Real MCP action" : "Local preview";
@@ -233,15 +309,17 @@ export default function GhostPanel({
     setReason("");
   };
 
-  const heading = ghost ? ghostLabel(ghost) : building ? building.label : district ? district.name : crewMember!.id;
-  const eyebrow = ghost ? "Ghost inspector" : building ? "Building record" : district ? "District record" : "Crew record";
+  const heading = ghost ? ghostLabel(ghost) : building ? building.label : district ? district.name : selectedTask ? `Task ${selectedTask.id}` : crewMember!.id;
+  const eyebrow = ghost ? "Ghost inspector" : building ? "Building record" : district ? "District record" : selectedTask ? "Task record" : "Crew record";
   const foundMatch = building && searchMatch?.buildingId === building.id ? searchMatch : null;
+  const specContent = building?.content?.type === "spec" ? building.content : null;
 
   return (
     <aside className="inspector" aria-label={`${eyebrow}: ${heading}`}>
       <header className="inspectorHeader">
         <div>
           <p className="eyebrow">{eyebrow}</p>
+          {asOf ? <p className="asOf">As of {asOf}</p> : null}
           <h2>{heading}</h2>
         </div>
         <button className="iconButton" type="button" onClick={onClose} aria-label="Close inspector">×</button>
@@ -250,8 +328,24 @@ export default function GhostPanel({
         {building ? <>
           {foundMatch ? <SearchMatch match={foundMatch} /> : null}
           <BuildingFacts building={building} ghosts={ghosts} />
+          {specContent ? <section className="recordList">
+            <p className="eyebrow">Tasks</p>
+            {trace.tasks.filter((task) => task.file === specContent.tasksPath).map((task) => (
+              <button className="relationRecord" type="button" key={`${task.file}:${task.id}`} onClick={() => onSelectRelation({ type: "task", id: task.id, file: task.file })}>
+                <strong>Task {task.id}</strong><code>{task.file}:{task.line}</code>
+              </button>
+            ))}
+          </section> : null}
+          <TraceDetails selection={selection} building={building} searchMatch={searchMatch} trace={trace} onSelect={onSelectRelation} />
           <RelationDetails selection={selection} relations={relations} crew={crew} buildings={buildings} onSelect={onSelectRelation} />
           <BuildingGhosts building={building} ghosts={ghosts} />
+        </> : null}
+        {selectedTask ? <>
+          <dl className="details">
+            <dt>Source</dt><dd className="citation">{selectedTask.file}:{selectedTask.line}</dd>
+            <dt>Status</dt><dd>{selectedTask.done ? "ticked" : "unticked"}</dd>
+          </dl>
+          <TraceDetails selection={selection} building={null} searchMatch={null} trace={trace} onSelect={onSelectRelation} />
         </> : null}
         {ghost ? <>
           <p className={`status status-${ghost.status}`}>{ghost.status}</p>

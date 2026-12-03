@@ -118,6 +118,55 @@ Source: PR descriptions #8 to #14 (written by the repo owner). Not independently
 - Result: added typed scene palette, dark-plum UI tokens, night fog and lighting, and WCAG contrast coverage.
 - What worked or did not: web tests and TypeScript validation pass; one combined read command was blocked by guard self-protection before any guarded file was changed.
 
+### Specs: file-derived Building content
+- Date: 2026-12-03
+- Task or issue: GitHub issue #26, haunted-city task 23
+- What we asked Kiro to do: derive Building content only from real `.kiro/` files and show it in the city and Inspector.
+- Result: server-derived Spec floors, task windows and cap plaques; Steering heights and decision lamps; Agent resource lights; Skill H2 shelves; and fixture-tree tests.
+- What worked or did not: web and server Node tests plus TypeScript checks passed without new dependencies or edits to guarded server files.
+
+### Specs: collision-safe city labels
+- Date: 2026-12-03
+- Task or issue: GitHub issue #26, haunted-city task 22
+- What we asked Kiro to do: add deterministic screen-space label collision handling for the Whole city view.
+- Result: added district-priority collision placement, label markers with hover/focus reveal, focused-district label reveal, and Node tests.
+- What worked or did not: `web` and `server` Node tests and TypeScript checks passed without changing dependencies or server guard files.
+
+### Specs: fog of forgetting
+- Date: 2026-12-03
+- Task or issue: GitHub issue #26, haunted-city task 24
+- What we asked Kiro to do: derive Git-backed Building freshness and show age-based fog without obscuring sourced city facts.
+- Result: cached server-side Last Touched records, palette-backed fog volumes, a default-on dock control, Inspector facts, and temporary-Git-fixture tests.
+- What worked or did not: web and server tests plus TypeScript checks passed; Git calls use `execFile` argument arrays and source paths remain repository-contained.
+
+### Specs: `.kiro/` time machine
+- Date: 2026-12-03
+- Task or issue: GitHub issue #26, haunted-city task 25
+- What we asked Kiro to do: derive bounded `.kiro/` history and place its deleted-item and commit facts in the city outskirts.
+- Result: HEAD-cached timeline data, slider controls, Old town ruins, Timeline road milestones, extended city framing, and temporary Git-fixture tests.
+- What worked or did not: history remains server-derived and only repository-contained `.kiro/` paths are parsed.
+
+### Specs: traceability bridges and Code district
+- Date: 2026-12-03
+- Task or issue: GitHub issue #26, haunted-city task 26
+- What we asked Kiro to do: connect requirement and task sources to their ticking commits and reached source files.
+- Result: a HEAD-cached trace reader, temporary-Git-fixture coverage, Code district buildings, Inspector Trace records, and Planning-office bridge lines.
+- What worked or did not: Git access is restricted to `execFile` argument arrays and reached source paths are filtered before visual use.
+
+### Specs: outskirts ring polish
+- Date: 2026-12-03
+- Task or issue: GitHub issue #26, haunted-city task 28
+- What we asked Kiro to do: resolve whole-city ring label, marker, dock, grid, framing, and Ghost-badge issues at the wide city viewport.
+- Result: shared no-wrap label treatment, collision-aware base markers and Old town labels, compact ring grids, dock-owned Time machine controls, and pure collision/grid/framing tests.
+- What worked or did not: web and server tests plus TypeScript checks pass; both local routes return HTTP 200 without a build error. Headless Chrome at 2880×1624 initialized the controls but did not paint the WebGL scene on this host, so the browser visual verification remains unticked.
+
+### Specs: compact dock and free city canvas
+- Date: 2026-12-03
+- Task or issue: GitHub issue #26, haunted-city task 28.7–28.10
+- What we asked Kiro to do: keep the dock compact at the laptop viewport, reserve its measured height for the explainer and Whole-city camera, and prevent fallback dots from entering district label cards.
+- Result: the dock now has one scrollable District row with collapsed Time controls, the explainer folds below 760px and clears the measured dock, and Whole-city framing uses the remaining canvas.
+- What worked or did not: `cd web && npm test` (52 passing), `npx tsc --noEmit -p .`, and `curl http://localhost:3000/` (200, no Build Error) pass. Pure tests cover both bottom-UI budgets, both framing sizes, and Gate-label marker rejection.
+
 ## Not used yet
 - Workflows (`.kiro/workflows/`): none exist, so the Rail yard district is an empty lot.
 - Kiro Crew App forwarder (task 9).

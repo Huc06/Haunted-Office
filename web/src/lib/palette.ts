@@ -2,6 +2,8 @@ export const scenePalette = {
   skyTop: "#2b2147",
   skyHorizon: "#4a3a6e",
   fog: "#4a3a6e",
+  fogLight: "#b9add9",
+  fogThick: "#9284b9",
   moonlight: "#d2dcff",
   ambientSky: "#a899cd",
   groundMoss: "#44583c",
@@ -43,6 +45,11 @@ export const scenePalette = {
   labelText: "#f6ecd9",
   labelBorder: "#d9cbe8",
   dimOverlay: "#171629",
+  ruinOutline: "#b9add9",
+  milestoneStone: "#a6a3aa",
+  codeRoof: "#7ea8d1",
+  docsRoof: "#cf8b56",
+  bridgeDeck: "#c4aa58",
 } as const;
 
 export type ScenePalette = typeof scenePalette;
@@ -58,4 +65,8 @@ export const districtPalette = {
   residential: scenePalette.roofAgent,
   "rail-yard": scenePalette.roofWorkflow,
   graveyard: scenePalette.graveyardPlot,
+  "old-town": scenePalette.ruinOutline,
+  "timeline-road": scenePalette.milestoneStone,
+  code: scenePalette.codeRoof,
+  docs: scenePalette.docsRoof,
 } as const;

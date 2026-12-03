@@ -5,6 +5,7 @@ export type RelationSelection =
   | { type: "building"; id: string }
   | { type: "district"; id: string }
   | { type: "crew"; id: string }
+  | { type: "task"; id: string; file: string }
   | null;
 
 export function relationOwnerId(selection: RelationSelection, crew: CrewMember[]) {

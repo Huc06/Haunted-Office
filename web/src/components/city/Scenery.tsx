@@ -1,9 +1,12 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type * as THREE from "three";
 import type { Ghost } from "@/lib/ghost";
-import { gravePlot } from "./layout";
+import type { CityTimeline } from "@/lib/city-timeline";
+import { gravePlot, keeperWatchtowerPosition } from "./layout";
 import type { Position } from "./types";
+import type { LabelPlacement } from "@/lib/label-collision";
 import { scenePalette } from "@/lib/palette";
 
 const treePositions: Array<{ position: Position; blossom: boolean; size: number }> = [
@@ -38,6 +41,14 @@ export function Roads() {
           <meshStandardMaterial color={scenePalette.dirtPath} roughness={1} />
         </mesh>
       ))}
+      <mesh position={[0, 0.001, -21]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[1.5, 13]} />
+        <meshStandardMaterial color={scenePalette.dirtPath} roughness={1} />
+      </mesh>
+      <mesh position={[0, 0.001, 22]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[1.5, 13]} />
+        <meshStandardMaterial color={scenePalette.dirtPath} roughness={1} />
+      </mesh>
       {dashes.map((index) => (
         <mesh
           key={`dash-${index}`}
@@ -79,6 +90,64 @@ export function Canal({ reducedMotion }: { reducedMotion: boolean }) {
       {[-1.8, 2].map((z, index) => (
         <ToyBoat key={z} position={[16.8, 0.34, z]} color={index ? scenePalette.boatAlternate : scenePalette.boat} />
       ))}
+    </group>
+  );
+}
+
+export function CodeRiver() {
+  return (
+    <group>
+      <mesh position={[22.5, 0.16, 5]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[4.4, 31]} />
+        <meshStandardMaterial color={scenePalette.water} roughness={0.34} metalness={0.1} />
+      </mesh>
+      {["-5", "5"].map((z) => (
+        <group key={z} position={[22.5, 0.34, Number(z)]}>
+          <mesh castShadow>
+            <boxGeometry args={[5.2, 0.24, 1.45]} />
+            <meshStandardMaterial color={scenePalette.bridgeDeck} />
+          </mesh>
+          {[-1.8, 1.8].map((x) => <mesh key={x} position={[x, 0.38, 0]}><boxGeometry args={[0.12, 0.72, 1.3]} /><meshStandardMaterial color={scenePalette.metal} /></mesh>)}
+        </group>
+      ))}
+      <mesh position={[16.6, 0.035, 5]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[10, 1.5]} /><meshStandardMaterial color={scenePalette.dirtPath} roughness={1} /></mesh>
+      <mesh position={[28.5, 0.035, 5]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[7, 1.5]} /><meshStandardMaterial color={scenePalette.dirtPath} roughness={1} /></mesh>
+      <mesh position={[-24.5, 0.035, 5]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[9, 1.5]} /><meshStandardMaterial color={scenePalette.dirtPath} roughness={1} /></mesh>
+      <mesh position={[-33, 0.035, 16.5]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[1.5, 14]} /><meshStandardMaterial color={scenePalette.dirtPath} roughness={1} /></mesh>
+    </group>
+  );
+}
+
+export function KeeperWatchtower({
+  labelsVisible,
+  labelPlacement,
+  onSelect,
+}: {
+  labelsVisible: boolean;
+  labelPlacement?: LabelPlacement;
+  onSelect: () => void;
+}) {
+  const [x, y, z] = keeperWatchtowerPosition();
+  return (
+    <group position={[x, y, z]} onClick={(event) => { event.stopPropagation(); onSelect(); }}>
+      <mesh castShadow position={[0, 1.7, 0]}>
+        <cylinderGeometry args={[0.72, 1.05, 3.1, 8]} />
+        <meshStandardMaterial color={scenePalette.wallWarmGrey} />
+      </mesh>
+      <mesh position={[0, 3.48, 0]}>
+        <coneGeometry args={[1.18, 1.35, 8]} />
+        <meshStandardMaterial color={scenePalette.docsRoof} />
+      </mesh>
+      <mesh position={[0, 2.15, 0.76]}>
+        <sphereGeometry args={[0.16, 10, 10]} />
+        <meshStandardMaterial color={scenePalette.candle} emissive={scenePalette.candleGlow} emissiveIntensity={0.8} />
+      </mesh>
+      <pointLight position={[0, 2.2, 0.9]} color={scenePalette.candleGlow} intensity={0.45} distance={4} />
+      {labelsVisible && labelPlacement?.visible ? (
+        <Html center position={[0, 4.35, 0]} zIndexRange={[19, 0]}>
+          <span className="historyRuin" style={{ transform: `translate(${labelPlacement.offset.x}px, ${labelPlacement.offset.y}px)` }}>Keeper watchtower</span>
+        </Html>
+      ) : null}
     </group>
   );
 }
@@ -191,6 +260,90 @@ export function RailYard() {
           ))}
         </group>
       ))}
+    </group>
+  );
+}
+
+export function OldTown({
+  timeline,
+  labelsVisible,
+  labelLayout,
+}: {
+  timeline: CityTimeline;
+  labelsVisible: boolean;
+  labelLayout: ReadonlyMap<string, LabelPlacement>;
+}) {
+  return (
+    <group position={[0, 0.28, -27]}>
+      {timeline.ruins.slice(0, 20).map((ruin, index) => {
+        const x = -12 + (index % 8) * 3.35;
+        const z = -1.5 + Math.floor(index / 8) * 2.1;
+        const height = 1.6 + (index % 3) * 0.55;
+        const labelPlacement = labelLayout.get(`ruin:${ruin.path}:${ruin.commitSha}`);
+        return (
+          <group key={`${ruin.path}-${ruin.commitSha}`} position={[x, 0, z]}>
+            <mesh castShadow>
+              <boxGeometry args={[1.6, height, 1.25]} />
+              <meshBasicMaterial color={scenePalette.ruinOutline} wireframe transparent opacity={0.76} />
+            </mesh>
+            {labelsVisible && labelPlacement?.visible ? (
+              <Html center position={[0, height + 1, 0]} zIndexRange={[18, 0]}>
+                <span
+                  className="historyRuin"
+                  title={`Removed in ${ruin.shortSha}: ${ruin.subject}`}
+                  style={{ transform: `translate(${labelPlacement.offset.x}px, ${labelPlacement.offset.y}px)` }}
+                >
+                  {ruin.path.split("/").pop()} · {ruin.shortSha}
+                </span>
+              </Html>
+            ) : null}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+export function TimelineRoad({
+  timeline,
+  onSelectCommit,
+}: {
+  timeline: CityTimeline;
+  onSelectCommit: (index: number) => void;
+}) {
+  return (
+    <group>
+      <mesh position={[0, 0.055, 28]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[36, 1.5]} />
+        <meshStandardMaterial color={scenePalette.dirtPath} roughness={1} />
+      </mesh>
+      {timeline.commits.map((commit, index) => (
+        <Milestone
+          key={commit.sha}
+          x={timeline.commits.length < 2 ? 0 : -16 + (index / (timeline.commits.length - 1)) * 32}
+          date={commit.date}
+          shortSha={commit.shortSha}
+          onClick={() => onSelectCommit(index)}
+        />
+      ))}
+    </group>
+  );
+}
+
+function Milestone({ x, date, shortSha, onClick }: { x: number; date: string; shortSha: string; onClick: () => void }) {
+  const [hovered, setHovered] = useState(false);
+  const formatted = new Date(date).toLocaleDateString();
+  return (
+    <group position={[x, 0.46, 28]} onClick={(event) => { event.stopPropagation(); onClick(); }} onPointerOver={() => setHovered(true)} onPointerOut={() => setHovered(false)}>
+      <mesh castShadow>
+        <cylinderGeometry args={[0.28, 0.38, 0.8, 7]} />
+        <meshStandardMaterial color={scenePalette.milestoneStone} />
+      </mesh>
+      <mesh position={[0, 0.46, 0]}>
+        <sphereGeometry args={[0.12, 10, 10]} />
+        <meshStandardMaterial color={scenePalette.candle} emissive={scenePalette.candleGlow} emissiveIntensity={0.38} />
+      </mesh>
+      {hovered ? <Html center position={[0, 1.2, 0]} zIndexRange={[25, 0]}><span className="historyMilestone">{formatted} · {shortSha}</span></Html> : null}
     </group>
   );
 }

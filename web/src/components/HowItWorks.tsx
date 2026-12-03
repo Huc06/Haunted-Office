@@ -10,6 +10,7 @@ import {
 interface HowItWorksProps {
   inspectorOpen: boolean;
   dockCollapsed: boolean;
+  dockClearance: number;
   documentationUrl?: string;
   onWideOpenChange?: (open: boolean) => void;
 }
@@ -17,25 +18,31 @@ interface HowItWorksProps {
 export default function HowItWorks({
   inspectorOpen,
   dockCollapsed,
+  dockClearance,
   documentationUrl,
   onWideOpenChange,
 }: HowItWorksProps) {
   // The server and the first client render deliberately use the wide-card markup.
   // CSS presents its pill form at narrow widths until the mounted effect can measure.
   const [viewportWidth, setViewportWidth] = useState<number | null>(null);
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const [open, setOpen] = useState(initialHowItWorksOpen);
 
   useEffect(() => {
-    const updateViewportWidth = () => setViewportWidth(window.innerWidth);
-    updateViewportWidth();
-    window.addEventListener("resize", updateViewportWidth);
-    return () => window.removeEventListener("resize", updateViewportWidth);
+    const updateViewport = () => {
+      setViewportWidth(window.innerWidth);
+      setViewportHeight(window.innerHeight);
+    };
+    updateViewport();
+    window.addEventListener("resize", updateViewport);
+    return () => window.removeEventListener("resize", updateViewport);
   }, []);
 
-  const mustFold = viewportWidth !== null && shouldFoldHowItWorks({
+  const mustFold = viewportWidth !== null && viewportHeight !== null && shouldFoldHowItWorks({
     inspectorOpen,
     dockCollapsed,
     viewportWidth,
+    viewportHeight,
   });
   const cardOpen = open && !mustFold;
   const initialViewport = viewportWidth === null;
@@ -51,6 +58,7 @@ export default function HowItWorks({
   return (
     <aside
       className={`howItWorks ${cardOpen ? "isOpen" : "isFolded"}${initialViewport ? " isInitial" : ""}`}
+      style={{ bottom: dockClearance }}
       aria-label="How Haunted Office works"
     >
       <div className="howItWorksCard">

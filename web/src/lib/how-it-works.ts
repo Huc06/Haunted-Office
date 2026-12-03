@@ -1,9 +1,11 @@
 export const HOW_IT_WORKS_WIDE_MIN_WIDTH = 901;
+export const HOW_IT_WORKS_COMPACT_HEIGHT = 760;
 
 export interface HowItWorksFoldInput {
   inspectorOpen: boolean;
   dockCollapsed: boolean;
   viewportWidth: number;
+  viewportHeight?: number;
 }
 
 export function isWideHowItWorksViewport(viewportWidth: number) {
@@ -15,14 +17,17 @@ export function initialHowItWorksOpen() {
   return true;
 }
 
-export function defaultHowItWorksOpen(viewportWidth: number) {
-  return isWideHowItWorksViewport(viewportWidth);
+export function defaultHowItWorksOpen(viewportWidth: number, viewportHeight = Infinity) {
+  return isWideHowItWorksViewport(viewportWidth) && viewportHeight >= HOW_IT_WORKS_COMPACT_HEIGHT;
 }
 
 export function shouldFoldHowItWorks({
   inspectorOpen,
   dockCollapsed,
   viewportWidth,
+  viewportHeight = Infinity,
 }: HowItWorksFoldInput) {
-  return !isWideHowItWorksViewport(viewportWidth) && (inspectorOpen || !dockCollapsed);
+  return viewportHeight < HOW_IT_WORKS_COMPACT_HEIGHT || (
+    !isWideHowItWorksViewport(viewportWidth) && (inspectorOpen || !dockCollapsed)
+  );
 }
