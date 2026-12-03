@@ -6,6 +6,7 @@ import type { Ghost } from "@/lib/ghost";
 import type { InspectorSelection } from "../GhostPanel";
 import { ghostPosition, positionForBuilding } from "./layout";
 import type { Position } from "./types";
+import { scenePalette } from "@/lib/palette";
 
 function crewPosition(id: string, city: CityData): Position | null {
   const index = city.crew.findIndex((member) => member.id === id);
@@ -58,6 +59,6 @@ export function Relations({
   return <group>{visible.map((relation) => {
     const otherId = relation.from === ownerId ? relation.to : relation.from;
     const target = endpoint(otherId, city, ghosts, positions);
-    return target ? <Line key={`${relation.from}-${relation.to}-${relation.kind}`} points={curve(source, target)} color="#f7df94" lineWidth={1.1} transparent opacity={0.86} /> : null;
+    return target ? <Line key={`${relation.from}-${relation.to}-${relation.kind}`} points={curve(source, target)} color={scenePalette.pumpkin} lineWidth={1.1} transparent opacity={0.86} /> : null;
   })}</group>;
 }

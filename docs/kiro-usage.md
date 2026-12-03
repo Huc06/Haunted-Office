@@ -51,3 +51,10 @@ Evidence of which Kiro feature did which job. Add an entry at the time the featu
 - What we asked Kiro to do: derive only real `.kiro/` building relations and a source-line search index on the server, then show them in the city.
 - Result: continued EARS requirements, design notes, task sub-tasks, server-only city derivation, relation Inspector records, and accessible ranked search.
 - What worked or did not: fixture tests verify contained references, source lines, length limits, and ranking; no browser filesystem access or generated summaries were added.
+
+### Specs: Halloween night palette
+- Date: 2026-12-03
+- Task or issue: haunted-city task 21
+- What we asked Kiro to do: re-theme the readable toy city for Halloween night with shared UI and scene colour tokens.
+- Result: added typed scene palette, dark-plum UI tokens, night fog and lighting, and WCAG contrast coverage.
+- What worked or did not: web tests and TypeScript validation pass; one combined read command was blocked by guard self-protection before any guarded file was changed.
