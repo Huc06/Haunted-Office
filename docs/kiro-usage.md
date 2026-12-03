@@ -37,3 +37,10 @@ Evidence of which Kiro feature did which job. Add an entry at the time the featu
 - What we asked Kiro to do: specify and implement a local scanner for committed guarded-decision drift.
 - Result: continued EARS requirements, a design section, task 17, and tested server scanner files.
 - What worked or did not: the scanner reuses the decision parser and Ghost Store without an npm-script change pending owner approval.
+
+### Specs: city explanation and agent connection
+- Date: 2026-12-03
+- Task or issue: haunted-city task 18
+- What we asked Kiro to do: explain the city in place and document the real Kiro connection files without exposing credentials.
+- Result: task 18 adds the fold-safe city card, server-rendered connection page, and Node tests for fold rules and redaction.
+- What worked or did not: the decision guard blocked an unrelated package-inspection command because it treated it as guard-file self-protection; no guarded files were changed.

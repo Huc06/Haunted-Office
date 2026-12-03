@@ -152,6 +152,11 @@ Incremental implementation plan for the Haunted city.
   - [x] 17.3 Add the local `scan-drift.ts` entry point using `HAUNTED_OFFICE_STORE` and the Ghost Store lock without network access, and document the owner-pending npm script. (covers reqs 165, 168)
   - [x] 17.4 Add Node `node:test` and `fast-check` temporary-Git-fixture coverage for included and excluded paths, idempotence, disappearance, burial preservation, and source-free evidence. (covers reqs 166, 167)
 
+- [x] 18. Explain the city and connect an agent.
+  - [x] 18.1 Place the responsive, fold-safe How Haunted Office works aside on the left, keep it open with wide Inspector and dock states, fold only narrow conflicts, reserve header and dock space with internal scroll, and shift wide camera framing while respecting reduced motion. (covers reqs 169, 170, 171, 172, 173, 174, 178, 180)
+  - [x] 18.2 Add the server-rendered Connect page that reads current server scripts, repository MCP and hook files, and MCP server source; derive displayed environment names from the MCP placeholders and server source; render safe copyable setup, and omit an unavailable public README link. (covers reqs 175, 176, 177, 178)
+  - [x] 18.3 Add Node `node:test` coverage for wide and narrow defaults, wide Inspector persistence and narrow folds, hydration-safe initial card markup, source-derived connection environment names, and configuration token redaction. (covers reqs 179, 180)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.
@@ -252,7 +257,8 @@ Incremental implementation plan for the Haunted city.
     { "id": 87, "tasks": ["7.12"] },
     { "id": 88, "tasks": ["15"] },
     { "id": 89, "tasks": ["16"] },
-    { "id": 90, "tasks": ["17"] }
+    { "id": 90, "tasks": ["17"] },
+    { "id": 91, "tasks": ["18"] }
   ]
 }
 ```

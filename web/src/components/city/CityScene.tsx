@@ -21,6 +21,7 @@ interface CitySceneProps {
   focus: CameraFocus;
   flights: Flight[];
   reducedMotion: boolean;
+  leftOverlayOpen: boolean;
   onSelect: (selection: InspectorSelection | null) => void;
 }
 
@@ -32,6 +33,7 @@ export function CityScene({
   focus,
   flights,
   reducedMotion,
+  leftOverlayOpen,
   onSelect,
 }: CitySceneProps) {
   const positions = useMemo(() => buildPositions(city.buildings), [city.buildings]);
@@ -111,7 +113,11 @@ export function CityScene({
         blur={2.5}
         color="#34514d"
       />
-      <CameraRig focus={focus} reducedMotion={reducedMotion} />
+      <CameraRig
+        focus={focus}
+        reducedMotion={reducedMotion}
+        leftOverlayOpen={leftOverlayOpen}
+      />
     </Canvas>
   );
 }
