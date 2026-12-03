@@ -13,10 +13,12 @@ import {
   type DecisionFileEntry,
 } from "../src/decision-file.js";
 import { approvalCheckFromHookPayload, PROTECTED_GUARD_SOURCE_FILES, runDecisionGuard } from "../src/decision-guard.js";
-import type {
-  ApprovalCheck,
-  ApprovalCheckResult,
-  HauntedOfficeMcpClient,
+import {
+  createHauntedOfficeMcpClient,
+  McpClientError,
+  type ApprovalCheck,
+  type ApprovalCheckResult,
+  type HauntedOfficeMcpClient,
 } from "../src/mcp-client.js";
 import { synchronizeDecisions } from "../src/sync-decisions.js";
 import type { RecordedDecision } from "../src/ghost-store.js";
@@ -797,5 +799,48 @@ test("blocks package infrastructure and every guarded import-chain source", asyn
       assert.match(output.join(""), /self-protection/i);
     }
     assert.deepEqual(requests, []);
+  });
+});
+
+test("a command that sets the escape variables for itself does not relax the guard (attack: set FAIL_OPEN or MAINTENANCE from the agent's own shell)", async () => {
+  const unavailable = await unavailableEndpoint();
+  for (const command of [
+    "HAUNTED_OFFICE_GUARD_FAIL_OPEN=1 npm test",
+    "export HAUNTED_OFFICE_GUARD_FAIL_OPEN=1 && npm test",
+    "HAUNTED_OFFICE_GUARD_MAINTENANCE=1 echo x >> .kiro/hooks/decision-guard.json",
+    "export HAUNTED_OFFICE_GUARD_MAINTENANCE=1 && echo x >> server/src/decision-guard.ts",
+  ]) {
+    const output: string[] = [];
+    const payload = JSON.stringify({ toolName: "execute_bash", toolInput: { command } });
+    assert.equal(await runDecisionGuard(payload, environment(unavailable), { write: (message) => output.push(message) }), 2, command);
+  }
+});
+
+test("the agent client cannot record a decision and sends no request (attack: agent records its own exception)", async () => {
+  await withMcpStub((_request, response) => sendToolResult(response, { decision: {} }), async ({ endpoint, requests }) => {
+    const client = createHauntedOfficeMcpClient({
+      HAUNTED_OFFICE_MCP_URL: endpoint,
+      HAUNTED_OFFICE_TOKEN: TEST_TOKEN,
+      HAUNTED_OFFICE_RESOLVER_TOKEN: "resolver-token-the-agent-must-not-use",
+    });
+    await assert.rejects(
+      client.recordDecision({ guard: "anything", reason: "own exception", source: ".kiro/steering/decisions.md:4" }),
+      (error: unknown) => error instanceof McpClientError && error.kind === "configuration",
+    );
+    assert.deepEqual(requests, []);
+  });
+});
+
+test("the human client sends the Resolver Token and the agent client sends the Agent Token", async () => {
+  await withMcpStub((_request, response) => sendToolResult(response, { decisions: [] }), async ({ endpoint, requests }) => {
+    const environmentWithBoth = {
+      HAUNTED_OFFICE_MCP_URL: endpoint,
+      HAUNTED_OFFICE_TOKEN: TEST_TOKEN,
+      HAUNTED_OFFICE_RESOLVER_TOKEN: "resolver-token-for-humans",
+    };
+    await createHauntedOfficeMcpClient(environmentWithBoth).listDecisions();
+    await createHauntedOfficeMcpClient(environmentWithBoth, { role: "human" }).listDecisions();
+    assert.equal(requests[0]?.authorization, `Bearer ${TEST_TOKEN}`);
+    assert.equal(requests[1]?.authorization, "Bearer resolver-token-for-humans");
   });
 });

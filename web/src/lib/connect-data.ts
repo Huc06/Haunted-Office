@@ -108,10 +108,13 @@ function connectionCommand(scripts: Record<string, string>, serverNames: string[
     throw new Error("The server package must provide build and start scripts for the connection guide.");
   }
 
-  const tokenName = requiredEnvironmentName(serverNames, "_TOKEN", "MCP server source");
+  const tokenNames = serverNames.filter((name) => name.endsWith("_TOKEN"));
+  if (tokenNames.length === 0) {
+    throw new Error("The MCP server source must declare an environment variable ending in _TOKEN.");
+  }
   const storeName = requiredEnvironmentName(serverNames, "_STORE", "MCP server source");
   return [
-    `export ${tokenName}=${valuePlaceholder(tokenName)}`,
+    ...tokenNames.map((name) => `export ${name}=${valuePlaceholder(name)}`),
     `export ${storeName}=${valuePlaceholder(storeName)}`,
     "cd server && npm run build && npm start",
   ].join("\n");

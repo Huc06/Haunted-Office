@@ -39,14 +39,17 @@ test("How Haunted Office works keeps the card open with a wide Inspector, folds 
 
 test("Connect page derives every displayed environment name from MCP and server sources", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "haunted-office-connect-"));
-  const token = "real-token-must-not-render";
+  const token = "real-agent-token-must-not-render";
+  const resolverToken = "real-resolver-token-must-not-render";
   const mcpUrl = "https://private.example/mcp";
   const agentUrl = "HAUNTED_OFFICE_AGENT_ENDPOINT_URL";
   const agentToken = "HAUNTED_OFFICE_AGENT_AUTH_TOKEN";
   const serverToken = "HAUNTED_OFFICE_SERVER_TOKEN";
+  const serverResolverToken = "HAUNTED_OFFICE_SERVER_RESOLVER_TOKEN";
   const serverStore = "HAUNTED_OFFICE_SERVER_STORE";
   const mcpSource = [
     `const token = environment.${serverToken};`,
+    `const resolverToken = environment.${serverResolverToken};`,
     `const store = environment.${serverStore};`,
   ].join("\n");
 
@@ -72,11 +75,13 @@ test("Connect page derives every displayed environment name from MCP and server 
 
     const data = await loadConnectData({
       HAUNTED_OFFICE_TOKEN: token,
+      HAUNTED_OFFICE_RESOLVER_TOKEN: resolverToken,
       HAUNTED_OFFICE_MCP_URL: mcpUrl,
     }, root);
     const displayed = JSON.stringify(data);
 
     assert.doesNotMatch(displayed, new RegExp(token));
+    assert.doesNotMatch(displayed, new RegExp(resolverToken));
     assert.doesNotMatch(displayed, new RegExp(mcpUrl.replace(/[./]/g, "\\$&")));
     assert.match(data.mcpConfig, new RegExp(`Bearer \\$\\{${agentToken}\\}`));
     assert.match(data.mcpConfig, new RegExp(`\\$\\{${agentUrl}\\}`));
@@ -89,7 +94,9 @@ test("Connect page derives every displayed environment name from MCP and server 
       assert.match(mcpSource, new RegExp(`\\.${name}`));
     }
     assert.deepEqual(data.agentEnvironmentNames, [agentToken, agentUrl].sort());
-    assert.deepEqual(data.serverEnvironmentNames, [serverStore, serverToken].sort());
+    assert.match(data.serverCommand, new RegExp(`export ${serverToken}=<your-token>`));
+    assert.match(data.serverCommand, new RegExp(`export ${serverResolverToken}=<your-token>`));
+    assert.deepEqual(data.serverEnvironmentNames, [serverResolverToken, serverStore, serverToken].sort());
   } finally {
     await rm(root, { recursive: true, force: true });
   }

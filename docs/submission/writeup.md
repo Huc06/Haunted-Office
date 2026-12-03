@@ -27,7 +27,7 @@ Teams write decisions down (for example "no new database dependency") and then a
 | Specs | Every task has requirements, design and sub-tasks written before code. Spec commits come before feature commits in the git history. | `.kiro/specs/haunted-city/` |
 | Steering | Product rules, tech rules, the guarded decisions, and one manual steering file per crew member. | `.kiro/steering/` |
 | Hooks | The decision guard `PreToolUse` hook, also repeated inside every crew agent profile. | `.kiro/hooks/`, `.kiro/agents/` |
-| MCP | One remote server with bearer auth and five tools, wired through `.kiro/settings/mcp.json`. | `server/src/mcp-server.ts` |
+| MCP | One remote server with bearer auth and six tools, wired through `.kiro/settings/mcp.json`. | `server/src/mcp-server.ts` |
 | Custom agents | Chief, Scout, Builder and Keeper, with narrow tool permissions. | `.kiro/agents/` |
 | Property-based testing | `fast-check` properties for ghost validation, state transitions, burial reasons, atomic writes, concurrent transitions and decision parsing. | `server/test/` |
 | Kiro CLI v3 | Spec mode wrote the design and tasks; default mode wrote the code. | `docs/kiro-usage.md` |

@@ -17,14 +17,14 @@ Use Node 22 and run these commands from `server/`:
 ```sh
 npm install
 cp .env.example .env
-# Replace the placeholder token in .env, then load it for the current shell.
+# Replace both placeholder tokens in .env with different long random values, then load them for the current shell.
 set -a; source .env; set +a
 npm run dev
 ```
 
 `npm run dev` watches the TypeScript entrypoint. `npm run build && npm start` runs the compiled server. The development server always binds plain HTTP to `127.0.0.1`, even when `HAUNTED_OFFICE_HOST` is set.
 
-The required `HAUNTED_OFFICE_TOKEN` is never logged. `PORT` defaults to `8787`, and `HAUNTED_OFFICE_STORE` defaults to `server/data/ghosts.json` when the package runs from this directory. The store path is gitignored. In production, the server binds `HAUNTED_OFFICE_HOST` (default `0.0.0.0`) over HTTP for a hosting platform to terminate TLS. Set both `HAUNTED_OFFICE_TLS_CERT` and `HAUNTED_OFFICE_TLS_KEY` to PEM file paths only when this process should terminate HTTPS itself.
+Both `HAUNTED_OFFICE_TOKEN` (the Agent Token) and `HAUNTED_OFFICE_RESOLVER_TOKEN` (the Resolver Token) are required, must differ, and are never logged. The Agent Token allows `list_ghosts`, `list_decisions`, `check_approval`, and `search_context`. The Resolver Token allows all six tools, including `resolve_ghost` and `record_decision`. Give the Resolver Token only to human surfaces. `PORT` defaults to `8787`, and `HAUNTED_OFFICE_STORE` defaults to `server/data/ghosts.json` when the package runs from this directory. The store path is gitignored. In production, the server binds `HAUNTED_OFFICE_HOST` (default `0.0.0.0`) over HTTP for a hosting platform to terminate TLS. Set both `HAUNTED_OFFICE_TLS_CERT` and `HAUNTED_OFFICE_TLS_KEY` to PEM file paths only when this process should terminate HTTPS itself.
 
 ## Call the endpoint
 
@@ -39,11 +39,11 @@ curl --fail-with-body \
   http://127.0.0.1:8787/mcp
 ```
 
-A missing or invalid bearer token returns HTTP `401` before the MCP server creates a tool or touches the store.
+A missing or invalid bearer token returns HTTP `401` before the MCP server reads the body or touches the store. The Agent Token calling `resolve_ghost` or `record_decision` returns HTTP `403`, runs no tool and changes nothing. To call every tool with `curl`, use `$HAUNTED_OFFICE_RESOLVER_TOKEN` in the header.
 
 ## Decision synchronization and guard hook
 
-The guarded decisions live in `../.kiro/steering/decisions.md`, one non-comment `guard | reason` entry per line. With `HAUNTED_OFFICE_MCP_URL` and `HAUNTED_OFFICE_TOKEN` exported, synchronize it from `server/`:
+The guarded decisions live in `../.kiro/steering/decisions.md`, one non-comment `guard | reason` entry per line. With `HAUNTED_OFFICE_MCP_URL` and `HAUNTED_OFFICE_RESOLVER_TOKEN` exported (recording a decision needs the Resolver Token), synchronize it from `server/`:
 
 ```sh
 npm run sync-decisions

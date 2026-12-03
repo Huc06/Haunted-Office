@@ -310,3 +310,15 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 258. WHEN the How Haunted Office works card is open, THE city SHALL measure the dock and keep the card bottom above it with internal card scrolling; WHERE viewport height is below 760 pixels, THE card SHALL initially render folded to its pill.
 259. WHEN a hidden-label marker is considered for rendering, THE collision pass SHALL reject it if its rectangle intersects any visible district, Building, Crew, ruin, or badge label rectangle.
 260. WHEN Whole city is selected at 1200 by 668 or 2880 by 1624 CSS viewport sizes, THE camera SHALL derive its aspect and left reserve from the free canvas above the measured dock and between an open How Haunted Office works card and the right edge, and the web Node test suite SHALL cover both framing sizes and bottom-UI height budgets.
+
+261. THE MCP server SHALL require two different tokens at startup: an Agent Token from `HAUNTED_OFFICE_TOKEN` and a Resolver Token from `HAUNTED_OFFICE_RESOLVER_TOKEN`, and SHALL refuse to start when either is missing or both are equal.
+262. WHEN a request carries the Agent Token, THE MCP server SHALL allow only `list_ghosts`, `list_decisions`, `check_approval`, and the read-only `search_context` tool.
+263. WHEN a request carries the Resolver Token, THE MCP server SHALL allow all six tools.
+264. IF a request carries the Agent Token and calls `resolve_ghost` or `record_decision`, THEN THE MCP server SHALL answer HTTP 403, SHALL NOT run the tool and SHALL NOT change the Ghost Store.
+265. WHEN a request carries the Agent Token, THE MCP server SHALL list only the four allowed tools in `tools/list`.
+266. IF a request carries any other token or none, THEN THE MCP server SHALL answer HTTP 401 before it reads the request body.
+267. THE decision guard hook and every Crew profile SHALL use only the Agent Token and SHALL NOT read or send the Resolver Token.
+268. THE web city's server-side MCP client and the decision sync script SHALL use the Resolver Token from `HAUNTED_OFFICE_RESOLVER_TOKEN`.
+269. WHERE `HAUNTED_OFFICE_RESOLVER_TOKEN` is not set for the web city, THE web city SHALL fall back to local preview as in requirement 96.
+270. THE system SHALL NOT log, return or store either token, and `.kiro/` files SHALL contain only the placeholder `${HAUNTED_OFFICE_TOKEN}`.
+271. THE README SHALL list each attack tried against the guard, what stopped it and the name of the test that proves it, and SHALL describe each attack as it behaves today.

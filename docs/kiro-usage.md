@@ -69,6 +69,13 @@ Source: PR descriptions #8 to #14 (written by the repo owner). Not independently
 - Result: `.kiro/agents/*.json`, `.kiro/steering/crew-*.md`. Reported: `kiro-cli agent validate` passes for all four; server 65 and web 13 tests pass.
 - What worked or did not: an automated security review led to narrower Builder permissions; those two fix commits were written by Claude Code, not Kiro.
 
+### Specs and MCP: two-role tokens (task 12, issue #15)
+- Date: 2026-11-28
+- Task or issue: issue #15, PR for branch `feat/split-mcp-token`
+- What we asked Kiro to do: split the MCP bearer token into an Agent Token and a Resolver Token, so an agent cannot call `resolve_ghost` or `record_decision`.
+- Result: spec commit first (requirements 261-271, design section, task 12), then `server/src/mcp-server.ts`, `server/src/mcp-client.ts`, tests and docs. Written by the Kiro Web agent in this repository's session, not by Kiro CLI.
+- What worked or did not: the Kiro Web sandbox blocks npm, so the new tests were written but not run there. Task 12.7 stays unticked until `npm --prefix server test` and `npm --prefix web test` pass locally.
+
 ### Steering: product and tech rules
 - Date: 2026-11-17
 - Task or issue: PR #6

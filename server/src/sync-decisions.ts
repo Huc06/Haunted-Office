@@ -47,7 +47,7 @@ export async function synchronizeDecisionFile(
 
 async function main(): Promise<void> {
   const decisionFilePath = process.argv[2] ?? resolve(process.cwd(), "../.kiro/steering/decisions.md");
-  const client = createHauntedOfficeMcpClient();
+  const client = createHauntedOfficeMcpClient(process.env, { role: "human" });
   const result = await synchronizeDecisionFile(decisionFilePath, client);
   console.log(`Decision sync complete: ${result.recorded} recorded, ${result.skipped} unchanged.`);
 }

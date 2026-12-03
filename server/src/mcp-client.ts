@@ -31,6 +31,12 @@ export class McpClientError extends Error {
 
 export interface McpClientOptions {
   timeoutMs?: number;
+  /**
+   * `agent` sends HAUNTED_OFFICE_TOKEN and can only call the read and check tools.
+   * `human` sends HAUNTED_OFFICE_RESOLVER_TOKEN and can also record decisions.
+   * Default is `agent`, so a caller must ask for the Resolver Token on purpose.
+   */
+  role?: "agent" | "human";
 }
 
 const DEFAULT_TIMEOUT_MS = 5_000;
@@ -69,7 +75,10 @@ export function createHauntedOfficeMcpClient(
   options: McpClientOptions = {},
 ): HauntedOfficeMcpClient {
   const endpoint = requireString(environment.HAUNTED_OFFICE_MCP_URL);
-  const token = requireString(environment.HAUNTED_OFFICE_TOKEN);
+  const role = options.role ?? "agent";
+  const token = requireString(
+    role === "human" ? environment.HAUNTED_OFFICE_RESOLVER_TOKEN : environment.HAUNTED_OFFICE_TOKEN,
+  );
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1) {
@@ -123,6 +132,8 @@ export function createHauntedOfficeMcpClient(
       return result.decisions as RecordedDecision[];
     },
     async recordDecision(input): Promise<RecordedDecision> {
+      // The agent role has no right to record decisions. Fail here, before any request.
+      if (role !== "human") throw new McpClientError("configuration");
       const result = await callTool("record_decision", input);
       if (!isRecord(result.decision)) throw new McpClientError("response");
       return result.decision as unknown as RecordedDecision;

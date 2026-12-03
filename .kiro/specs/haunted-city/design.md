@@ -42,8 +42,18 @@ The MCP tools use JSON inputs and outputs:
 
 All tools return the HTTP authentication failure above before tool-specific errors. `resolve_ghost` uses the shared store, so a completed transition has the same status for every surface. The decision tools establish the contract for later `decisions.md` and hook work. Task 3 does not add that hook or the file.
 
+## Two-role MCP tokens
+Issue #15. One token used to unlock all six tools, so anything running with an agent's environment could call `resolve_ghost approve` on the ghost that had just blocked it. The server now has two roles.
+
+- **Agent Token** (`HAUNTED_OFFICE_TOKEN`, unchanged name): `list_ghosts`, `list_decisions`, `check_approval`, and `search_context`. The decision guard hook and every Crew profile get only this one.
+- **Resolver Token** (`HAUNTED_OFFICE_RESOLVER_TOKEN`): all six tools. Only human surfaces get it: the city's server-side MCP client, the decision sync script and the IDE.
+
+Startup fails if either token is missing or both are equal. Each request is matched against the two tokens in constant time, using the existing SHA-256 digest comparison. No match gives 401 before the body is read. For an Agent Token request the handler reads the body (limit 1 MiB), parses the JSON-RPC message or batch, and answers 403 with a JSON-RPC error if any `tools/call` names `resolve_ghost` or `record_decision`. The tool never runs and the store is untouched. The parsed body is then passed to the transport. A role-specific tool server also registers only the four allowed tools for the Agent Token, so `tools/list` does not show the other two. The server-side MCP client takes a role: `agent` sends `HAUNTED_OFFICE_TOKEN` and cannot call `record_decision`; `human` sends `HAUNTED_OFFICE_RESOLVER_TOKEN`. The guard uses `agent`; the sync script and the web client use `human`.
+
+What this does not stop: an agent that can read the Resolver Token from the environment or from a file it can open. The Resolver Token must never be in `.kiro/`, agent profiles or the agent's shell environment. The README "Attacks we tried" table records exactly what each attempt does today, including the attempts that are not blocked.
+
 ## City actions through MCP
-The browser never receives `HAUNTED_OFFICE_MCP_URL` or `HAUNTED_OFFICE_TOKEN`. A server-only Next.js module, called only by route handlers or Server Actions, uses those environment variables to invoke the MCP endpoint. Browser responses omit both credentials.
+The browser never receives `HAUNTED_OFFICE_MCP_URL` or `HAUNTED_OFFICE_RESOLVER_TOKEN`. A server-only Next.js module, called only by route handlers or Server Actions, uses those environment variables to invoke the MCP endpoint. Browser responses omit both credentials.
 
 When MCP access is configured and reachable, the server-side city data path calls `list_ghosts` and renders its returned records. Approve, exorcise, bury, and revive are labelled as real actions and invoke `resolve_ghost` with the selected Ghost ID, action, and, for burial, the reason. A local pre-call check rejects an empty or whitespace-only burial reason and shows validation feedback without invoking MCP. After a successful resolution, the server refreshes through `list_ghosts` and the city renders the returned Ghost records. Only buried Ghosts expose revive; approved and exorcised Ghosts expose no actions, so departed Ghosts never render a Revive control.
 
@@ -254,7 +264,7 @@ Task 27 uses one shared pure context-index module for the web city and MCP serve
 
 Docs quarter is a west-side ring district. Each discovered Markdown file has one derived documentation building and its own `file:line` search records. The Keeper watchtower is the south-west starting landmark for a tour, not a file-derived building. Dirt roads join both west-side areas to the core, while ground, camera bounds, contact shadows, Whole city framing, dock focus, and labels continue to use the shared palette and collision policy. The city keeps Ask the Keeper state in memory. The panel returns only cited indexed lines, with no generated answer and no LLM call. Tour visits those results in ranking order, first focusing the watchtower, then selecting each result building with the exact line held in the Inspector. Reduced motion applies every focus directly.
 
-The Keeper remains read-only. Its profile permits `@haunted-office/search_context` next to its existing read-only MCP tool and neither tool resolves Ghosts. Open PR #20's Agent/Resolver token split will apply to this read-only tool after that pull request merges.
+The Keeper remains read-only. Its profile permits `@haunted-office/search_context` next to its existing read-only MCP tool and neither tool resolves Ghosts. The merged Agent/Resolver split gives `search_context` to both tokens: it is the fourth Agent Token tool, and Resolver Tokens retain access to all six tools.
 
 A client-import boundary test follows relative and `@/` imports from every `"use client"` source and rejects any reachable `server-only`, `node:child_process`, or `node:fs` import. Server MCP tests cover auth, scope, limit, and ranking. Web tests cover tour order and reduced-motion direct steps.
 
