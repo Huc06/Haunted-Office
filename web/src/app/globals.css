@@ -138,10 +138,15 @@ h2 {
 }
 
 .topActions,
-.cityTabs {
+.cityTabs,
+.topSearchActions {
   display: flex;
   align-items: center;
   gap: 7px;
+}
+
+.topSearchActions {
+  min-width: 0;
 }
 
 .topActions {
@@ -299,6 +304,10 @@ h2 {
 
 .toolbarButton:hover {
   background: var(--ui-panel-hover);
+}
+
+.keeperAskButton {
+  white-space: nowrap;
 }
 
 .cityCanvas {
@@ -578,7 +587,8 @@ h2 {
 }
 
 .inspector,
-.ledger {
+.ledger,
+.keeperAsk {
   position: absolute;
   z-index: 50;
   width: min(382px, calc(100vw - 32px));
@@ -603,6 +613,50 @@ h2 {
   right: 50%;
   max-height: 71vh;
   transform: translateX(50%);
+}
+
+.keeperAsk {
+  top: 96px;
+  left: 50%;
+  max-height: min(540px, calc(100dvh - 156px));
+  transform: translateX(-50%);
+}
+
+.keeperAskHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  background: var(--ui-surface);
+  border-bottom: 3px solid var(--ui-line);
+}
+
+.keeperAskHeader .eyebrow {
+  margin-bottom: 3px;
+  color: var(--ui-focus);
+}
+
+.keeperAskBody {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  overflow: auto;
+  font-size: 12px;
+}
+
+.keeperAskBody textarea {
+  width: 100%;
+  padding: 7px;
+  resize: vertical;
+  color: var(--ui-text);
+  background: var(--ui-input);
+  border: 1px solid var(--ui-border-muted);
+  border-radius: 5px;
+}
+
+.keeperTourButton {
+  justify-self: start;
 }
 
 .inspectorHeader {

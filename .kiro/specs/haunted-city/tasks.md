@@ -211,12 +211,21 @@ Incremental implementation plan for the Haunted city.
   - [x] 25.5 Render palette-backed Old town ruins, Timeline road milestones, dirt-road links, and selected-commit navigation. (covers reqs 226, 227)
   - [x] 25.6 Extend ring ground, camera, Whole city framing, shadow coverage, and district focus controls without changing the label collision policy. (covers req 228)
   - [x] 25.7 Add Node `node:test` coverage for time selection helpers and historical/current Building filtering. (covers reqs 221, 222, 224, 225)
+  - [x] 25.8 Add a Node `node:test` import-boundary check that rejects `server-only`, `node:child_process`, and `node:fs` anywhere under a `"use client"` module graph. (covers req 239)
 
 - [x] 26. Add traceability bridges and the Code district.
   - [x] 26.1 Parse contained requirement and `covers req` task links into source-cited trace records, then use bounded, HEAD-cached `execFile` Git history to locate ticking commits and their in-scope source files. (covers reqs 230, 231, 232, 236)
   - [x] 26.2 Add Node `node:test` temporary-Git-fixture coverage for link parsing, ticking-commit detection, code-file filtering, and an untraced task. (covers req 238)
   - [x] 26.3 Render grouped Code district source buildings, east river crossing, road link, ring bounds, Whole city framing, shadows, labels, and focus control using the typed palette. (covers reqs 233, 237)
   - [x] 26.4 Show clickable Inspector Trace records for requirements, Spec tasks, and Code buildings; draw selected trace bridge lines from Planning office to source buildings with a static reduced-motion state. (covers reqs 234, 235)
+
+- [x] 27. Ask the Keeper and add the western Docs quarter.
+  - [x] 27.1 Move browser-safe time-machine types and helpers to a module with no server-only or Node imports, keep Git reads server-only, and add the client-import boundary test. (covers req 239)
+  - [x] 27.2 Build a contained shared context index and ranked `search_context` MCP tool with auth, scope, line cap, limit, and read-only registration. (covers reqs 240, 241, 242, 243)
+  - [x] 27.3 Permit Keeper context search in its profile, skill, steering, and profile validation without granting resolution capability. (covers req 243)
+  - [x] 27.4 Render Docs quarter, its real Markdown buildings, roads, watchtower, ring framing, and focus control using the typed palette. (covers req 242, 246)
+  - [x] 27.5 Add the Ask the Keeper panel and a reduced-motion-safe watchtower-to-results tour that keeps cited lines in the Inspector. (covers reqs 244, 245)
+  - [x] 27.6 Add Node `node:test` coverage for context-tool auth, scope, limit, ranking and browser tour order. (covers req 248)
 
 ## Notes
 

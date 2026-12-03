@@ -1,5 +1,5 @@
 import type { BuildingLastTouched } from "./building-age";
-import type { CityTimeline } from "./city-timeline";
+import type { CityTimeline } from "./city-timeline-shared";
 import { districtPalette } from "./palette";
 
 export const DISTRICT_IDS = [
@@ -16,6 +16,7 @@ export const DISTRICT_IDS = [
   "old-town",
   "timeline-road",
   "code",
+  "docs",
 ] as const;
 
 export type DistrictId = (typeof DISTRICT_IDS)[number];
@@ -28,7 +29,8 @@ export type BuildingKind =
   | "mcp"
   | "agent"
   | "workflow"
-  | "code";
+  | "code"
+  | "docs";
 
 export interface SpecTaskFloor {
   done: boolean;
@@ -91,7 +93,7 @@ export interface CityRelation {
   kind: CityRelationKind;
 }
 
-export type CitySearchCategory = "heading" | "decision" | "requirement" | "task" | "line" | "agent" | "skill" | "ghost";
+export type CitySearchCategory = "heading" | "decision" | "requirement" | "task" | "line" | "agent" | "skill" | "ghost" | "docs" | "readme";
 
 export interface CitySearchEntry {
   buildingId: string;
@@ -268,6 +270,16 @@ export const DISTRICTS: DistrictDefinition[] = [
     subtitle: "Traced source files",
     color: districtPalette.code,
     x: 33,
+    z: 5,
+    width: 16,
+    depth: 24,
+  },
+  {
+    id: "docs",
+    name: "Docs quarter",
+    subtitle: "Repository Markdown",
+    color: districtPalette.docs,
+    x: -33,
     z: 5,
     width: 16,
     depth: 24,

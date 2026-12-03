@@ -1,24 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { buildingExistsAtCommit } from "@/lib/city-timeline";
+import { buildingExistsAtCommit } from "@/lib/city-timeline-shared";
 import { DISTRICTS, districtById, type CityData, type CityTraceTask, type DistrictDefinition } from "@/lib/city";
 import type { CityGhostData, GhostActionResponse } from "@/lib/ghost-data";
 import { cityAudio } from "@/lib/city-audio";
 import { actionsForGhost, type Ghost, type GhostAction } from "@/lib/ghost";
 import type { CitySearchResult } from "@/lib/city-search";
 import { frameSearchBuilding } from "@/lib/search-framing";
+import { keeperTourDelays, keeperTourOrder } from "@/lib/keeper-tour";
 import GhostPanel, { type InspectorSelection, type PreviewLogEntry } from "./GhostPanel";
 import HowItWorks from "./HowItWorks";
 import { CameraRig } from "./city/CameraRig";
 import { CityScene } from "./city/CityScene";
 import { Dock } from "./city/Dock";
 import { KeeperLog } from "./city/KeeperLog";
+import { KeeperAsk } from "./city/KeeperAsk";
 import {
   buildPositions,
   ghostPosition,
   graveGhostPosition,
   hostForGhost,
+  keeperWatchtowerPosition,
   positionForBuilding,
   wholeCityDistance,
   wholeCityPosition,
@@ -93,6 +96,7 @@ export default function CityView({
   const [labelsVisible, setLabelsVisible] = useState(true);
   const [fogVisible, setFogVisible] = useState(true);
   const [ledgerOpen, setLedgerOpen] = useState(false);
+  const [keeperOpen, setKeeperOpen] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [howItWorksWideOpen, setHowItWorksWideOpen] = useState(false);
   const [canvasAspect, setCanvasAspect] = useState(viewportAspect);
@@ -263,6 +267,22 @@ export default function CityView({
     select({ type: "building", id: result.buildingId }, true);
   }, [select]);
 
+  const startKeeperTour = useCallback((results: CitySearchResult[]) => {
+    const ordered = keeperTourOrder(results);
+    const delays = keeperTourDelays(ordered.length, reducedMotion);
+    setKeeperOpen(false);
+    setFocusedDistrictId("docs");
+    setFocus({ position: keeperWatchtowerPosition(), distance: 15, key: `keeper-watchtower-${Date.now()}` });
+    ordered.forEach((result, index) => {
+      const visit = () => {
+        setSearchMatch(result);
+        select({ type: "building", id: result.buildingId }, true);
+      };
+      if (delays[index] === 0) visit();
+      else timers.current.push(window.setTimeout(visit, delays[index]));
+    });
+  }, [reducedMotion, select]);
+
   const completeAction = useCallback((ghost: Ghost, action: GhostAction, reason?: string) => {
     const status =
       action === "approve"
@@ -422,6 +442,7 @@ export default function CityView({
         searchQuery={searchQuery}
         onSearchQueryChange={setSearchQuery}
         onChooseSearchResult={chooseSearchResult}
+        onOpenKeeper={() => setKeeperOpen(true)}
         onOpenLedger={() => setLedgerOpen(true)}
         onRescan={rescan}
         onToggleMuted={() => setMuted(cityAudio.toggleMuted())}
@@ -506,6 +527,7 @@ export default function CityView({
         onSelectRelation={select}
         onClose={() => select(null)}
       />
+      {keeperOpen ? <KeeperAsk entries={city.searchEntries} onClose={() => setKeeperOpen(false)} onTour={startKeeperTour} /> : null}
       {ledgerOpen ? (
         <KeeperLog
           buriedGhosts={buriedGhosts}

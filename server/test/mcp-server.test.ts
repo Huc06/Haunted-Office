@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -33,6 +33,7 @@ async function withServer(run: (server: TestServer) => Promise<void>): Promise<v
     port: 8787,
     storePath,
     host: "127.0.0.1",
+    repoRoot: directory,
   };
   const handler = createMcpRequestHandler(config, {
     onToolInvocation: (toolName) => toolCalls.push(toolName),
@@ -116,6 +117,7 @@ test("authenticated tools/list reports the Haunted Office tools", async () => {
     assert.match(payload, /resolve_ghost/);
     assert.match(payload, /record_decision/);
     assert.match(payload, /check_approval/);
+    assert.match(payload, /search_context/);
   });
 });
 
@@ -193,6 +195,22 @@ test("property: invalid record_decision source leaves Recorded Decisions unchang
       }),
       { numRuns: 75 },
     );
+  });
+});
+
+test("search_context requires bearer authentication and returns contained ranked lines", async () => {
+  await withServer(async ({ endpoint, toolCalls, storePath }) => {
+    const root = join(storePath, "..");
+    await mkdir(join(root, "docs"), { recursive: true });
+    await writeFile(join(root, "docs", "keeper.md"), "Lantern source line\n");
+    const denied = await callTool(endpoint, "search_context", { query: "lantern" }, null);
+    assert.equal(denied.status, 401);
+    assert.deepEqual(toolCalls, []);
+
+    const allowed = await callTool(endpoint, "search_context", { query: "lantern", limit: 1 });
+    assert.equal(allowed.status, 200);
+    assert.match(await responseText(allowed), /docs\/keeper\.md/);
+    assert.deepEqual(toolCalls, ["search_context"]);
   });
 });
 

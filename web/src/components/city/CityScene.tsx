@@ -19,7 +19,7 @@ import { FogVolumes } from "./FogVolumes";
 import { Ghosts } from "./Ghosts";
 import { Relations, TraceBridges } from "./Relations";
 import { buildPositions, hostForGhost } from "./layout";
-import { Canal, CodeRiver, Gate, Graveyard, OldTown, PlazaFountain, RailYard, Roads, TimelineRoad, Trees } from "./Scenery";
+import { Canal, CodeRiver, Gate, Graveyard, KeeperWatchtower, OldTown, PlazaFountain, RailYard, Roads, TimelineRoad, Trees } from "./Scenery";
 import type { CameraFocus, Flight, Position } from "./types";
 import { scenePalette } from "@/lib/palette";
 
@@ -252,6 +252,7 @@ export function CityScene({
       <RailYard />
       <OldTown timeline={city.timeline} />
       <TimelineRoad timeline={city.timeline} onSelectCommit={onSelectTimeline} />
+      <KeeperWatchtower onSelect={() => onSelect({ type: "district", id: "docs" })} />
       <Graveyard ghosts={ghosts} />
       <Trees />
       <FogVolumes

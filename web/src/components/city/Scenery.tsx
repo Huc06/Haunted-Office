@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import type * as THREE from "three";
 import type { Ghost } from "@/lib/ghost";
 import type { CityTimeline } from "@/lib/city-timeline";
-import { gravePlot } from "./layout";
+import { gravePlot, keeperWatchtowerPosition } from "./layout";
 import type { Position } from "./types";
 import { scenePalette } from "@/lib/palette";
 
@@ -111,6 +111,30 @@ export function CodeRiver() {
       ))}
       <mesh position={[16.6, 0.035, 5]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[10, 1.5]} /><meshStandardMaterial color={scenePalette.dirtPath} roughness={1} /></mesh>
       <mesh position={[28.5, 0.035, 5]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[7, 1.5]} /><meshStandardMaterial color={scenePalette.dirtPath} roughness={1} /></mesh>
+      <mesh position={[-24.5, 0.035, 5]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[9, 1.5]} /><meshStandardMaterial color={scenePalette.dirtPath} roughness={1} /></mesh>
+      <mesh position={[-33, 0.035, 16.5]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[1.5, 14]} /><meshStandardMaterial color={scenePalette.dirtPath} roughness={1} /></mesh>
+    </group>
+  );
+}
+
+export function KeeperWatchtower({ onSelect }: { onSelect: () => void }) {
+  const [x, y, z] = keeperWatchtowerPosition();
+  return (
+    <group position={[x, y, z]} onClick={(event) => { event.stopPropagation(); onSelect(); }}>
+      <mesh castShadow position={[0, 1.7, 0]}>
+        <cylinderGeometry args={[0.72, 1.05, 3.1, 8]} />
+        <meshStandardMaterial color={scenePalette.wallWarmGrey} />
+      </mesh>
+      <mesh position={[0, 3.48, 0]}>
+        <coneGeometry args={[1.18, 1.35, 8]} />
+        <meshStandardMaterial color={scenePalette.docsRoof} />
+      </mesh>
+      <mesh position={[0, 2.15, 0.76]}>
+        <sphereGeometry args={[0.16, 10, 10]} />
+        <meshStandardMaterial color={scenePalette.candle} emissive={scenePalette.candleGlow} emissiveIntensity={0.8} />
+      </mesh>
+      <pointLight position={[0, 2.2, 0.9]} color={scenePalette.candleGlow} intensity={0.45} distance={4} />
+      <Html center position={[0, 4.35, 0]} zIndexRange={[19, 0]}><span className="historyRuin">Keeper watchtower</span></Html>
     </group>
   );
 }

@@ -42,6 +42,16 @@ async function safeDirectoryEntries(root: string, candidate: string) {
   return fs.readdir(/* turbopackIgnore: true */ realDirectory, { withFileTypes: true });
 }
 
+async function markdownFiles(root: string, directory: string): Promise<string[]> {
+  const files: string[] = [];
+  for (const entry of await safeDirectoryEntries(root, directory)) {
+    const candidate = path.join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...await markdownFiles(root, candidate));
+    else if (entry.isFile() && entry.name.endsWith(".md") && await safeRealPath(root, candidate)) files.push(candidate);
+  }
+  return files;
+}
+
 async function safeFileText(root: string, candidate: string) {
   const realFile = await safeRealPath(root, candidate);
   if (!realFile) return null;
@@ -269,7 +279,7 @@ function indexedLines(
   return content.split(/\r?\n/).flatMap((line, index) => {
     const category = categoryForLine(line);
     const text = cappedText(line);
-    return category && text ? [{ buildingId, file, line: index + 1, text, category }] : [];
+    return category && text && !text.includes("server-only") ? [{ buildingId, file, line: index + 1, text, category }] : [];
   });
 }
 
@@ -310,6 +320,10 @@ function indexForBuilding(building: CityBuilding, contents: Map<string, string>)
       const text = cappedText(line);
       return inFrontMatter && text ? [{ buildingId: building.id, file: building.path, line: index + 1, text, category: "skill" as const }] : [];
     });
+  }
+  if (building.kind === "docs") {
+    const category: CitySearchCategory = building.path === "README.md" ? "readme" : "docs";
+    return indexedLines(building.id, building.path, content, (line) => line.trim() ? category : null);
   }
   return [];
 }
@@ -482,6 +496,21 @@ export async function discoverCity({
     const candidate = path.join(workflowsPath, entry.name);
     if (!(await safeRealPath(root, candidate))) continue;
     buildings.push(fileBuilding(`${KIRO_DIRECTORY}/workflows/${entry.name}`, entry.name, "rail-yard", "workflow"));
+  }
+
+  const docsPath = path.join(root, "docs");
+  for (const candidate of await markdownFiles(root, docsPath)) {
+    const text = await safeFileText(root, candidate);
+    if (text === null) continue;
+    const relativePath = path.relative(root, candidate).split(path.sep).join("/");
+    buildings.push(fileBuilding(relativePath, path.basename(relativePath), "docs", "docs"));
+    contents.set(relativePath, text);
+  }
+  const readmePath = path.join(root, "README.md");
+  const readme = await safeFileText(root, readmePath);
+  if (readme !== null) {
+    buildings.push(fileBuilding("README.md", "README.md", "docs", "docs"));
+    contents.set("README.md", readme);
   }
 
   const sortedBuildings = buildings.sort((a, b) => a.path.localeCompare(b.path));

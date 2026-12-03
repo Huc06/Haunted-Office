@@ -8,11 +8,15 @@ export const CAMERA_HEIGHT_RATIO = 0.84;
 export const CAMERA_DEPTH_RATIO = 1.08;
 
 const wholeCityBounds = {
-  minX: -20,
+  minX: -43,
   maxX: 43,
   minZ: -31,
   maxZ: 31,
 };
+
+export function keeperWatchtowerPosition(): Position {
+  return [-33, 0, 25];
+}
 
 const codeRoots = ["server/src/", "server/test/", "web/src/", "web/test/"];
 
@@ -29,6 +33,11 @@ export function buildingPosition(building: CityBuilding, index: number): Positio
       0.3,
       district.z - 6 + groupRow * 12 + localRow * 2.25,
     ];
+  }
+  if (building.district === "docs") {
+    const column = index % 2;
+    const row = Math.floor(index / 2);
+    return [district.x - 3.4 + column * 4.1, 0.3, district.z - 7 + row * 2.65];
   }
   const column = index % 3;
   const row = Math.floor(index / 3);

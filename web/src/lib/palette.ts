@@ -48,6 +48,7 @@ export const scenePalette = {
   ruinOutline: "#b9add9",
   milestoneStone: "#a6a3aa",
   codeRoof: "#7ea8d1",
+  docsRoof: "#cf8b56",
   bridgeDeck: "#c4aa58",
 } as const;
 
@@ -67,4 +68,5 @@ export const districtPalette = {
   "old-town": scenePalette.ruinOutline,
   "timeline-road": scenePalette.milestoneStone,
   code: scenePalette.codeRoof,
+  docs: scenePalette.docsRoof,
 } as const;

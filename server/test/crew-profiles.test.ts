@@ -165,10 +165,10 @@ test("Crew profiles keep role-specific tools and permissions least-privileged", 
     assert.equal(writeDenies.includes(path), true, path);
   }
 
-  assert.deepEqual(profiles.keeper.tools, ["read", "@haunted-office/list_ghosts"]);
+  assert.deepEqual(profiles.keeper.tools, ["read", "@haunted-office/list_ghosts", "@haunted-office/search_context"]);
   assert.equal(deniesWrites(profiles.keeper), true);
-  assert.equal(allows(profiles.keeper.permissions.rules, "mcp", "haunted-office/list_ghosts"), true);
-  assert.equal(profiles.keeper.permissions.rules.some((rule) => rule.capability === "mcp" && rule.match?.some((match) => match !== "haunted-office/list_ghosts")), false);
+  for (const tool of ["haunted-office/list_ghosts", "haunted-office/search_context"]) assert.equal(allows(profiles.keeper.permissions.rules, "mcp", tool), true);
+  assert.equal(profiles.keeper.permissions.rules.some((rule) => rule.capability === "mcp" && rule.match?.some((match) => !["haunted-office/list_ghosts", "haunted-office/search_context"].includes(match))), false);
 });
 
 test("property: every profile input retains its exact name, resources, guard, and secret-free MCP shape", async () => {

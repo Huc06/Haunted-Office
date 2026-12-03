@@ -93,3 +93,10 @@ Evidence of which Kiro feature did which job. Add an entry at the time the featu
 - What we asked Kiro to do: connect requirement and task sources to their ticking commits and reached source files.
 - Result: a HEAD-cached trace reader, temporary-Git-fixture coverage, Code district buildings, Inspector Trace records, and Planning-office bridge lines.
 - What worked or did not: Git access is restricted to `execFile` argument arrays and reached source paths are filtered before visual use.
+
+### Specs: Ask the Keeper and Docs quarter
+- Date: 2026-12-03
+- Task or issue: GitHub issue #26, haunted-city task 27
+- What we asked Kiro to do: add source-only Keeper context search, cited tours, and a Docs quarter based on real Markdown files.
+- Result: read-only `search_context`, Keeper read permissions, Docs quarter and watchtower, a cited-lines-only panel, and client/server Node tests.
+- What worked or did not: the browser import boundary check caught the prior timeline mistake; the existing traceability bridge import was also moved behind a server-restricted web module so both running pages build cleanly.
