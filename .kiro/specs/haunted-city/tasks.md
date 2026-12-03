@@ -174,6 +174,14 @@ Incremental implementation plan for the Haunted city.
   - [x] 18.2 Add the server-rendered Connect page that reads current server scripts, repository MCP and hook files, and MCP server source; derive displayed environment names from the MCP placeholders and server source; render safe copyable setup, and omit an unavailable public README link. (covers reqs 175, 176, 177, 178)
   - [x] 18.3 Add Node `node:test` coverage for wide and narrow defaults, wide Inspector persistence and narrow folds, hydration-safe initial card markup, source-derived connection environment names, and configuration token redaction. (covers reqs 179, 180)
 
+- [ ] 21. Re-theme the city for readable Halloween dusk.
+  - [x] 21.1 Record the moonlit-dusk design note and continued EARS requirements, including the contrast adjustment needed to meet the requested measurable palette thresholds. (covers reqs 192, 193, 194, 195, 196, 197, 198, 199, 200)
+  - [x] 21.2 Define named root UI tokens and apply the two dark surfaces with cream primary text, accessible secondary text and placeholder, pumpkin headings, and candle code/focus tokens across city, Inspector, dock, Keeper's log, search, explainer, and Connect styles. (covers reqs 197, 198)
+  - [x] 21.3 Define one typed scene palette and use it from Scenery, Buildings, Crew, Ghosts, Relations, CityScene, and district data for the brighter dusk materials. (covers reqs 193, 194, 199)
+  - [x] 21.4 Render the sky gradient, edge-only fog, readable moonlight and ambient lighting, candle windows and grave lamps, and default-visible Building, district, and Crew labels. (covers reqs 192, 194, 195, 196)
+  - [x] 21.5 Add pure WCAG and scene-palette coverage that reads the CSS rule token pairs used by the named components, the search placeholder, status pairs, material contrast pairs, and dusk luminance. (covers reqs 197, 198, 200)
+  - [ ] 21.6 Manually inspect the Whole city view at 2880×1624 and confirm all districts, Buildings, paths, water, and labels remain readable. (covers reqs 192, 195, 196)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.

@@ -9,10 +9,11 @@ import { ghostLabel, groupGhostLabels, shouldShowGhostLabel } from "@/lib/ghost-
 import type { InspectorSelection } from "../GhostPanel";
 import { expectedDistrict, ghostPosition, hostForGhost } from "./layout";
 import type { Flight, Position } from "./types";
+import { scenePalette } from "@/lib/palette";
 
 const ghostTypeColor: Record<Ghost["type"], string> = {
-  decision: "#ff7c69",
-  "stale-task": "#9c8bea",
+  decision: scenePalette.ghost,
+  "stale-task": scenePalette.ghost,
 };
 
 interface GhostsProps {
@@ -175,7 +176,7 @@ function GhostMarker({
       onPointerOut={() => onHover(undefined)}
     >
       <GhostBody color={ghostTypeColor[ghost.type]} selected={selected} />
-      {dimmed ? <mesh position={[0, 0.4, 0]}><sphereGeometry args={[1.2, 16, 12]} /><meshBasicMaterial color="#233042" transparent opacity={0.28} depthWrite={false} /></mesh> : null}
+      {dimmed ? <mesh position={[0, 0.4, 0]}><sphereGeometry args={[1.2, 16, 12]} /><meshBasicMaterial color={scenePalette.dimOverlay} transparent opacity={0.28} depthWrite={false} /></mesh> : null}
       {selected && !flight ? <GhostSelectionRing /> : null}
       {labelsVisible && !flight && countBadge && countBadge > 1 ? <GhostCountBadge count={countBadge} /> : null}
       {labelsVisible && !flight && showIndividualLabel ? <GhostLabel ghost={ghost} offset={labelOffset} /> : null}
@@ -203,12 +204,12 @@ function GhostBody({ color, selected }: { color: string; selected: boolean }) {
       {[-0.2, 0.2].map((x) => (
         <mesh key={x} position={[x, 0.58, 0.5]} scale={[1, 1.35, 0.7]}>
           <sphereGeometry args={[0.095, 10, 10]} />
-          <meshBasicMaterial color="#202438" />
+          <meshBasicMaterial color={scenePalette.ghostFace} />
         </mesh>
       ))}
       <mesh position={[0, 0.23, 0.53]} scale={[1.2, 0.55, 0.6]}>
         <sphereGeometry args={[0.1, 10, 10]} />
-        <meshBasicMaterial color="#202438" />
+        <meshBasicMaterial color={scenePalette.ghostFace} />
       </mesh>
     </group>
   );
@@ -218,7 +219,7 @@ function GhostSelectionRing() {
   return (
     <mesh position={[0, -1.45, 0]} rotation={[-Math.PI / 2, 0, 0]}>
       <ringGeometry args={[1.3, 1.58, 32]} />
-      <meshBasicMaterial color="#ffe46d" />
+      <meshBasicMaterial color={scenePalette.pumpkin} />
     </mesh>
   );
 }
@@ -285,7 +286,7 @@ function GateTethers({
             <Line
               key={ghost.id}
               points={[from, midpoint, [district.x, 0.5, district.z]]}
-              color="#f789a2"
+              color={scenePalette.pumpkin}
               lineWidth={1.5}
               transparent
               opacity={0.84}
@@ -321,7 +322,7 @@ function BurstRing({ flights }: { flights: Flight[] }) {
   return (
     <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
       <ringGeometry args={[0.58, 0.75, 28]} />
-      <meshBasicMaterial color="#fff0a4" transparent opacity={0.9} />
+      <meshBasicMaterial color={scenePalette.ghostGlow} transparent opacity={0.9} />
     </mesh>
   );
 }
