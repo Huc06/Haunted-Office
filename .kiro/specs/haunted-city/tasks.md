@@ -140,6 +140,12 @@ Incremental implementation plan for the Haunted city.
   - [x] 15.3 Use derived Ghost labels in the Keeper's log and building Inspector; retain the raw ID only in Ghost Inspector details and preserve accessible names. (covers reqs 146, 147)
   - [x] 15.4 Add Node `node:test` coverage for label derivation, truncation, ID omission, and label-group visibility. (covers reqs 139, 140, 141, 142, 143, 144)
 
+- [x] 16. Add real Kiro Crew skills and show their Library buildings.
+  - [x] 16.1 Add `explain-ghost` and `write-spec-task` `SKILL.md` files with documented YAML front matter and bounded Crew instructions. (covers reqs 148, 149, 150, 151)
+  - [x] 16.2 Load `write-spec-task` only in Chief and `explain-ghost` only in Keeper using `skill://` resources. (covers req 152)
+  - [x] 16.3 Add server Node `node:test` and existing `fast-check` profile coverage for skill front matter and exclusive profile loading. (covers req 154)
+  - [x] 16.4 Add web Node `node:test` coverage for both real Keeper's Library skill buildings. (covers reqs 153, 154)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.
@@ -238,7 +244,8 @@ Incremental implementation plan for the Haunted city.
     { "id": 85, "tasks": ["7.10"] },
     { "id": 86, "tasks": ["7.11"] },
     { "id": 87, "tasks": ["7.12"] },
-    { "id": 88, "tasks": ["15"] }
+    { "id": 88, "tasks": ["15"] },
+    { "id": 89, "tasks": ["16"] }
   ]
 }
 ```

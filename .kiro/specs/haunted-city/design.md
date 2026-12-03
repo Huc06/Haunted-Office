@@ -76,6 +76,16 @@ Every profile applies least privilege. Chief and Scout exclude write capability.
 
 Server-side validation uses Node `node:test` and `fast-check` where varied profile inputs make property testing useful. The tests load all four JSON profiles and validate valid JSON, name and filename stem, current-schema fields, universal inline guard, manually included steering resources, least-privilege tool policy, MCP environment placeholders, and secret absence. Web tests verify city Crew discovery returns all four profiles.
 
+## Crew skills
+
+Task 16 adds two repository-local Kiro skills in `.kiro/skills/`. Each has a direct `SKILL.md` file with YAML front matter: a lowercase hyphenated `name` exactly matching its directory and a non-empty `description`. This is the documented Kiro skill shape and gives the existing city reader two real Keeper's Library buildings without adding reader code.
+
+`explain-ghost` is loaded only by Keeper through `skill://.kiro/skills/explain-ghost/SKILL.md`. It directs Keeper to retrieve one Ghost through haunted-office MCP `list_ghosts`, open the exact cited `file:line`, quote only that source line, explain whether it is a stale task or guarded decision, and name the owner's approve, exorcise, and bury-with-reason options. It never resolves a Ghost or invents a source.
+
+`write-spec-task` is loaded only by Chief through `skill://.kiro/skills/write-spec-task/SKILL.md`. It directs Chief to write continued-number EARS requirements and small tasks that cite those requirements, to call for Node `node:test` and `fast-check` coverage, and to leave unfinished work unchecked. Scout and Builder load no skill resource.
+
+Server profile tests parse the two `SKILL.md` front-matter blocks without a new parser dependency, confirm the matching name and non-empty description, and assert the exact skill-resource assignments for all four profiles. Existing `fast-check` profile coverage also checks the resource assignment. The web city-reader test asserts both concrete skill building records.
+
 ## Stale task ghosts
 A server-side Stale Task Scanner runs locally through `npm run scan-stale`. It discovers every repository-local `.kiro/specs/*/tasks.md` whose resolved path remains inside the repository root, and makes no network requests. It recognizes every line matching any indentation followed by `- [ ]`, then obtains that line's author time with `git blame --line-porcelain`. Uncommitted lines are excluded.
 

@@ -24,3 +24,9 @@ Evidence of which Kiro feature did which job. Add an entry at the time the featu
 - What we asked Kiro to do: add source-based Ghost labels and group crowded city labels without exposing internal IDs.
 - Result: `.kiro/specs/haunted-city/` task 15 and `web/src/lib/ghost-label.ts` with city, Inspector, Keeper's log, and Node test updates.
 - What worked or did not: the presentation change remained derived from the shared Ghost schema, so it did not change MCP or store records.
+### Skills: Crew ghost and spec procedures
+- Date: 2026-12-03
+- Task or issue: haunted-city task 16
+- What we asked Kiro to do: add real Keeper and Chief skills with tested exclusive profile loading.
+- Result: `.kiro/skills/` contains `explain-ghost` and `write-spec-task`; Keeper's Library discovers both.
+- What worked or did not: documented `skill://` resources validated for both profiles.
