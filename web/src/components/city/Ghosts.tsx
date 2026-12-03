@@ -1,10 +1,11 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Html, Line } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { CityBuilding, CityData } from "@/lib/city";
 import { districtById } from "@/lib/city";
 import type { Ghost } from "@/lib/ghost";
+import { ghostLabel, groupGhostLabels, shouldShowGhostLabel } from "@/lib/ghost-label";
 import type { InspectorSelection } from "../GhostPanel";
 import { expectedDistrict, ghostPosition, hostForGhost } from "./layout";
 import type { Flight, Position } from "./types";
@@ -39,9 +40,21 @@ export function Ghosts({
     () => new Map(flights.map((flight) => [flight.ghostId, flight])),
     [flights],
   );
+  const [hoveredGhostId, setHoveredGhostId] = useState<string>();
   const visibleGhosts = ghosts.filter(
     (ghost) => ghost.status === "open" || ghost.status === "buried",
   );
+  const labelGroups = useMemo(
+    () => groupGhostLabels(visibleGhosts, (ghost) => ghostLabelSpot(ghost, city.buildings)),
+    [city.buildings, visibleGhosts],
+  );
+  const labelGroupByGhostId = useMemo(() => {
+    const groupsByGhostId = new Map<string, (typeof labelGroups)[number]>();
+    for (const group of labelGroups) {
+      for (const ghostId of group.ghostIds) groupsByGhostId.set(ghostId, group);
+    }
+    return groupsByGhostId;
+  }, [labelGroups]);
 
   return (
     <>
@@ -52,10 +65,22 @@ export function Ghosts({
           position={ghostPosition(ghost, city.buildings, positions, ghosts)}
           labelOffset={ghostLabelOffset(index)}
           selected={selection?.type === "ghost" && selection.id === ghost.id}
+          showIndividualLabel={shouldShowGhostLabel(
+            ghost.id,
+            labelGroupByGhostId.get(ghost.id) ?? { spot: ghost.id, ghostIds: [ghost.id] },
+            selection?.type === "ghost" ? selection.id : undefined,
+            hoveredGhostId,
+          )}
+          countBadge={
+            labelGroupByGhostId.get(ghost.id)?.ghostIds[0] === ghost.id
+              ? labelGroupByGhostId.get(ghost.id)?.ghostIds.length
+              : undefined
+          }
           labelsVisible={labelsVisible}
           reducedMotion={reducedMotion}
           flight={flightByGhost.get(ghost.id)}
           onSelect={() => onSelect({ type: "ghost", id: ghost.id })}
+          onHover={setHoveredGhostId}
         />
       ))}
       <GateTethers ghosts={ghosts} city={city} positions={positions} />
@@ -73,19 +98,25 @@ function GhostMarker({
   position,
   labelOffset,
   selected,
+  showIndividualLabel,
+  countBadge,
   labelsVisible,
   reducedMotion,
   flight,
   onSelect,
+  onHover,
 }: {
   ghost: Ghost;
   position: Position;
   labelOffset: Position;
   selected: boolean;
+  showIndividualLabel: boolean;
+  countBadge?: number;
   labelsVisible: boolean;
   reducedMotion: boolean;
   flight?: Flight;
   onSelect: () => void;
+  onHover: (ghostId: string | undefined) => void;
 }) {
   const group = useRef<THREE.Group>(null);
   const elapsed = useRef(0);
@@ -132,10 +163,16 @@ function GhostMarker({
         event.stopPropagation();
         onSelect();
       }}
+      onPointerOver={(event) => {
+        event.stopPropagation();
+        onHover(ghost.id);
+      }}
+      onPointerOut={() => onHover(undefined)}
     >
       <GhostBody color={ghostTypeColor[ghost.type]} selected={selected} />
       {selected && !flight ? <GhostSelectionRing /> : null}
-      {labelsVisible && !flight ? <GhostLabel ghost={ghost} offset={labelOffset} /> : null}
+      {labelsVisible && !flight && countBadge && countBadge > 1 ? <GhostCountBadge count={countBadge} /> : null}
+      {labelsVisible && !flight && showIndividualLabel ? <GhostLabel ghost={ghost} offset={labelOffset} /> : null}
     </group>
   );
 }
@@ -181,7 +218,7 @@ function GhostSelectionRing() {
 }
 
 function GhostLabel({ ghost, offset }: { ghost: Ghost; offset: Position }) {
-  const source = ghost.source.split("/").slice(-1)[0] ?? ghost.source;
+  const label = ghostLabel(ghost);
 
   return (
     <Html
@@ -189,12 +226,30 @@ function GhostLabel({ ghost, offset }: { ghost: Ghost; offset: Position }) {
       position={[offset[0], 4.45 + offset[1], offset[2]]}
       zIndexRange={[20, 0]}
     >
-      <div className="cityLabel ghostLabel" aria-hidden="true">
-        <strong>{ghost.id}</strong>
-        <span>{source}</span>
+      <div className="cityLabel ghostLabel" role="img" aria-label={`Ghost: ${label}`}>
+        <strong>{label}</strong>
       </div>
     </Html>
   );
+}
+
+function GhostCountBadge({ count }: { count: number }) {
+  const label = `${count} ghosts`;
+
+  return (
+    <Html center position={[0, 3.8, 0]} zIndexRange={[20, 0]}>
+      <div className="cityLabel ghostCountBadge" role="img" aria-label={label}>
+        <strong>{label}</strong>
+      </div>
+    </Html>
+  );
+}
+
+function ghostLabelSpot(ghost: Ghost, buildings: CityBuilding[]): string {
+  if (ghost.status === "buried") return `graveyard:${ghost.id}`;
+
+  const host = hostForGhost(ghost, buildings);
+  return host ? `building:${host.id}` : "gate";
 }
 
 function GateTethers({

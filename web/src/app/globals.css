@@ -227,6 +227,16 @@ h2 {
   font-size: 12px;
 }
 
+.ghostCountBadge {
+  width: auto;
+  padding: 2px 5px;
+}
+
+.ghostCountBadge strong {
+  color: #695474;
+  font-size: 11px;
+}
+
 .ghostLabel span {
   color: #695474;
   font-size: 11px;

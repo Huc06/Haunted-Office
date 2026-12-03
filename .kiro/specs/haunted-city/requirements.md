@@ -188,3 +188,12 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 
 137. THE Crew SHALL declare `inclusion: manual` in the front matter of each of the four Crew-specific steering files.
 138. THE Crew SHALL limit the `builder` profile's write permission to `server/src/`, `server/test/`, `web/src/`, `web/test/` and spec `tasks.md` files, deny its writes to `package.json`, lockfiles, `tsconfig.json`, guard source files and `.kiro/` configuration, and allow only exact test and build shell commands without wildcards.
+139. WHEN the web city renders a Ghost label, THE web city SHALL derive a human-readable label from the Ghost type, evidence, and source without exposing the raw Ghost ID.
+140. WHEN a stale-task Ghost evidence identifies a task number, THE web city SHALL label it as `Task <number> · <tasks.md:line>`; otherwise, THE web city SHALL label it as `Stale task · <tasks.md:line>`.
+141. WHEN the web city labels a non-stale-task Ghost, THE web city SHALL use the Ghost source basename and line number.
+142. THE web city SHALL truncate every derived Ghost label to at most 40 characters with an ellipsis when needed.
+143. WHEN more than one open Ghost shares a discovered building or the Gate, THE web city SHALL show one count badge for that spot and SHALL show individual Ghost labels only for selected or hovered Ghosts.
+144. WHEN one Ghost occupies a discovered building, the Gate, or a Graveyard plot, THE web city SHALL show that Ghost's derived label unless labels are hidden.
+145. WHEN a user hides labels, THE web city SHALL hide Ghost count badges and individual Ghost labels.
+146. WHEN the Keeper's log or a building Inspector lists a Ghost, THE web city SHALL display its derived Ghost label; only the Ghost Inspector details SHALL display the full Ghost ID in an `ID` row.
+147. WHEN a Ghost label or Ghost-specific control is rendered, THE web city SHALL provide an accessible name that includes the derived Ghost label.

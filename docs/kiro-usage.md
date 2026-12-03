@@ -17,3 +17,10 @@ Evidence of which Kiro feature did which job. Add an entry at the time the featu
 - What we asked Kiro to do: record rules that must hold in every session (citations, read-only web office, no UI state in memory).
 - Result: `.kiro/steering/product.md` and `tech.md`.
 - What worked or did not: to be filled in once the rules have been applied in code.
+
+### Specs: concise Ghost labels
+- Date: 2026-12-03
+- Task or issue: haunted-city task 15
+- What we asked Kiro to do: add source-based Ghost labels and group crowded city labels without exposing internal IDs.
+- Result: `.kiro/specs/haunted-city/` task 15 and `web/src/lib/ghost-label.ts` with city, Inspector, Keeper's log, and Node test updates.
+- What worked or did not: the presentation change remained derived from the shared Ghost schema, so it did not change MCP or store records.
