@@ -6,6 +6,7 @@ import type { CityGhostData, GhostActionResponse } from "@/lib/ghost-data";
 import { cityAudio } from "@/lib/city-audio";
 import { actionsForGhost, type Ghost, type GhostAction } from "@/lib/ghost";
 import GhostPanel, { type InspectorSelection, type PreviewLogEntry } from "./GhostPanel";
+import HowItWorks from "./HowItWorks";
 import { CameraRig } from "./city/CameraRig";
 import { CityScene } from "./city/CityScene";
 import { Dock } from "./city/Dock";
@@ -53,9 +54,11 @@ function wholeCityFocus(aspect: number, key: string): CameraFocus {
 export default function CityView({
   city: initialCity,
   ghostData: initialGhostData,
+  documentationUrl,
 }: {
   city: CityData;
   ghostData: CityGhostData;
+  documentationUrl?: string;
 }) {
   const [city, setCity] = useState(initialCity);
   const [ghosts, setGhosts] = useState(initialGhostData.ghosts);
@@ -68,6 +71,7 @@ export default function CityView({
   const [labelsVisible, setLabelsVisible] = useState(true);
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [howItWorksWideOpen, setHowItWorksWideOpen] = useState(false);
   const [canvasAspect, setCanvasAspect] = useState(viewportAspect);
   const [focus, setFocus] = useState<CameraFocus>(() => wholeCityFocus(viewportAspect(), "whole"));
   const [history, setHistory] = useState<PreviewLogEntry[]>([]);
@@ -330,6 +334,7 @@ export default function CityView({
           focus={focus}
           flights={flights}
           reducedMotion={reducedMotion}
+          leftOverlayOpen={howItWorksWideOpen}
           onSelect={select}
         />
       </section>
@@ -337,6 +342,12 @@ export default function CityView({
       <p className="srOnly" role="status">
         {`${ghosts.length} ${connection === "local-preview" ? "mock Ghost records loaded for local preview." : "shared Ghost records loaded."} ${rescanMessage}`}
       </p>
+      <HowItWorks
+        inspectorOpen={selection !== null}
+        dockCollapsed={dockCollapsed}
+        documentationUrl={documentationUrl}
+        onWideOpenChange={setHowItWorksWideOpen}
+      />
       <Dock
         districts={DISTRICTS}
         collapsed={dockCollapsed}
