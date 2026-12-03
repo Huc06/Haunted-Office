@@ -152,6 +152,23 @@ Incremental implementation plan for the Haunted city.
   - [x] 17.3 Add the local `scan-drift.ts` entry point using `HAUNTED_OFFICE_STORE` and the Ghost Store lock without network access, and document the owner-pending npm script. (covers reqs 165, 168)
   - [x] 17.4 Add Node `node:test` and `fast-check` temporary-Git-fixture coverage for included and excluded paths, idempotence, disappearance, burial preservation, and source-free evidence. (covers reqs 166, 167)
 
+- [x] 19. Show sourced links between city buildings.
+  - [x] 19.1 Extend the server-only city reader with contained Agent resource, Hook decision-guard, MCP-agent, and Ghost-source relation derivation that ignores unresolved and escaped references. (covers reqs 181, 182)
+  - [x] 19.2 Add pure Node `node:test` fixtures for resolved, unresolved, and escaped relations. (covers reqs 181, 182, 191)
+  - [x] 19.3 Draw selected-item relation curves, dim unrelated items, respect reduced motion and Hide labels, and expose clickable Inspector relation records. (covers reqs 183, 184, 185)
+  - [x] 19.4 Add a pure Node `node:test` check for the selected-item visible-relations rule. (covers reqs 183, 191)
+
+- [x] 20. Find source facts in the city.
+  - [x] 20.1 Build a contained server-side index from discovered `.kiro/` Buildings and current Ghost facts with bounded source lines. (covers reqs 186, 187)
+  - [x] 20.2 Add Node `node:test` fixture coverage for source containment, exact line numbers, and the line-length cap. (covers reqs 186, 187, 191)
+  - [x] 20.3 Add the accessible header combobox with ranked, highlighted results, keyboard controls, empty state, and overlay layering. (covers reqs 188, 190)
+  - [x] 20.4 Focus the selected Building and show its exact search match in the Inspector, with direct reduced-motion focus. (covers req 189)
+  - [x] 20.5 Add Node `node:test` coverage for case-insensitive matching and ranking. (covers reqs 188, 191)
+  - [x] 20.6 Fix the city-search overlay stacking and viewport bounds so results render above the explainer card, Inspector, toast, and dock. (covers reqs 188, 190)
+  - [x] 20.7 Frame a selected search result in the free area between open overlays at district-scale distance, with pure framing tests for card and Inspector states. (covers req 189)
+  - [x] 20.8 Show the selected source as Found above building facts and relations, and keep relations before associated Ghost records. (covers reqs 184, 189)
+  - [x] 20.9 Deduplicate Ghost-cited source-line search results, retain a Ghost tag, and use stable result keys. Add Node `node:test` coverage. (covers reqs 186, 188, 191)
+
 - [x] 18. Explain the city and connect an agent.
   - [x] 18.1 Place the responsive, fold-safe How Haunted Office works aside on the left, keep it open with wide Inspector and dock states, fold only narrow conflicts, reserve header and dock space with internal scroll, and shift wide camera framing while respecting reduced motion. (covers reqs 169, 170, 171, 172, 173, 174, 178, 180)
   - [x] 18.2 Add the server-rendered Connect page that reads current server scripts, repository MCP and hook files, and MCP server source; derive displayed environment names from the MCP placeholders and server source; render safe copyable setup, and omit an unavailable public README link. (covers reqs 175, 176, 177, 178)

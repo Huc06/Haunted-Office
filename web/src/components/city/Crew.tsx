@@ -17,12 +17,14 @@ export function Crew({
   crew,
   selection,
   labelsVisible,
+  dimmedIds,
   reducedMotion,
   onSelect,
 }: {
   crew: CityData["crew"];
   selection: InspectorSelection | null;
   labelsVisible: boolean;
+  dimmedIds: Set<string>;
   reducedMotion: boolean;
   onSelect: (selection: InspectorSelection) => void;
 }) {
@@ -34,6 +36,7 @@ export function Crew({
           member={member}
           position={[-2.4 + (index % 2) * 4.8, 0.28, -5 + Math.floor(index / 2) * 2.1]}
           selected={selection?.type === "crew" && selection.id === member.id}
+          dimmed={dimmedIds.has(member.id)}
           labelsVisible={labelsVisible}
           reducedMotion={reducedMotion}
           onSelect={() => onSelect({ type: "crew", id: member.id })}
@@ -47,6 +50,7 @@ function CrewCharacter({
   member,
   position,
   selected,
+  dimmed,
   labelsVisible,
   reducedMotion,
   onSelect,
@@ -54,6 +58,7 @@ function CrewCharacter({
   member: CityData["crew"][number];
   position: Position;
   selected: boolean;
+  dimmed: boolean;
   labelsVisible: boolean;
   reducedMotion: boolean;
   onSelect: () => void;
@@ -91,6 +96,7 @@ function CrewCharacter({
         <meshStandardMaterial color={member.id === "Chief" ? "#4a385f" : color} />
       </mesh>
       {member.id === "Scout" ? <ScoutWings /> : null}
+      {dimmed ? <mesh position={[0, 1.15, 0]}><sphereGeometry args={[1, 16, 12]} /><meshBasicMaterial color="#233042" transparent opacity={0.26} depthWrite={false} /></mesh> : null}
       {selected ? <SelectionRing /> : null}
       {labelsVisible ? <CrewLabel name={member.id} /> : null}
     </group>

@@ -21,6 +21,7 @@ interface GhostsProps {
   positions: Map<string, Position>;
   selection: InspectorSelection | null;
   labelsVisible: boolean;
+  dimmedIds: Set<string>;
   flights: Flight[];
   reducedMotion: boolean;
   onSelect: (selection: InspectorSelection) => void;
@@ -32,6 +33,7 @@ export function Ghosts({
   positions,
   selection,
   labelsVisible,
+  dimmedIds,
   flights,
   reducedMotion,
   onSelect,
@@ -65,6 +67,7 @@ export function Ghosts({
           position={ghostPosition(ghost, city.buildings, positions, ghosts)}
           labelOffset={ghostLabelOffset(index)}
           selected={selection?.type === "ghost" && selection.id === ghost.id}
+          dimmed={dimmedIds.has(ghost.id)}
           showIndividualLabel={shouldShowGhostLabel(
             ghost.id,
             labelGroupByGhostId.get(ghost.id) ?? { spot: ghost.id, ghostIds: [ghost.id] },
@@ -98,6 +101,7 @@ function GhostMarker({
   position,
   labelOffset,
   selected,
+  dimmed,
   showIndividualLabel,
   countBadge,
   labelsVisible,
@@ -110,6 +114,7 @@ function GhostMarker({
   position: Position;
   labelOffset: Position;
   selected: boolean;
+  dimmed: boolean;
   showIndividualLabel: boolean;
   countBadge?: number;
   labelsVisible: boolean;
@@ -170,6 +175,7 @@ function GhostMarker({
       onPointerOut={() => onHover(undefined)}
     >
       <GhostBody color={ghostTypeColor[ghost.type]} selected={selected} />
+      {dimmed ? <mesh position={[0, 0.4, 0]}><sphereGeometry args={[1.2, 16, 12]} /><meshBasicMaterial color="#233042" transparent opacity={0.28} depthWrite={false} /></mesh> : null}
       {selected && !flight ? <GhostSelectionRing /> : null}
       {labelsVisible && !flight && countBadge && countBadge > 1 ? <GhostCountBadge count={countBadge} /> : null}
       {labelsVisible && !flight && showIndividualLabel ? <GhostLabel ghost={ghost} offset={labelOffset} /> : null}
