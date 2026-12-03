@@ -76,6 +76,7 @@ export default function CityView({
   const [howItWorksWideOpen, setHowItWorksWideOpen] = useState(false);
   const [canvasAspect, setCanvasAspect] = useState(viewportAspect);
   const [focus, setFocus] = useState<CameraFocus>(() => wholeCityFocus(viewportAspect(), "whole"));
+  const [focusedDistrictId, setFocusedDistrictId] = useState<DistrictDefinition["id"] | null>(null);
   const [history, setHistory] = useState<PreviewLogEntry[]>([]);
   const [flights, setFlights] = useState<Flight[]>([]);
   const [rescanMessage, setRescanMessage] = useState("");
@@ -135,10 +136,12 @@ export default function CityView({
   }, []);
 
   const focusWholeCity = useCallback(() => {
+    setFocusedDistrictId(null);
     setFocus(wholeCityFocus(canvasAspect, `whole-${Date.now()}`));
   }, [canvasAspect]);
 
   const focusDistrict = useCallback((district: DistrictDefinition) => {
+    setFocusedDistrictId(district.id);
     setFocus({
       position: [district.x, 0, district.z],
       distance: 18.5,
@@ -150,7 +153,10 @@ export default function CityView({
     (next: InspectorSelection | null, preserveSearchMatch = false) => {
       setSelection(next);
       if (!preserveSearchMatch) setSearchMatch(null);
-      if (!next) return;
+      if (!next) {
+        setFocusedDistrictId(null);
+        return;
+      }
 
       if (next.type === "ghost") {
         cityAudio.select();
@@ -165,9 +171,15 @@ export default function CityView({
         return;
       }
 
+      if (next.type === "crew") {
+        setFocusedDistrictId("plaza");
+        return;
+      }
+
       if (next.type === "building") {
         const building = city.buildings.find((item) => item.id === next.id);
         if (!building) return;
+        setFocusedDistrictId(building.district);
 
         const key = `${next.id}-${Date.now()}`;
         if (preserveSearchMatch) {
@@ -373,6 +385,7 @@ export default function CityView({
           selection={selection}
           relations={city.relations}
           labelsVisible={labelsVisible}
+          focusedDistrictId={focusedDistrictId}
           focus={focus}
           flights={flights}
           reducedMotion={reducedMotion}

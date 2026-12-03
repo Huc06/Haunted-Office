@@ -2,6 +2,7 @@ import { Html, Text } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
 import type { CityBuilding, DistrictDefinition } from "@/lib/city";
 import { districtById } from "@/lib/city";
+import type { LabelPlacement } from "@/lib/label-collision";
 import type { InspectorSelection } from "../GhostPanel";
 import type { Position } from "./types";
 import { scenePalette } from "@/lib/palette";
@@ -11,8 +12,11 @@ interface BuildingsProps {
   positions: Map<string, Position>;
   selection: InspectorSelection | null;
   labelsVisible: boolean;
+  labelLayout: ReadonlyMap<string, LabelPlacement>;
   dimmedBuildingIds: Set<string>;
   onSelect: (selection: InspectorSelection) => void;
+  onLabelHover: (id: string | null) => void;
+  onLabelFocus: (id: string) => void;
 }
 
 function stopAndSelect(
@@ -29,12 +33,14 @@ export function DistrictLots({
   buildings,
   ghostsPresent,
   labelsVisible,
+  labelLayout,
   onSelect,
 }: {
   districts: DistrictDefinition[];
   buildings: CityBuilding[];
   ghostsPresent: { gate: boolean; graveyard: boolean };
   labelsVisible: boolean;
+  labelLayout: ReadonlyMap<string, LabelPlacement>;
   onSelect: (selection: InspectorSelection) => void;
 }) {
   return (
@@ -72,7 +78,12 @@ export function DistrictLots({
                 opacity={occupied ? 0.12 : 0.06}
               />
             </mesh>
-            {labelsVisible ? <DistrictCard district={district} /> : null}
+            {labelsVisible && labelLayout.get(`district:${district.id}`)?.visible ? (
+              <DistrictCard
+                district={district}
+                offset={labelLayout.get(`district:${district.id}`)?.offset ?? { x: 0, y: 0 }}
+              />
+            ) : null}
           </group>
         );
       })}
@@ -80,12 +91,22 @@ export function DistrictLots({
   );
 }
 
-function DistrictCard({ district }: { district: DistrictDefinition }) {
+function DistrictCard({
+  district,
+  offset,
+}: {
+  district: DistrictDefinition;
+  offset: { x: number; y: number };
+}) {
   const z = district.depth / 2 + 0.28;
 
   return (
     <Html center position={[0, 0.5, z]} zIndexRange={[20, 0]}>
-      <div className="cityLabel districtLabel" aria-hidden="true">
+      <div
+        className="cityLabel districtLabel"
+        aria-hidden="true"
+        style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+      >
         <strong>{district.name}</strong>
         <span>{district.subtitle}</span>
       </div>
@@ -98,8 +119,11 @@ export function Buildings({
   positions,
   selection,
   labelsVisible,
+  labelLayout,
   dimmedBuildingIds,
   onSelect,
+  onLabelHover,
+  onLabelFocus,
 }: BuildingsProps) {
   return (
     <>
@@ -111,7 +135,10 @@ export function Buildings({
           selected={selection?.type === "building" && selection.id === building.id}
           dimmed={dimmedBuildingIds.has(building.id)}
           labelsVisible={labelsVisible}
+          labelPlacement={labelLayout.get(`building:${building.id}`)}
           onSelect={() => onSelect({ type: "building", id: building.id })}
+          onLabelHover={(hovered) => onLabelHover(hovered ? `building:${building.id}` : null)}
+          onLabelFocus={() => onLabelFocus(`building:${building.id}`)}
         />
       ))}
     </>
@@ -124,14 +151,20 @@ function ToyBuilding({
   selected,
   dimmed,
   labelsVisible,
+  labelPlacement,
   onSelect,
+  onLabelHover,
+  onLabelFocus,
 }: {
   building: CityBuilding;
   position: Position;
   selected: boolean;
   dimmed: boolean;
   labelsVisible: boolean;
+  labelPlacement?: LabelPlacement;
   onSelect: () => void;
+  onLabelHover: (hovered: boolean) => void;
+  onLabelFocus: () => void;
 }) {
   const accent = districtById[building.district].color;
   const roofHeight = building.kind === "hook" ? 4.15 : building.kind === "steering" ? 3.65 : 3.25;
@@ -143,6 +176,8 @@ function ToyBuilding({
         event.stopPropagation();
         onSelect();
       }}
+      onPointerOver={() => onLabelHover(true)}
+      onPointerOut={() => onLabelHover(false)}
     >
       <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[1.7, 24]} />
@@ -158,7 +193,12 @@ function ToyBuilding({
       {building.kind === "agent" ? <Residence accent={accent} /> : null}
       {building.kind === "workflow" ? <TrainCar accent={accent} /> : null}
       {selected ? <SelectionRing /> : null}
-      {labelsVisible ? <BuildingLabel label={building.label} height={roofHeight} /> : null}
+      {labelsVisible && labelPlacement?.visible ? (
+        <BuildingLabel label={building.label} height={roofHeight} offset={labelPlacement.offset} />
+      ) : null}
+      {labelsVisible && labelPlacement && !labelPlacement.visible ? (
+        <LabelMarker label={building.label} height={roofHeight} onFocus={onLabelFocus} />
+      ) : null}
     </group>
   );
 }
@@ -178,12 +218,49 @@ function BeveledBase({ accent }: { accent: string }) {
   );
 }
 
-function BuildingLabel({ label, height }: { label: string; height: number }) {
+function BuildingLabel({
+  label,
+  height,
+  offset,
+}: {
+  label: string;
+  height: number;
+  offset: { x: number; y: number };
+}) {
   return (
     <Html center position={[0, height + 2.4, 0]} zIndexRange={[20, 0]}>
-      <div className="cityLabel buildingLabel" aria-hidden="true">
+      <div
+        className="cityLabel buildingLabel"
+        aria-hidden="true"
+        style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+      >
         {label}
       </div>
+    </Html>
+  );
+}
+
+function LabelMarker({
+  label,
+  height,
+  onFocus,
+}: {
+  label: string;
+  height: number;
+  onFocus: () => void;
+}) {
+  return (
+    <Html center position={[0, height + 1.4, 0]} zIndexRange={[20, 0]}>
+      <button
+        className="labelMarker"
+        type="button"
+        aria-label={`Show ${label} label`}
+        onFocus={onFocus}
+        onClick={(event) => {
+          event.stopPropagation();
+          onFocus();
+        }}
+      />
     </Html>
   );
 }

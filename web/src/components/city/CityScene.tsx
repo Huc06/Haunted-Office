@@ -1,10 +1,15 @@
-import { useMemo } from "react";
-import { Canvas } from "@react-three/fiber";
+import { useMemo, useRef, useState } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows } from "@react-three/drei";
 import * as THREE from "three";
-import type { CityData, CityRelation } from "@/lib/city";
+import type { CityData, CityRelation, DistrictId } from "@/lib/city";
 import { relatedBuildingIds, relationOwnerId, visibleRelations } from "@/lib/city-relations";
 import { DISTRICTS } from "@/lib/city";
+import {
+  placeScreenLabels,
+  type LabelPlacement,
+  type ScreenLabel,
+} from "@/lib/label-collision";
 import type { Ghost } from "@/lib/ghost";
 import type { InspectorSelection } from "../GhostPanel";
 import { Buildings, DistrictLots } from "./Buildings";
@@ -14,7 +19,7 @@ import { Ghosts } from "./Ghosts";
 import { Relations } from "./Relations";
 import { buildPositions, hostForGhost } from "./layout";
 import { Canal, Gate, Graveyard, PlazaFountain, RailYard, Roads, Trees } from "./Scenery";
-import type { CameraFocus, Flight } from "./types";
+import type { CameraFocus, Flight, Position } from "./types";
 import { scenePalette } from "@/lib/palette";
 
 interface CitySceneProps {
@@ -23,11 +28,100 @@ interface CitySceneProps {
   selection: InspectorSelection | null;
   relations: CityRelation[];
   labelsVisible: boolean;
+  focusedDistrictId: DistrictId | null;
   focus: CameraFocus;
   flights: Flight[];
   reducedMotion: boolean;
   leftOverlayOpen: boolean;
   onSelect: (selection: InspectorSelection | null) => void;
+}
+
+interface SceneLabel extends ScreenLabel {
+  worldPosition: Position;
+}
+
+const districtLabelId = (id: string) => `district:${id}`;
+const buildingLabelId = (id: string) => `building:${id}`;
+const crewLabelId = (id: string) => `crew:${id}`;
+
+function placementMap(placements: readonly LabelPlacement[]) {
+  return new Map(placements.map((placement) => [placement.id, placement]));
+}
+
+function visibleLayoutChanged(
+  previous: ReadonlyMap<string, LabelPlacement>,
+  next: ReadonlyMap<string, LabelPlacement>,
+) {
+  if (previous.size !== next.size) return true;
+
+  for (const [id, placement] of next) {
+    const current = previous.get(id);
+    if (
+      !current ||
+      current.visible !== placement.visible ||
+      current.offset.x !== placement.offset.x ||
+      current.offset.y !== placement.offset.y
+    ) return true;
+  }
+
+  return false;
+}
+
+function LabelCollisionPass({
+  labels,
+  onChange,
+  onZoomedDistrictChange,
+}: {
+  labels: readonly SceneLabel[];
+  onChange: (placements: ReadonlyMap<string, LabelPlacement>) => void;
+  onZoomedDistrictChange: (districtId: DistrictId | null) => void;
+}) {
+  const { camera, size } = useThree();
+  const current = useRef<ReadonlyMap<string, LabelPlacement>>(new Map());
+  const projected = useRef(new THREE.Vector3());
+  const target = useRef(new THREE.Vector3());
+  const zoomedDistrict = useRef<DistrictId | null>(null);
+
+  useFrame(() => {
+    const direction = camera.getWorldDirection(target.current);
+    const distanceToGround = direction.y < 0 ? -camera.position.y / direction.y : Infinity;
+    const groundTarget = target.current.copy(direction).multiplyScalar(distanceToGround).add(camera.position);
+    const distance = camera.position.distanceTo(groundTarget);
+    const district = distance <= 32
+      ? DISTRICTS.find((item) => (
+        Math.abs(groundTarget.x - item.x) <= item.width / 2 &&
+        Math.abs(groundTarget.z - item.z) <= item.depth / 2
+      ))?.id ?? null
+      : null;
+    if (district !== zoomedDistrict.current) {
+      zoomedDistrict.current = district;
+      onZoomedDistrictChange(district);
+    }
+
+    const screenLabels = labels.flatMap((label) => {
+      const point = projected.current.set(...label.worldPosition).project(camera);
+      if (point.z < -1 || point.z > 1) return [];
+
+      return [{
+        id: label.id,
+        priority: label.priority,
+        mustShow: label.mustShow,
+        rect: {
+          ...label.rect,
+          x: (point.x + 1) * size.width * 0.5 - label.rect.width * 0.5,
+          y: (1 - point.y) * size.height * 0.5 - label.rect.height * 0.5,
+        },
+      }];
+    });
+    const next = placementMap(placeScreenLabels(screenLabels));
+
+    if (visibleLayoutChanged(current.current, next)) {
+      current.current = next;
+      onChange(next);
+    }
+  });
+
+  return null;
 }
 
 export function CityScene({
@@ -36,6 +130,7 @@ export function CityScene({
   selection,
   relations,
   labelsVisible,
+  focusedDistrictId,
   focus,
   flights,
   reducedMotion,
@@ -43,6 +138,10 @@ export function CityScene({
   onSelect,
 }: CitySceneProps) {
   const positions = useMemo(() => buildPositions(city.buildings), [city.buildings]);
+  const [labelLayout, setLabelLayout] = useState<ReadonlyMap<string, LabelPlacement>>(new Map());
+  const [zoomedDistrictId, setZoomedDistrictId] = useState<DistrictId | null>(null);
+  const [hoveredLabelId, setHoveredLabelId] = useState<string | null>(null);
+  const [focusedLabelId, setFocusedLabelId] = useState<string | null>(null);
   const selectedOwner = relationOwnerId(selection, city.crew);
   const relatedBuildings = relatedBuildingIds(selection, relations, city.crew, city.buildings);
   const relatedOwners = new Set<string>();
@@ -57,6 +156,51 @@ export function CityScene({
     (ghost) => ghost.status === "open" && !hostForGhost(ghost, city.buildings),
   );
   const graveyardHasGhost = ghosts.some((ghost) => ghost.status === "buried");
+  const selectedLabelId =
+    selection?.type === "building"
+      ? buildingLabelId(selection.id)
+      : selection?.type === "crew"
+        ? crewLabelId(selection.id)
+        : null;
+  const activeLabelId = hoveredLabelId ?? focusedLabelId ?? selectedLabelId;
+  const activeDistrictId = focusedDistrictId ?? zoomedDistrictId ?? (selection?.type === "district" ? selection.id : null);
+  const labels = useMemo<SceneLabel[]>(() => {
+    if (!labelsVisible) return [];
+
+    const districtLabels = DISTRICTS.map((district) => ({
+      id: districtLabelId(district.id),
+      priority: 1_000,
+      worldPosition: [district.x, 0.5, district.z + district.depth / 2 + 0.28] as Position,
+      rect: { x: 0, y: 0, width: 146, height: 46 },
+    }));
+    const buildingLabels = city.buildings.map((building) => {
+      const position = positions.get(building.id) ?? [0, 0, 0];
+      const height = building.kind === "hook" ? 4.15 : building.kind === "steering" ? 3.65 : 3.25;
+      const revealed = building.district === activeDistrictId || buildingLabelId(building.id) === activeLabelId;
+
+      return {
+        id: buildingLabelId(building.id),
+        priority: revealed ? 800 : 200,
+        mustShow: revealed,
+        worldPosition: [position[0], position[1] + height + 2.4, position[2]] as Position,
+        rect: { x: 0, y: 0, width: 88, height: 38 },
+      };
+    });
+    const crewLabels = city.crew.map((member, index) => {
+      const position: Position = [-2.4 + (index % 2) * 4.8, 0.28, -5 + Math.floor(index / 2) * 2.1];
+      const revealed = activeDistrictId === "plaza" || crewLabelId(member.id) === activeLabelId;
+
+      return {
+        id: crewLabelId(member.id),
+        priority: revealed ? 800 : 300,
+        mustShow: revealed,
+        worldPosition: [position[0], position[1] + 2.55, position[2]] as Position,
+        rect: { x: 0, y: 0, width: 64, height: 24 },
+      };
+    });
+
+    return [...districtLabels, ...buildingLabels, ...crewLabels];
+  }, [activeDistrictId, activeLabelId, city.buildings, city.crew, labelsVisible, positions]);
 
   return (
     <Canvas
@@ -93,6 +237,7 @@ export function CityScene({
         buildings={city.buildings}
         ghostsPresent={{ gate: gateHasGhost, graveyard: graveyardHasGhost }}
         labelsVisible={labelsVisible}
+        labelLayout={labelLayout}
         onSelect={onSelect}
       />
       <PlazaFountain />
@@ -104,16 +249,22 @@ export function CityScene({
         positions={positions}
         selection={selection}
         labelsVisible={labelsVisible}
+        labelLayout={labelLayout}
         dimmedBuildingIds={selectedOwner ? new Set(city.buildings.filter((building) => building.id !== selectedOwner && !relatedBuildings.has(building.id)).map((building) => building.id)) : new Set()}
         onSelect={onSelect}
+        onLabelHover={setHoveredLabelId}
+        onLabelFocus={setFocusedLabelId}
       />
       <Crew
         crew={city.crew}
         selection={selection}
         labelsVisible={labelsVisible}
+        labelLayout={labelLayout}
         dimmedIds={selectedOwner ? new Set(city.crew.filter((member) => !relatedOwners.has(member.path)).map((member) => member.id)) : new Set()}
         reducedMotion={reducedMotion}
         onSelect={onSelect}
+        onLabelHover={setHoveredLabelId}
+        onLabelFocus={setFocusedLabelId}
       />
       <Ghosts
         ghosts={ghosts}
@@ -140,6 +291,11 @@ export function CityScene({
         focus={focus}
         reducedMotion={reducedMotion}
         leftOverlayOpen={leftOverlayOpen}
+      />
+      <LabelCollisionPass
+        labels={labels}
+        onChange={setLabelLayout}
+        onZoomedDistrictChange={setZoomedDistrictId}
       />
     </Canvas>
   );

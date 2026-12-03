@@ -182,6 +182,13 @@ Incremental implementation plan for the Haunted city.
   - [x] 21.5 Add pure WCAG and scene-palette coverage that reads the CSS rule token pairs used by the named components, the search placeholder, status pairs, material contrast pairs, and dusk luminance. (covers reqs 197, 198, 200)
   - [x] 21.6 Manually inspect the Whole city view at 2880×1624 and confirm all districts, Buildings, paths, water, and labels remain readable. (covers reqs 192, 195, 196)
 
+- [x] 22. Keep city labels from overlapping.
+  - [x] 22.1 Add the label-collision design note and continued EARS requirements. (covers reqs 201, 202, 203, 204)
+  - [x] 22.2 Add a pure screen-space collision helper with stable priorities, small offsets, and guaranteed focused-label placement. (covers reqs 201, 204)
+  - [x] 22.3 Project district, Building, and Crew label anchors through the camera and apply collision visibility, offsets, hover/focus reveals, and marker fallbacks. (covers reqs 201, 202)
+  - [x] 22.4 Reveal all focused-district labels at focused zoom while preserving the existing Hide labels control. (covers req 203)
+  - [x] 22.5 Add required Node `node:test` coverage for collision-free output, priority ordering, and deterministic passes. (covers req 204)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.

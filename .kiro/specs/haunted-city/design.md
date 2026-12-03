@@ -122,6 +122,12 @@ Warm `#d8cdbf` walls, bright kind-specific roofs, and `#ffd36b` emissive windows
 
 UI surfaces are limited to dark plum `#241a33` and `#2e2142`. Card bodies and legends, Inspector, dock, Keeper's log, search input and dropdown, and Connect sections use cream primary text, `#d9cbe8` secondary text, pumpkin `#ff8a1f` headings, and candle-yellow `#ffd36b` code and focus tokens. `web/src/lib/palette.ts` owns the typed procedural palette. The contrast test reads the declared root tokens and the component CSS rules that use them, so changing a named panel to a light surface with light text fails. It also measures all ground/path/plot and roof/plot acceptance pairs and asserts a city-area mean luminance between `0.08` and `0.18`, the documented dusk range. Optional flicker and pulse effects remain omitted.
 
+## Label collision policy
+
+Task 22 keeps city labels legible without adding persistent UI state. A client-side scene helper projects each district, Building, and Crew label anchor through the active Three camera into canvas screen coordinates, then passes stable rectangle estimates to a pure collision function. Districts have the highest priority, followed by currently hovered or focused items, then Crew and Buildings. The function sorts priority and stable ID, tries small deterministic offsets for each candidate, expands offsets for an explicitly revealed label, and returns the retained IDs and offsets. It never reads the DOM or stores camera data.
+
+Whole-city collision results hide conflicting lower-priority Building and Crew labels, leaving a small palette-backed marker at the corresponding object. Hovering or selecting the object raises its label above ordinary labels. District focus marks every item in that district for reveal; the focused camera distance has the same effect. The pass still makes collision-free placement before a label is rendered. The existing Hide labels control bypasses all label cards and markers. Ghost labels retain their existing grouping policy and are not changed by this task.
+
 ## Error Handling
 The store rejects an invalid source or unsupported transition without replacing the JSON file. A bury request without a non-empty reason is rejected without changing the Ghost record.
 

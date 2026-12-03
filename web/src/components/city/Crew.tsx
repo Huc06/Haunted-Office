@@ -3,6 +3,7 @@ import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type * as THREE from "three";
 import type { CityData } from "@/lib/city";
+import type { LabelPlacement } from "@/lib/label-collision";
 import type { InspectorSelection } from "../GhostPanel";
 import type { Position } from "./types";
 import { scenePalette } from "@/lib/palette";
@@ -18,16 +19,22 @@ export function Crew({
   crew,
   selection,
   labelsVisible,
+  labelLayout,
   dimmedIds,
   reducedMotion,
   onSelect,
+  onLabelHover,
+  onLabelFocus,
 }: {
   crew: CityData["crew"];
   selection: InspectorSelection | null;
   labelsVisible: boolean;
+  labelLayout: ReadonlyMap<string, LabelPlacement>;
   dimmedIds: Set<string>;
   reducedMotion: boolean;
   onSelect: (selection: InspectorSelection) => void;
+  onLabelHover: (id: string | null) => void;
+  onLabelFocus: (id: string) => void;
 }) {
   return (
     <>
@@ -39,8 +46,11 @@ export function Crew({
           selected={selection?.type === "crew" && selection.id === member.id}
           dimmed={dimmedIds.has(member.id)}
           labelsVisible={labelsVisible}
+          labelPlacement={labelLayout.get(`crew:${member.id}`)}
           reducedMotion={reducedMotion}
           onSelect={() => onSelect({ type: "crew", id: member.id })}
+          onLabelHover={(hovered) => onLabelHover(hovered ? `crew:${member.id}` : null)}
+          onLabelFocus={() => onLabelFocus(`crew:${member.id}`)}
         />
       ))}
     </>
@@ -53,16 +63,22 @@ function CrewCharacter({
   selected,
   dimmed,
   labelsVisible,
+  labelPlacement,
   reducedMotion,
   onSelect,
+  onLabelHover,
+  onLabelFocus,
 }: {
   member: CityData["crew"][number];
   position: Position;
   selected: boolean;
   dimmed: boolean;
   labelsVisible: boolean;
+  labelPlacement?: LabelPlacement;
   reducedMotion: boolean;
   onSelect: () => void;
+  onLabelHover: (hovered: boolean) => void;
+  onLabelFocus: () => void;
 }) {
   const group = useRef<THREE.Group>(null);
   const elapsed = useRef(0);
@@ -83,6 +99,8 @@ function CrewCharacter({
         event.stopPropagation();
         onSelect();
       }}
+      onPointerOver={() => onLabelHover(true)}
+      onPointerOut={() => onLabelHover(false)}
     >
       <mesh castShadow position={[0, 0.85, 0]}>
         <coneGeometry args={[0.38, 1.25, 10]} />
@@ -99,7 +117,10 @@ function CrewCharacter({
       {member.id === "Scout" ? <ScoutWings /> : null}
       {dimmed ? <mesh position={[0, 1.15, 0]}><sphereGeometry args={[1, 16, 12]} /><meshBasicMaterial color={scenePalette.dimOverlay} transparent opacity={0.26} depthWrite={false} /></mesh> : null}
       {selected ? <SelectionRing /> : null}
-      {labelsVisible ? <CrewLabel name={member.id} /> : null}
+      {labelsVisible && labelPlacement?.visible ? <CrewLabel name={member.id} offset={labelPlacement.offset} /> : null}
+      {labelsVisible && labelPlacement && !labelPlacement.visible ? (
+        <CrewMarker name={member.id} onFocus={onLabelFocus} />
+      ) : null}
     </group>
   );
 }
@@ -128,12 +149,33 @@ function SelectionRing() {
   );
 }
 
-function CrewLabel({ name }: { name: string }) {
+function CrewLabel({ name, offset }: { name: string; offset: { x: number; y: number } }) {
   return (
     <Html center position={[0, 2.55, 0]} zIndexRange={[20, 0]}>
-      <div className="cityLabel crewLabel" aria-hidden="true">
+      <div
+        className="cityLabel crewLabel"
+        aria-hidden="true"
+        style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+      >
         {name}
       </div>
+    </Html>
+  );
+}
+
+function CrewMarker({ name, onFocus }: { name: string; onFocus: () => void }) {
+  return (
+    <Html center position={[0, 2.18, 0]} zIndexRange={[20, 0]}>
+      <button
+        className="labelMarker"
+        type="button"
+        aria-label={`Show ${name} label`}
+        onFocus={onFocus}
+        onClick={(event) => {
+          event.stopPropagation();
+          onFocus();
+        }}
+      />
     </Html>
   );
 }
