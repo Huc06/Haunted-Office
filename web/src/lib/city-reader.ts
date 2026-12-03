@@ -3,6 +3,7 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { readLastTouchedFact, readRepositoryGitState } from "./building-age";
+import { readCityTimeline } from "./city-timeline";
 import type { Ghost } from "./ghost";
 import { ghostLabel } from "./ghost-label";
 import type {
@@ -381,7 +382,7 @@ export async function discoverCity({
 } = {}): Promise<CityData> {
   const root = await fs.realpath(configuredRoot);
   const kiroPath = path.join(root, KIRO_DIRECTORY);
-  if (!(await safeRealPath(root, kiroPath))) return { buildings: [], crew: [], relations: [], searchEntries: [] };
+  if (!(await safeRealPath(root, kiroPath))) return { buildings: [], crew: [], relations: [], searchEntries: [], timeline: { commits: [], ruins: [] } };
 
   const buildings: CityBuilding[] = [];
   const contents = new Map<string, string>();
@@ -485,11 +486,13 @@ export async function discoverCity({
   const sortedBuildings = buildings.sort((a, b) => a.path.localeCompare(b.path));
   const agedBuildings = await addBuildingLastTouched(root, sortedBuildings, contents);
   const sourceCitedGhosts = await validGhostSources(root, agedBuildings, ghosts);
+  const timeline = await readCityTimeline(root);
   return {
     buildings: agedBuildings,
     crew: await discoverCrew(root, agentsPath),
     relations: await deriveRelations({ root, buildings: agedBuildings, agentDefinitions, hookDefinitions, ghosts: sourceCitedGhosts }),
     searchEntries: buildSearchIndex(agedBuildings, contents, sourceCitedGhosts),
+    timeline,
   };
 }
 

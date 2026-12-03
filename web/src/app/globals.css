@@ -464,6 +464,85 @@ h2 {
   width: auto;
 }
 
+.timeMachine {
+  position: absolute;
+  z-index: 43;
+  right: 50%;
+  bottom: 118px;
+  width: min(640px, calc(100vw - 36px));
+  padding: 8px 12px;
+  color: var(--ui-text);
+  background: var(--ui-panel-strong);
+  border: 3px solid var(--ui-surface-deep);
+  border-radius: 12px;
+  box-shadow: 0 5px 0 var(--ui-shadow-soft);
+  transform: translateX(50%);
+}
+
+.timeMachineHeader,
+.timelineSliderRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.timeMachineHeader {
+  justify-content: space-between;
+}
+
+.timeMachineHeader strong,
+.timeMachineHeader span {
+  display: block;
+  font-size: 11px;
+}
+
+.timeMachineHeader span,
+.timelineSliderRow span,
+.asOf {
+  color: var(--ui-text-muted);
+  font-size: 10px;
+}
+
+.timeMachineHeader button {
+  padding: 5px 9px;
+  color: var(--ui-text);
+  font-size: 10px;
+  font-weight: 800;
+  background: var(--ui-surface-raised);
+  border: 2px solid var(--ui-surface-deep);
+  border-radius: 7px;
+}
+
+.timeMachineHeader button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.timelineSliderRow {
+  margin-top: 5px;
+}
+
+.timelineSliderRow input {
+  flex: 1;
+  accent-color: var(--ui-primary);
+}
+
+.historyRuin,
+.historyMilestone {
+  display: block;
+  max-width: 112px;
+  padding: 3px 5px;
+  color: var(--ui-text);
+  font-size: 9px;
+  font-weight: 800;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  background: var(--ui-label-surface);
+  border: 1px solid var(--ui-label-border);
+  border-radius: 5px;
+}
+
 .dockToggle {
   flex: 0 0 auto;
   padding: 7px 9px;

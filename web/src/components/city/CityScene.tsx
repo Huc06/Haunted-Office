@@ -19,7 +19,7 @@ import { FogVolumes } from "./FogVolumes";
 import { Ghosts } from "./Ghosts";
 import { Relations } from "./Relations";
 import { buildPositions, hostForGhost } from "./layout";
-import { Canal, Gate, Graveyard, PlazaFountain, RailYard, Roads, Trees } from "./Scenery";
+import { Canal, Gate, Graveyard, OldTown, PlazaFountain, RailYard, Roads, TimelineRoad, Trees } from "./Scenery";
 import type { CameraFocus, Flight, Position } from "./types";
 import { scenePalette } from "@/lib/palette";
 
@@ -36,6 +36,7 @@ interface CitySceneProps {
   reducedMotion: boolean;
   leftOverlayOpen: boolean;
   onSelect: (selection: InspectorSelection | null) => void;
+  onSelectTimeline: (index: number) => void;
 }
 
 interface SceneLabel extends ScreenLabel {
@@ -139,6 +140,7 @@ export function CityScene({
   reducedMotion,
   leftOverlayOpen,
   onSelect,
+  onSelectTimeline,
 }: CitySceneProps) {
   const positions = useMemo(() => buildPositions(city.buildings), [city.buildings]);
   const [labelLayout, setLabelLayout] = useState<ReadonlyMap<string, LabelPlacement>>(new Map());
@@ -208,7 +210,7 @@ export function CityScene({
   return (
     <Canvas
       shadows="percentage"
-      camera={{ position: [0, 28, 33], fov: 32, near: 0.5, far: 240 }}
+      camera={{ position: [0, 32, 48], fov: 32, near: 0.5, far: 280 }}
       onPointerMissed={() => onSelect(null)}
     >
       <SkyGradient />
@@ -229,7 +231,7 @@ export function CityScene({
       />
       <directionalLight position={[-28, 18, -24]} intensity={0.55} color={scenePalette.moonlight} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[82, 82]} />
+        <planeGeometry args={[90, 128]} />
         <meshStandardMaterial color={scenePalette.groundMoss} roughness={0.95} />
       </mesh>
       <Roads />
@@ -245,6 +247,8 @@ export function CityScene({
       />
       <PlazaFountain />
       <RailYard />
+      <OldTown timeline={city.timeline} />
+      <TimelineRoad timeline={city.timeline} onSelectCommit={onSelectTimeline} />
       <Graveyard ghosts={ghosts} />
       <Trees />
       <FogVolumes

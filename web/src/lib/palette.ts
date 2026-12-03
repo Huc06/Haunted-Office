@@ -45,6 +45,8 @@ export const scenePalette = {
   labelText: "#f6ecd9",
   labelBorder: "#d9cbe8",
   dimOverlay: "#171629",
+  ruinOutline: "#b9add9",
+  milestoneStone: "#a6a3aa",
 } as const;
 
 export type ScenePalette = typeof scenePalette;
@@ -60,4 +62,6 @@ export const districtPalette = {
   residential: scenePalette.roofAgent,
   "rail-yard": scenePalette.roofWorkflow,
   graveyard: scenePalette.graveyardPlot,
+  "old-town": scenePalette.ruinOutline,
+  "timeline-road": scenePalette.milestoneStone,
 } as const;

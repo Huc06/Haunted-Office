@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { buildingExistsAtCommit } from "@/lib/city-timeline";
 import { DISTRICTS, districtById, type CityData, type DistrictDefinition } from "@/lib/city";
 import type { CityGhostData, GhostActionResponse } from "@/lib/ghost-data";
 import { cityAudio } from "@/lib/city-audio";
@@ -23,6 +24,7 @@ import {
   wholeCityPosition,
 } from "./city/layout";
 import { TopBar } from "./city/TopBar";
+import { TimeMachine } from "./city/TimeMachine";
 import type { CameraFocus, Flight, Position } from "./city/types";
 
 function useReducedMotion() {
@@ -63,6 +65,7 @@ export default function CityView({
   documentationUrl?: string;
 }) {
   const [city, setCity] = useState(initialCity);
+  const [timelineIndex, setTimelineIndex] = useState(initialCity.timeline.commits.length);
   const [ghosts, setGhosts] = useState(initialGhostData.ghosts);
   const [connection, setConnection] = useState(initialGhostData.connection);
   const [availabilityNotice, setAvailabilityNotice] = useState(initialGhostData.notice);
@@ -86,13 +89,19 @@ export default function CityView({
   const searchInput = useRef<HTMLInputElement>(null);
   const timers = useRef<number[]>([]);
   const reducedMotion = useReducedMotion();
+  const selectedCommit = city.timeline.commits[timelineIndex];
+  const isNow = timelineIndex >= city.timeline.commits.length;
+  const displayedCity = isNow
+    ? city
+    : { ...city, buildings: city.buildings.filter((building) => buildingExistsAtCommit(building.path, selectedCommit)) };
+  const displayedGhosts = isNow ? ghosts : [];
 
   const departedGhosts = ghosts.filter(
     (ghost) => ghost.status === "approved" || ghost.status === "exorcised",
   );
   const buriedGhosts = ghosts.filter((ghost) => ghost.status === "buried");
-  const gateGhosts = ghosts.filter(
-    (ghost) => ghost.status === "open" && !hostForGhost(ghost, city.buildings),
+  const gateGhosts = displayedGhosts.filter(
+    (ghost) => ghost.status === "open" && !hostForGhost(ghost, displayedCity.buildings),
   );
 
   useEffect(() => {
@@ -140,6 +149,16 @@ export default function CityView({
     setFocusedDistrictId(null);
     setFocus(wholeCityFocus(canvasAspect, `whole-${Date.now()}`));
   }, [canvasAspect]);
+
+  const selectTimeline = useCallback((index: number) => {
+    setTimelineIndex(Math.max(0, Math.min(city.timeline.commits.length, index)));
+    setFocusedDistrictId(null);
+  }, [city.timeline.commits.length]);
+
+  const playTimeline = useCallback(() => {
+    if (reducedMotion || city.timeline.commits.length === 0) return;
+    setTimelineIndex((current) => current >= city.timeline.commits.length ? 0 : current + 1);
+  }, [city.timeline.commits.length, reducedMotion]);
 
   const focusDistrict = useCallback((district: DistrictDefinition) => {
     setFocusedDistrictId(district.id);
@@ -333,6 +352,7 @@ export default function CityView({
 
       const data = await response.json() as { city: CityData } & CityGhostData;
       setCity(data.city);
+      setTimelineIndex(data.city.timeline.commits.length);
       setGhosts(data.ghosts);
       setConnection(data.connection);
       setAvailabilityNotice(data.notice);
@@ -347,7 +367,7 @@ export default function CityView({
     {
       id: "city",
       label: "City",
-      count: ghosts.filter((ghost) => ghost.status === "open").length,
+      count: displayedGhosts.filter((ghost) => ghost.status === "open").length,
       onClick: focusWholeCity,
     },
     {
@@ -381,10 +401,10 @@ export default function CityView({
       />
       <section className="cityCanvas" aria-label="The Haunted Office city">
         <CityScene
-          city={city}
-          ghosts={ghosts}
+          city={displayedCity}
+          ghosts={displayedGhosts}
           selection={selection}
-          relations={city.relations}
+          relations={displayedCity.relations}
           labelsVisible={labelsVisible}
           fogVisible={fogVisible}
           focusedDistrictId={focusedDistrictId}
@@ -393,6 +413,7 @@ export default function CityView({
           reducedMotion={reducedMotion}
           leftOverlayOpen={howItWorksWideOpen}
           onSelect={select}
+          onSelectTimeline={selectTimeline}
         />
       </section>
       <p className="availabilityBanner" role="status">{availabilityNotice ?? "Shared MCP records are live."}</p>
@@ -404,6 +425,13 @@ export default function CityView({
         dockCollapsed={dockCollapsed}
         documentationUrl={documentationUrl}
         onWideOpenChange={setHowItWorksWideOpen}
+      />
+      <TimeMachine
+        timeline={city.timeline}
+        value={timelineIndex}
+        reducedMotion={reducedMotion}
+        onChange={selectTimeline}
+        onPlay={playTimeline}
       />
       <Dock
         districts={DISTRICTS}
@@ -433,17 +461,18 @@ export default function CityView({
       </footer>
       <GhostPanel
         selection={selection}
-        ghosts={ghosts}
-        buildings={city.buildings}
+        ghosts={displayedGhosts}
+        buildings={displayedCity.buildings}
         districts={DISTRICTS}
         crew={city.crew}
-        relations={city.relations}
+        relations={displayedCity.relations}
         searchMatch={searchMatch}
         history={history}
         connection={connection}
         notice={availabilityNotice}
         error={inspectorError}
         actionProgress={actionProgress}
+        asOf={selectedCommit?.shortSha}
         onAction={runGhostAction}
         onSelectRelation={select}
         onClose={() => select(null)}

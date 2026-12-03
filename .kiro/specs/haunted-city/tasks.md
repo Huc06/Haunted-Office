@@ -203,6 +203,15 @@ Incremental implementation plan for the Haunted city.
   - [x] 24.4 Add an enabled-by-default Fog dock toggle and Inspector Last touched Git facts. (covers reqs 215, 216)
   - [x] 24.5 Add mandatory Node `node:test` temporary-Git-fixture coverage with backdated commits for age, threshold classes, and uncommitted freshness. (covers req 218)
 
+- [x] 25. Add the `.kiro/` time machine and its northern and southern outskirts.
+  - [x] 25.1 Add the bounded Git timeline reader, HEAD-keyed cache, path containment, commit snapshots, rename/deletion facts, and cap. (covers reqs 219, 220, 221)
+  - [x] 25.2 Add temporary-repository Node `node:test` coverage for added, renamed, deleted `.kiro/` paths and the 300-commit cap. (covers req 229)
+  - [x] 25.3 Add timeline data to city responses and keep historical Building selection, live Now ghost/search facts, and Inspector As-of context in memory. (covers reqs 221, 222, 223)
+  - [x] 25.4 Render the accessible slider, markers, selected commit facts, and reduced-motion-aware Play control above the dock. (covers reqs 224, 225)
+  - [x] 25.5 Render palette-backed Old town ruins, Timeline road milestones, dirt-road links, and selected-commit navigation. (covers reqs 226, 227)
+  - [x] 25.6 Extend ring ground, camera, Whole city framing, shadow coverage, and district focus controls without changing the label collision policy. (covers req 228)
+  - [x] 25.7 Add Node `node:test` coverage for time selection helpers and historical/current Building filtering. (covers reqs 221, 222, 224, 225)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.

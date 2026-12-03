@@ -1,4 +1,5 @@
 import type { BuildingLastTouched } from "./building-age";
+import type { CityTimeline } from "./city-timeline";
 import { districtPalette } from "./palette";
 
 export const DISTRICT_IDS = [
@@ -12,6 +13,8 @@ export const DISTRICT_IDS = [
   "residential",
   "rail-yard",
   "graveyard",
+  "old-town",
+  "timeline-road",
 ] as const;
 
 export type DistrictId = (typeof DISTRICT_IDS)[number];
@@ -101,6 +104,7 @@ export interface CityData {
   crew: CrewMember[];
   relations: CityRelation[];
   searchEntries: CitySearchEntry[];
+  timeline: CityTimeline;
 }
 
 export interface DistrictDefinition {
@@ -206,14 +210,24 @@ export const DISTRICTS: DistrictDefinition[] = [
     depth: 7,
   },
   {
-    id: "graveyard",
-    name: "Graveyard",
-    subtitle: "Buried ghosts rest here",
-    color: districtPalette.graveyard,
-    x: 14,
-    z: 15,
-    width: 10,
+    id: "old-town",
+    name: "Old town",
+    subtitle: "Removed .kiro items",
+    color: districtPalette["old-town"],
+    x: 0,
+    z: -27,
+    width: 30,
     depth: 7,
+  },
+  {
+    id: "timeline-road",
+    name: "Timeline road",
+    subtitle: "Commits that touched .kiro",
+    color: districtPalette["timeline-road"],
+    x: 0,
+    z: 28,
+    width: 34,
+    depth: 5,
   },
 ];
 

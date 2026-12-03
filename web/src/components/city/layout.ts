@@ -10,8 +10,8 @@ export const CAMERA_DEPTH_RATIO = 1.08;
 const wholeCityBounds = {
   minX: -20,
   maxX: 20,
-  minZ: -16.5,
-  maxZ: 23,
+  minZ: -31,
+  maxZ: 31,
 };
 
 export function buildingPosition(building: CityBuilding, index: number): Position {

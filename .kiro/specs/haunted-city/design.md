@@ -233,3 +233,11 @@ One procedural building with four ghosts from `web/src/data/ghosts.mock.json`. C
 
 ## Demo loop
 An agent in Kiro CLI tries the forbidden change, the hook blocks it, a ghost appears, someone resolves it from the city or the IDE, the agent retries and follows the decision.
+
+## Time machine and outskirts
+
+Task 25 adds a server-only timeline reader. It resolves the repository root, reads `HEAD`, and caches one bounded timeline per HEAD. The reader calls `git log --name-status --follow --format` through `execFile` argument arrays with a timeout and the repository root as `cwd`; parsed entries are restricted to `.kiro/` names. It retains the newest 300 matching commits, each with a SHA, short SHA, author date, subject, and added, modified, deleted, or rename changes. Existence is reconstructed incrementally so every timeline entry owns the exact `.kiro/` paths present after that commit. Current Building records are filtered against that path set when the client scrubs history. Deleted and renamed-away paths are emitted as Old town ruins tied to the removing commit; they are visual history records, never normal Buildings.
+
+The client keeps time selection in memory as a timeline array index, with Now as the final endpoint. Its slider and Timeline road stones select the same index. A selected history point filters normal Buildings, labels the Inspector `As of <short SHA>`, and uses historical Ghost slices only when store timestamps are available; otherwise Ghosts remain a now-only fact. Search retains current server-derived data. Play advances one commit at a time and stops at Now; reduced motion disables playback while direct selection changes state instantly. Ordinary motion uses a short fade-and-rise entry for newly visible historic Buildings.
+
+Old town sits north of the core as palette-backed outlined ruin silhouettes. Timeline road sits along the south edge with one interactive milestone per retained commit. Both have procedural dirt-road connections to the core and are optional District focus targets. The ring extends shared ground, camera framing, shadow coverage, and whole-city bounds; existing label collision policies remain the authority for visible labels.

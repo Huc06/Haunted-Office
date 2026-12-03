@@ -1,7 +1,9 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type * as THREE from "three";
 import type { Ghost } from "@/lib/ghost";
+import type { CityTimeline } from "@/lib/city-timeline";
 import { gravePlot } from "./layout";
 import type { Position } from "./types";
 import { scenePalette } from "@/lib/palette";
@@ -38,6 +40,14 @@ export function Roads() {
           <meshStandardMaterial color={scenePalette.dirtPath} roughness={1} />
         </mesh>
       ))}
+      <mesh position={[0, 0.001, -21]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[1.5, 13]} />
+        <meshStandardMaterial color={scenePalette.dirtPath} roughness={1} />
+      </mesh>
+      <mesh position={[0, 0.001, 22]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[1.5, 13]} />
+        <meshStandardMaterial color={scenePalette.dirtPath} roughness={1} />
+      </mesh>
       {dashes.map((index) => (
         <mesh
           key={`dash-${index}`}
@@ -191,6 +201,72 @@ export function RailYard() {
           ))}
         </group>
       ))}
+    </group>
+  );
+}
+
+export function OldTown({ timeline }: { timeline: CityTimeline }) {
+  return (
+    <group position={[0, 0.28, -27]}>
+      {timeline.ruins.slice(0, 20).map((ruin, index) => {
+        const x = -12 + (index % 8) * 3.35;
+        const z = -1.5 + Math.floor(index / 8) * 2.1;
+        return (
+          <group key={`${ruin.path}-${ruin.commitSha}`} position={[x, 0, z]}>
+            <mesh castShadow>
+              <boxGeometry args={[1.6, 1.6 + (index % 3) * 0.55, 1.25]} />
+              <meshBasicMaterial color={scenePalette.ruinOutline} wireframe transparent opacity={0.76} />
+            </mesh>
+            <Html center position={[0, 2.6, 0]} zIndexRange={[18, 0]}>
+              <span className="historyRuin" title={`Removed in ${ruin.shortSha}: ${ruin.subject}`}>{ruin.path.split("/").pop()} · {ruin.shortSha}</span>
+            </Html>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+export function TimelineRoad({
+  timeline,
+  onSelectCommit,
+}: {
+  timeline: CityTimeline;
+  onSelectCommit: (index: number) => void;
+}) {
+  return (
+    <group>
+      <mesh position={[0, 0.055, 28]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[36, 1.5]} />
+        <meshStandardMaterial color={scenePalette.dirtPath} roughness={1} />
+      </mesh>
+      {timeline.commits.map((commit, index) => (
+        <Milestone
+          key={commit.sha}
+          x={timeline.commits.length < 2 ? 0 : -16 + (index / (timeline.commits.length - 1)) * 32}
+          date={commit.date}
+          shortSha={commit.shortSha}
+          onClick={() => onSelectCommit(index)}
+        />
+      ))}
+    </group>
+  );
+}
+
+function Milestone({ x, date, shortSha, onClick }: { x: number; date: string; shortSha: string; onClick: () => void }) {
+  const [hovered, setHovered] = useState(false);
+  const formatted = new Date(date).toLocaleDateString();
+  return (
+    <group position={[x, 0.46, 28]} onClick={(event) => { event.stopPropagation(); onClick(); }} onPointerOver={() => setHovered(true)} onPointerOut={() => setHovered(false)}>
+      <mesh castShadow>
+        <cylinderGeometry args={[0.28, 0.38, 0.8, 7]} />
+        <meshStandardMaterial color={scenePalette.milestoneStone} />
+      </mesh>
+      <mesh position={[0, 0.46, 0]}>
+        <sphereGeometry args={[0.12, 10, 10]} />
+        <meshStandardMaterial color={scenePalette.candle} emissive={scenePalette.candleGlow} emissiveIntensity={0.38} />
+      </mesh>
+      {hovered ? <Html center position={[0, 1.2, 0]} zIndexRange={[25, 0]}><span className="historyMilestone">{formatted} · {shortSha}</span></Html> : null}
     </group>
   );
 }

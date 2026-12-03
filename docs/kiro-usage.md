@@ -79,3 +79,10 @@ Evidence of which Kiro feature did which job. Add an entry at the time the featu
 - What we asked Kiro to do: derive Git-backed Building freshness and show age-based fog without obscuring sourced city facts.
 - Result: cached server-side Last Touched records, palette-backed fog volumes, a default-on dock control, Inspector facts, and temporary-Git-fixture tests.
 - What worked or did not: web and server tests plus TypeScript checks passed; Git calls use `execFile` argument arrays and source paths remain repository-contained.
+
+### Specs: `.kiro/` time machine
+- Date: 2026-12-03
+- Task or issue: GitHub issue #26, haunted-city task 25
+- What we asked Kiro to do: derive bounded `.kiro/` history and place its deleted-item and commit facts in the city outskirts.
+- Result: HEAD-cached timeline data, slider controls, Old town ruins, Timeline road milestones, extended city framing, and temporary Git-fixture tests.
+- What worked or did not: history remains server-derived and only repository-contained `.kiro/` paths are parsed.

@@ -47,6 +47,7 @@ interface GhostPanelProps {
   notice?: string;
   error?: string;
   actionProgress?: string;
+  asOf?: string;
   onAction: (ghost: Ghost, action: GhostAction, reason?: string) => Promise<string | undefined>;
   onSelectRelation: (selection: InspectorSelection) => void;
   onClose: () => void;
@@ -181,6 +182,7 @@ export default function GhostPanel({
   notice,
   error,
   actionProgress,
+  asOf,
   onAction,
   onSelectRelation,
   onClose,
@@ -245,6 +247,7 @@ export default function GhostPanel({
       <header className="inspectorHeader">
         <div>
           <p className="eyebrow">{eyebrow}</p>
+          {asOf ? <p className="asOf">As of {asOf}</p> : null}
           <h2>{heading}</h2>
         </div>
         <button className="iconButton" type="button" onClick={onClose} aria-label="Close inspector">×</button>
