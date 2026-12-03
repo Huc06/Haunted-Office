@@ -128,6 +128,12 @@ Task 22 keeps city labels legible without adding persistent UI state. A client-s
 
 Whole-city collision results hide conflicting lower-priority Building and Crew labels, leaving a small palette-backed marker at the corresponding object. Hovering or selecting the object raises its label above ordinary labels. District focus marks every item in that district for reveal; the focused camera distance has the same effect. The pass still makes collision-free placement before a label is rendered. The existing Hide labels control bypasses all label cards and markers. Ghost labels retain their existing grouping policy and are not changed by this task.
 
+## Building content
+
+Task 23 gives each Building visible facts from its own contained file. The server-only city reader derives a typed content record while it already reads repository-contained files; the browser receives counts, task states, and bounded measurements but never reads files. A Spec parses only non-indented, complete checkbox task lines from its real `tasks.md`. It reserves one architectural floor when no valid task exists, caps visible task floors at twelve, and records the number above that cap for a small `+N` plaque. Checked tasks light their windows candle-yellow, ordinary unchecked tasks keep dark windows, and optional unchecked tasks use dim windows. The Inspector reports the completed and total valid top-level task counts with the concrete tasks file path.
+
+A Steering Building receives a bounded height based on non-empty lines; `decisions.md` also receives one lamp for each valid `guard | reason` decision line. Agent homes receive one chimney light per string item in their parsed `resources` array. Skill libraries receive one shelf per ATX H2 heading in `SKILL.md`. Malformed checkbox, decision, JSON, and heading forms do not create counts or geometry. Building components consume these server-derived records only, use `scenePalette` for every material, and add no animation, so reduced motion already renders their final state. Node fixture tests cover normal, capped, optional, and malformed inputs without reading outside fixture roots.
+
 ## Error Handling
 The store rejects an invalid source or unsupported transition without replacing the JSON file. A bury request without a non-empty reason is rejected without changing the Ghost record.
 

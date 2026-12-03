@@ -17,6 +17,7 @@ import type {
 
 const KIRO_DIRECTORY = ".kiro";
 const DECISIONS_PATH = ".kiro/steering/decisions.md";
+const MAX_SPEC_TASK_FLOORS = 12;
 
 function isInside(root: string, candidate: string) {
   const relative = path.relative(root, candidate);
@@ -49,8 +50,9 @@ function fileBuilding(
   label: string,
   district: DistrictId,
   kind: BuildingKind,
+  content?: CityBuilding["content"],
 ): CityBuilding {
-  return { id: relativePath, path: relativePath, label, district, kind };
+  return { id: relativePath, path: relativePath, label, district, kind, ...(content ? { content } : {}) };
 }
 
 function safeJson(value: string | null): Record<string, unknown> | null {
@@ -63,6 +65,53 @@ function safeJson(value: string | null): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+function specContent(tasksPath: string, text: string | null): Extract<NonNullable<CityBuilding["content"]>, { type: "spec" }> {
+  const tasks = (text ?? "").split(/\r?\n/).flatMap((line) => {
+    const match = /^- \[([ x])\](\*)?\s+\S/.exec(line);
+    if (!match || (match[2] && match[1] !== " ")) return [];
+    return [{ done: match[1] === "x", optional: Boolean(match[2]) }];
+  });
+
+  return {
+    type: "spec",
+    tasksPath,
+    taskCount: tasks.length,
+    completedTaskCount: tasks.filter((task) => task.done).length,
+    floorCount: Math.max(1, Math.min(MAX_SPEC_TASK_FLOORS, tasks.length)),
+    floors: tasks.slice(0, MAX_SPEC_TASK_FLOORS),
+    overflowTaskCount: Math.max(0, tasks.length - MAX_SPEC_TASK_FLOORS),
+  };
+}
+
+function steeringContent(pathname: string, text: string): Extract<NonNullable<CityBuilding["content"]>, { type: "steering" }> {
+  const nonEmptyLineCount = text.split(/\r?\n/).filter((line) => line.trim()).length;
+  const decisionCount = pathname === DECISIONS_PATH
+    ? text.split(/\r?\n/).filter((line) => /^\s*[^#\s|][^|]*\|\s*\S/.test(line)).length
+    : 0;
+
+  return {
+    type: "steering",
+    nonEmptyLineCount,
+    height: Number(Math.min(5.4, Math.max(2.2, 1.8 + nonEmptyLineCount * 0.28)).toFixed(2)),
+    decisionCount,
+  };
+}
+
+function agentContent(definition: Record<string, unknown> | null): Extract<NonNullable<CityBuilding["content"]>, { type: "agent" }> {
+  const resources = definition?.resources;
+  return {
+    type: "agent",
+    resourceCount: Array.isArray(resources) ? resources.filter((resource) => typeof resource === "string").length : 0,
+  };
+}
+
+function skillContent(text: string): Extract<NonNullable<CityBuilding["content"]>, { type: "skill" }> {
+  return {
+    type: "skill",
+    shelfCount: text.split(/\r?\n/).filter((line) => /^##\s+\S/.test(line)).length,
+  };
 }
 
 function configuredServers(config: Record<string, unknown>) {
@@ -313,12 +362,21 @@ export async function discoverCity({
     if (!entry.isDirectory()) continue;
     const candidate = path.join(specsPath, entry.name);
     if (!(await safeRealPath(root, candidate))) continue;
-    const building = fileBuilding(`${KIRO_DIRECTORY}/specs/${entry.name}`, entry.name, "planning", "spec");
-    buildings.push(building);
+    const buildingPath = `${KIRO_DIRECTORY}/specs/${entry.name}`;
+    const texts = new Map<string, string>();
     for (const name of ["requirements.md", "tasks.md", "design.md"]) {
       const text = await safeFileText(root, path.join(candidate, name));
-      if (text !== null) contents.set(`${building.path}/${name}`, text);
+      if (text !== null) texts.set(name, text);
     }
+    const building = fileBuilding(
+      buildingPath,
+      entry.name,
+      "planning",
+      "spec",
+      specContent(`${buildingPath}/tasks.md`, texts.get("tasks.md") ?? null),
+    );
+    buildings.push(building);
+    for (const [name, text] of texts) contents.set(`${building.path}/${name}`, text);
   }
 
   const skillsPath = path.join(kiroPath, "skills");
@@ -328,7 +386,13 @@ export async function discoverCity({
     const skillFile = path.join(skillDirectory, "SKILL.md");
     const text = await safeFileText(root, skillFile);
     if (!(await safeRealPath(root, skillDirectory)) || text === null) continue;
-    const building = fileBuilding(`${KIRO_DIRECTORY}/skills/${entry.name}/SKILL.md`, entry.name, "library", "skill");
+    const building = fileBuilding(
+      `${KIRO_DIRECTORY}/skills/${entry.name}/SKILL.md`,
+      entry.name,
+      "library",
+      "skill",
+      skillContent(text),
+    );
     buildings.push(building);
     contents.set(building.path, text);
   }
@@ -339,7 +403,8 @@ export async function discoverCity({
     const candidate = path.join(steeringPath, entry.name);
     const text = await safeFileText(root, candidate);
     if (text === null) continue;
-    const building = fileBuilding(`${KIRO_DIRECTORY}/steering/${entry.name}`, entry.name, "courthouse", "steering");
+    const buildingPath = `${KIRO_DIRECTORY}/steering/${entry.name}`;
+    const building = fileBuilding(buildingPath, entry.name, "courthouse", "steering", steeringContent(buildingPath, text));
     buildings.push(building);
     contents.set(building.path, text);
   }
@@ -371,10 +436,10 @@ export async function discoverCity({
     const candidate = path.join(agentsPath, entry.name);
     const text = await safeFileText(root, candidate);
     if (text === null) continue;
-    const building = fileBuilding(`${KIRO_DIRECTORY}/agents/${entry.name}`, entry.name, "residential", "agent");
+    const definition = safeJson(text);
+    const building = fileBuilding(`${KIRO_DIRECTORY}/agents/${entry.name}`, entry.name, "residential", "agent", agentContent(definition));
     buildings.push(building);
     contents.set(building.path, text);
-    const definition = safeJson(text);
     if (definition) agentDefinitions.set(building.id, definition);
   }
 

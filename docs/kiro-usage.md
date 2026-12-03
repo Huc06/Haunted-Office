@@ -59,6 +59,13 @@ Evidence of which Kiro feature did which job. Add an entry at the time the featu
 - Result: added typed scene palette, dark-plum UI tokens, night fog and lighting, and WCAG contrast coverage.
 - What worked or did not: web tests and TypeScript validation pass; one combined read command was blocked by guard self-protection before any guarded file was changed.
 
+### Specs: file-derived Building content
+- Date: 2026-12-03
+- Task or issue: GitHub issue #26, haunted-city task 23
+- What we asked Kiro to do: derive Building content only from real `.kiro/` files and show it in the city and Inspector.
+- Result: server-derived Spec floors, task windows and cap plaques; Steering heights and decision lamps; Agent resource lights; Skill H2 shelves; and fixture-tree tests.
+- What worked or did not: web and server Node tests plus TypeScript checks passed without new dependencies or edits to guarded server files.
+
 ### Specs: collision-safe city labels
 - Date: 2026-12-03
 - Task or issue: GitHub issue #26, haunted-city task 22

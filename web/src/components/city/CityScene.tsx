@@ -4,7 +4,7 @@ import { ContactShadows } from "@react-three/drei";
 import * as THREE from "three";
 import type { CityData, CityRelation, DistrictId } from "@/lib/city";
 import { relatedBuildingIds, relationOwnerId, visibleRelations } from "@/lib/city-relations";
-import { DISTRICTS } from "@/lib/city";
+import { buildingVisualHeight, DISTRICTS } from "@/lib/city";
 import {
   placeScreenLabels,
   type LabelPlacement,
@@ -175,7 +175,7 @@ export function CityScene({
     }));
     const buildingLabels = city.buildings.map((building) => {
       const position = positions.get(building.id) ?? [0, 0, 0];
-      const height = building.kind === "hook" ? 4.15 : building.kind === "steering" ? 3.65 : 3.25;
+      const height = buildingVisualHeight(building);
       const revealed = building.district === activeDistrictId || buildingLabelId(building.id) === activeLabelId;
 
       return {

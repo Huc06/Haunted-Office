@@ -1,7 +1,7 @@
 import { Html, Text } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
 import type { CityBuilding, DistrictDefinition } from "@/lib/city";
-import { districtById } from "@/lib/city";
+import { buildingVisualHeight, districtById } from "@/lib/city";
 import type { LabelPlacement } from "@/lib/label-collision";
 import type { InspectorSelection } from "../GhostPanel";
 import type { Position } from "./types";
@@ -167,7 +167,7 @@ function ToyBuilding({
   onLabelFocus: () => void;
 }) {
   const accent = districtById[building.district].color;
-  const roofHeight = building.kind === "hook" ? 4.15 : building.kind === "steering" ? 3.65 : 3.25;
+  const roofHeight = buildingVisualHeight(building);
 
   return (
     <group
@@ -185,12 +185,12 @@ function ToyBuilding({
       </mesh>
       <BeveledBase accent={accent} />
       {dimmed ? <DimOverlay /> : null}
-      {building.kind === "spec" ? <SpecHall accent={accent} /> : null}
-      {building.kind === "steering" ? <Court accent={accent} /> : null}
+      {building.kind === "spec" ? <SpecHall building={building} accent={accent} /> : null}
+      {building.kind === "steering" ? <Court building={building} accent={accent} /> : null}
       {building.kind === "hook" ? <GuardTower accent={accent} /> : null}
       {building.kind === "mcp" ? <HarborPier accent={accent} /> : null}
-      {building.kind === "skill" ? <Library accent={accent} /> : null}
-      {building.kind === "agent" ? <Residence accent={accent} /> : null}
+      {building.kind === "skill" ? <Library building={building} accent={accent} /> : null}
+      {building.kind === "agent" ? <Residence building={building} accent={accent} /> : null}
       {building.kind === "workflow" ? <TrainCar accent={accent} /> : null}
       {selected ? <SelectionRing /> : null}
       {labelsVisible && labelPlacement?.visible ? (
@@ -323,34 +323,79 @@ function DoorAndWindows() {
   );
 }
 
-function SpecHall({ accent }: { accent: string }) {
+function SpecHall({ building, accent }: { building: CityBuilding; accent: string }) {
+  const content = building.content?.type === "spec" ? building.content : null;
+  const floorCount = content?.floorCount ?? 1;
+  const wallHeight = 2 + (floorCount - 1) * 0.3;
+  const roofY = 2.72 + (floorCount - 1) * 0.3;
+
   return (
-    <HouseShell accent={accent}>
-      <mesh castShadow position={[0, 2.72, 0]} rotation={[0, Math.PI / 4, 0]}>
+    <>
+      <mesh castShadow position={[0, 0.42 + wallHeight / 2, 0]}>
+        <boxGeometry args={[2.3, wallHeight, 1.9]} />
+        <meshStandardMaterial color={scenePalette.wallWarmGrey} />
+      </mesh>
+      <mesh position={[0, roofY, 0]}>
+        <boxGeometry args={[2.52, 0.16, 2.12]} />
+        <meshStandardMaterial color={accent} />
+      </mesh>
+      <mesh castShadow position={[0, roofY + 0.47, 0]} rotation={[0, Math.PI / 4, 0]}>
         <octahedronGeometry args={[0.72, 0]} />
         <meshStandardMaterial color={scenePalette.ghostGlow} emissive={scenePalette.ghostGlow} emissiveIntensity={0.3} />
       </mesh>
-      <Sign text="SPEC" color={accent} position={[0, 2.55, 0.98]} />
-    </HouseShell>
+      <mesh position={[0, 0.92, 0.97]}>
+        <boxGeometry args={[0.42, 0.82, 0.06]} />
+        <meshStandardMaterial color={scenePalette.wood} />
+      </mesh>
+      {Array.from({ length: floorCount }, (_, index) => {
+        const task = content?.floors[index];
+        const windowColor = task?.done
+          ? scenePalette.candle
+          : task?.optional
+            ? scenePalette.wallShade
+            : scenePalette.dimOverlay;
+        const emissiveIntensity = task?.done ? 0.6 : task?.optional ? 0.08 : 0;
+        return [-0.72, 0.72].map((x) => (
+          <mesh key={`${index}-${x}`} position={[x, 1.42 + index * 0.3, 0.98]}>
+            <boxGeometry args={[0.28, 0.2, 0.06]} />
+            <meshStandardMaterial color={windowColor} emissive={scenePalette.candleGlow} emissiveIntensity={emissiveIntensity} />
+          </mesh>
+        ));
+      })}
+      {content && content.overflowTaskCount > 0 ? <Plaque text={`+${content.overflowTaskCount}`} position={[0.82, roofY + 0.28, 1.08]} /> : null}
+      <Sign text="SPEC" color={accent} position={[0, roofY - 0.15, 0.98]} />
+    </>
   );
 }
 
-function Court({ accent }: { accent: string }) {
+function Court({ building, accent }: { building: CityBuilding; accent: string }) {
+  const content = building.content?.type === "steering" ? building.content : null;
+  const wallHeight = content?.height ?? 2.65;
+  const lampCount = content?.decisionCount ?? 0;
+  const roofY = 0.42 + wallHeight;
+
   return (
     <>
-      <HouseShell accent={accent}>
-        <mesh position={[0, 2.72, 0]}>
-          <cylinderGeometry args={[1.18, 1.42, 0.35, 8]} />
-          <meshStandardMaterial color={accent} />
+      <mesh castShadow position={[0, 0.42 + wallHeight / 2, 0]}>
+        <boxGeometry args={[2.3, wallHeight, 1.9]} />
+        <meshStandardMaterial color={scenePalette.wallWarmGrey} />
+      </mesh>
+      <mesh position={[0, roofY, 0]}>
+        <cylinderGeometry args={[1.18, 1.42, 0.35, 8]} />
+        <meshStandardMaterial color={accent} />
+      </mesh>
+      {[-0.72, -0.24, 0.24, 0.72].map((x) => (
+        <mesh key={x} position={[x, 0.68 + (wallHeight - 0.65) / 2, 1.02]}>
+          <cylinderGeometry args={[0.09, 0.11, wallHeight - 0.65, 8]} />
+          <meshStandardMaterial color={scenePalette.wallLight} />
         </mesh>
-        {[-0.72, -0.24, 0.24, 0.72].map((x) => (
-          <mesh key={x} position={[x, 1.36, 1.02]}>
-            <cylinderGeometry args={[0.09, 0.11, 1.25, 8]} />
-            <meshStandardMaterial color={scenePalette.wallLight} />
-          </mesh>
-        ))}
-        <Sign text="RULES" color={scenePalette.candle} position={[0, 3.15, 0.15]} />
-      </HouseShell>
+      ))}
+      {Array.from({ length: lampCount }, (_, index) => {
+        const column = index % 4;
+        const row = Math.floor(index / 4);
+        return <DecisionLamp key={index} position={[-0.78 + column * 0.52, roofY + 0.52 + row * 0.25, 0.72]} />;
+      })}
+      <Sign text="RULES" color={scenePalette.candle} position={[0, roofY + 0.42, 0.15]} />
     </>
   );
 }
@@ -401,7 +446,8 @@ function HarborPier({ accent }: { accent: string }) {
   );
 }
 
-function Library({ accent }: { accent: string }) {
+function Library({ building, accent }: { building: CityBuilding; accent: string }) {
+  const shelfCount = building.content?.type === "skill" ? building.content.shelfCount : 0;
   return (
     <HouseShell accent={accent}>
       <mesh castShadow position={[0, 2.78, 0]}>
@@ -412,12 +458,23 @@ function Library({ accent }: { accent: string }) {
         <coneGeometry args={[1.2, 0.8, 4]} />
         <meshStandardMaterial color={accent} />
       </mesh>
+      {Array.from({ length: shelfCount }, (_, index) => {
+        const column = index % 2;
+        const row = Math.floor(index / 2);
+        return (
+          <mesh key={index} position={[-0.48 + column * 0.96, 1.08 + row * 0.24, 1.05]}>
+            <boxGeometry args={[0.68, 0.08, 0.1]} />
+            <meshStandardMaterial color={scenePalette.wood} />
+          </mesh>
+        );
+      })}
       <Sign text="SKILL" color={accent} position={[0, 2.58, 0.98]} />
     </HouseShell>
   );
 }
 
-function Residence({ accent }: { accent: string }) {
+function Residence({ building, accent }: { building: CityBuilding; accent: string }) {
+  const resourceCount = building.content?.type === "agent" ? building.content.resourceCount : 0;
   return (
     <HouseShell accent={accent}>
       <mesh position={[0, 2.76, 0]} rotation={[0, Math.PI / 4, 0]}>
@@ -428,6 +485,12 @@ function Residence({ accent }: { accent: string }) {
         <boxGeometry args={[0.3, 0.9, 0.3]} />
         <meshStandardMaterial color={scenePalette.metal} />
       </mesh>
+      {Array.from({ length: resourceCount }, (_, index) => (
+        <mesh key={index} position={[0.72, 2.38 + index * 0.16, -0.08]}>
+          <sphereGeometry args={[0.08, 10, 10]} />
+          <meshStandardMaterial color={scenePalette.candle} emissive={scenePalette.candleGlow} emissiveIntensity={0.65} />
+        </mesh>
+      ))}
       <Sign text="AGENT" color={accent} position={[0, 2.55, 0.98]} />
     </HouseShell>
   );
@@ -456,6 +519,32 @@ function TrainCar({ accent }: { accent: string }) {
       ))}
       <Sign text="FLOW" color={scenePalette.labelText} position={[0, 1.55, 0.7]} />
     </>
+  );
+}
+
+function Plaque({ text, position }: { text: string; position: Position }) {
+  return (
+    <group position={position}>
+      <mesh>
+        <boxGeometry args={[0.38, 0.24, 0.06]} />
+        <meshStandardMaterial color={scenePalette.candle} emissive={scenePalette.candleGlow} emissiveIntensity={0.35} />
+      </mesh>
+      <Text position={[0, 0, 0.04]} anchorX="center" anchorY="middle" color={scenePalette.labelSurface} fontSize={0.11}>
+        {text}
+      </Text>
+    </group>
+  );
+}
+
+function DecisionLamp({ position }: { position: Position }) {
+  return (
+    <group position={position}>
+      <mesh>
+        <sphereGeometry args={[0.12, 10, 10]} />
+        <meshStandardMaterial color={scenePalette.candle} emissive={scenePalette.candleGlow} emissiveIntensity={0.8} />
+      </mesh>
+      <pointLight color={scenePalette.candleGlow} intensity={0.24} distance={2.2} />
+    </group>
   );
 }
 

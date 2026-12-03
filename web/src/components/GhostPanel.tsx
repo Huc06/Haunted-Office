@@ -56,11 +56,13 @@ function BuildingFacts({ building, ghosts }: { building: CityBuilding; ghosts: G
   const associated = ghosts.filter(
     (ghost) => ghost.building === building.path || ghost.building.startsWith(`${building.path}/`),
   );
+  const spec = building.content?.type === "spec" ? building.content : null;
 
   return (
     <dl className="details">
       <dt>Path</dt><dd className="citation">{building.path}</dd>
       <dt>Kind</dt><dd>{building.kind}</dd>
+      {spec ? <><dt>Tasks:</dt><dd>{spec.completedTaskCount} of {spec.taskCount} done</dd><dt>Task file</dt><dd className="citation">{spec.tasksPath}</dd></> : null}
       <dt>Ghosts</dt><dd>{associated.length}</dd>
     </dl>
   );

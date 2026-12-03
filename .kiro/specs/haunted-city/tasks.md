@@ -189,6 +189,13 @@ Incremental implementation plan for the Haunted city.
   - [x] 22.4 Reveal all focused-district labels at focused zoom while preserving the existing Hide labels control. (covers req 203)
   - [x] 22.5 Add required Node `node:test` coverage for collision-free output, priority ordering, and deterministic passes. (covers req 204)
 
+- [x] 23. Show file-derived content on Buildings.
+  - [x] 23.1 Add continued EARS requirements and this bounded Building-content design note. (covers reqs 205, 206, 207, 208, 209, 210, 211)
+  - [x] 23.2 Derive contained Spec task floors, task completion, cap plaque counts, Steering heights and decision lamps, Agent resource lights, and Skill H2 shelves in the server city reader. (covers reqs 205, 206, 207, 208)
+  - [x] 23.3 Render the derived Building floors, windows, plaque, lamps, chimney lights, and shelves through the shared palette without motion. (covers reqs 205, 206, 207, 209)
+  - [x] 23.4 Show the Spec task summary and real `tasks.md` path in the Inspector. (covers req 210)
+  - [x] 23.5 Add Node `node:test` fixture-tree coverage for all derived counts, task states, caps, optional tasks, and malformed lines. (covers req 211)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.

@@ -24,17 +24,56 @@ export type BuildingKind =
   | "agent"
   | "workflow";
 
+export interface SpecTaskFloor {
+  done: boolean;
+  optional: boolean;
+}
+
+export type BuildingContent =
+  | {
+      type: "spec";
+      tasksPath: string;
+      taskCount: number;
+      completedTaskCount: number;
+      floorCount: number;
+      floors: SpecTaskFloor[];
+      overflowTaskCount: number;
+    }
+  | {
+      type: "steering";
+      nonEmptyLineCount: number;
+      height: number;
+      decisionCount: number;
+    }
+  | {
+      type: "agent";
+      resourceCount: number;
+    }
+  | {
+      type: "skill";
+      shelfCount: number;
+    };
+
 export interface CityBuilding {
   id: string;
   path: string;
   label: string;
   district: DistrictId;
   kind: BuildingKind;
+  content?: BuildingContent;
 }
 
 export interface CrewMember {
   id: "Chief" | "Scout" | "Builder" | "Keeper";
   path: string;
+}
+
+export function buildingVisualHeight(building: CityBuilding) {
+  if (building.content?.type === "spec") {
+    return 3.25 + Math.max(0, building.content.floorCount - 1) * 0.3;
+  }
+  if (building.content?.type === "steering") return building.content.height + 1;
+  return building.kind === "hook" ? 4.15 : building.kind === "steering" ? 3.65 : 3.25;
 }
 
 export type CityRelationKind = "Loads" | "Guards" | "Uses MCP" | "Cited by";
