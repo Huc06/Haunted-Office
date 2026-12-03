@@ -93,6 +93,13 @@ The scanner reads a positive whole-day `HAUNTED_OFFICE_STALE_DAYS` value, defaul
 
 The scanner writes through the existing GhostStore to the same `HAUNTED_OFFICE_STORE` file as MCP and uses GhostStore's resolved per-path lock. Tests use Node's `node:test` and `fast-check` in temporary Git repositories. They create committed task lines with backdated `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE`, and cover indentation, uncommitted lines, default and configured thresholds, strict threshold handling, stable IDs after moves, idempotent scans, open-Ghost exorcism, and buried-Ghost preservation.
 
+## Decision drift ghosts
+A local Decision Drift Scanner finds guarded decisions already present in committed code. It reads `.kiro/steering/decisions.md` through the existing Decision File parser, then invokes `git ls-files` with `execFile` and argument arrays. It only evaluates tracked package manifests and lockfiles, plus `.ts`, `.tsx`, `.js`, `.mjs`, and `.cjs` files outside test directories. It excludes `.kiro/`, `docs/`, Markdown, test files, fixtures, `node_modules`, and build output. Every candidate is resolved and read only when its real path stays inside the real repository root.
+
+For each guard token found in an eligible file, the scanner selects its matching line and reconciles one `decision` Ghost whose stable ID is a hash of the guard and repository-relative file path. It haunts the Courthouse building `.kiro/steering/decisions.md`, cites the guard line in that decision file, and has evidence exactly `<file>:<line> uses <guard> (<reason>)`. The evidence never quotes source content. Repeated scans are idempotent and a moved match updates only the evidence line reference. A missing match exorcises its corresponding open drift Ghost. Buried drift Ghosts remain untouched, whether or not their match remains. The scanner uses `HAUNTED_OFFICE_STORE`, GhostStore's per-path lock, and no network request.
+
+`server/src/scan-drift.ts` is deliberately invoked with `cd server && npx tsx src/scan-drift.ts`; the owner must approve any future npm `scan-drift` script. Node `node:test` and `fast-check` tests use temporary Git repositories to verify included and excluded paths, idempotence, reconciliation, burial preservation, and source-free evidence.
+
 ## Error Handling
 The store rejects an invalid source or unsupported transition without replacing the JSON file. A bury request without a non-empty reason is rejected without changing the Ghost record.
 
