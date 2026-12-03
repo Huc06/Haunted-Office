@@ -1,40 +1,27 @@
 import * as THREE from "three";
 import { districtById, type CityBuilding, type DistrictId } from "@/lib/city";
 import type { Ghost } from "@/lib/ghost";
+import { frameWholeCity, ringBuildingPosition } from "./ring-layout";
 import type { Position } from "./types";
 
 export const CAMERA_FOV = 32;
 export const CAMERA_HEIGHT_RATIO = 0.84;
 export const CAMERA_DEPTH_RATIO = 1.08;
 
-const wholeCityBounds = {
-  minX: -20,
-  maxX: 20,
-  minZ: -16.5,
-  maxZ: 23,
-};
+export function keeperWatchtowerPosition(): Position {
+  return [-33, 0, 25];
+}
 
-export function buildingPosition(building: CityBuilding, index: number): Position {
-  const district = districtById[building.district];
-  const column = index % 3;
-  const row = Math.floor(index / 3);
-
-  return [
-    district.x + (column - 1) * 3.05,
-    0.3,
-    district.z + (row - 0.25) * 2.35,
-  ];
+export function buildingPosition(building: CityBuilding, index: number, siblings: CityBuilding[] = [building]): Position {
+  return ringBuildingPosition(building, index, siblings);
 }
 
 export function buildPositions(buildings: CityBuilding[]) {
   const positions = new Map<string, Position>();
 
   for (const district of Object.values(districtById)) {
-    buildings
-      .filter((building) => building.district === district.id)
-      .forEach((building, index) => {
-        positions.set(building.id, buildingPosition(building, index));
-      });
+    const siblings = buildings.filter((building) => building.district === district.id);
+    siblings.forEach((building, index) => positions.set(building.id, buildingPosition(building, index, siblings)));
   }
 
   return positions;
@@ -46,8 +33,7 @@ export function positionForBuilding(
 ): Position {
   const siblings = buildings.filter((item) => item.district === building.district);
   const index = siblings.findIndex((item) => item.id === building.id);
-
-  return buildingPosition(building, Math.max(0, index));
+  return buildingPosition(building, Math.max(0, index), siblings);
 }
 
 export function hostForGhost(ghost: Ghost, buildings: CityBuilding[]) {
@@ -115,21 +101,16 @@ export function expectedDistrict(buildingPath: string): DistrictId {
   return "gate";
 }
 
+/** @deprecated Whole-city camera work should use frameWholeCity with discovered Buildings. */
 export function wholeCityDistance(aspect: number) {
-  const width = wholeCityBounds.maxX - wholeCityBounds.minX;
-  const height = wholeCityBounds.maxZ - wholeCityBounds.minZ;
+  const width = 86;
+  const height = 61;
   const verticalTangent = Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV) / 2);
   const horizontalTangent = verticalTangent * Math.max(aspect, 0.1);
   const slant = Math.hypot(CAMERA_HEIGHT_RATIO, CAMERA_DEPTH_RATIO);
-  const depth = Math.max(width / (2 * horizontalTangent), height / (2 * verticalTangent));
-
-  return Math.max(31, (depth * 0.92) / slant);
+  return Math.max(31, Math.max(width / (2 * horizontalTangent), height / (2 * verticalTangent)) / slant);
 }
 
 export function wholeCityPosition(): Position {
-  return [
-    (wholeCityBounds.minX + wholeCityBounds.maxX) / 2,
-    0,
-    (wholeCityBounds.minZ + wholeCityBounds.maxZ) / 2,
-  ];
+  return frameWholeCity([], 16 / 9).position;
 }

@@ -14,6 +14,7 @@ A small team using Kiro on one repo that forgets what it decided.
 - **Crew**: the four custom agents (Chief, Scout, Builder, Keeper).
 - **Ghost**: a live problem in the repo, such as a stale spec task or an agent action that broke a steering decision.
 - **Building**: one real item under `.kiro/`.
+- **Code district**: shows real source files reached by traced commits.
 
 ## Rules for every change
 - Every ghost cites a source (`file:line`). No source, no ghost.

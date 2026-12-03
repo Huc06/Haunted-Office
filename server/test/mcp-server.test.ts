@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -37,6 +37,7 @@ async function withServer(run: (server: TestServer) => Promise<void>): Promise<v
     port: 8787,
     storePath,
     host: "127.0.0.1",
+    repoRoot: directory,
   };
   const handler = createMcpRequestHandler(config, {
     onToolInvocation: (toolName) => toolCalls.push(toolName),
@@ -120,6 +121,7 @@ test("authenticated tools/list reports the Haunted Office tools", async () => {
     assert.match(payload, /resolve_ghost/);
     assert.match(payload, /record_decision/);
     assert.match(payload, /check_approval/);
+    assert.match(payload, /search_context/);
   });
 });
 
@@ -197,6 +199,27 @@ test("property: invalid record_decision source leaves Recorded Decisions unchang
       }),
       { numRuns: 75 },
     );
+  });
+});
+
+test("search_context accepts both authorized roles and rejects any other token", async () => {
+  await withServer(async ({ endpoint, toolCalls, storePath }) => {
+    const root = join(storePath, "..");
+    await mkdir(join(root, "docs"), { recursive: true });
+    await writeFile(join(root, "docs", "keeper.md"), "Lantern source line\n");
+
+    for (const token of [null, "not-an-office-token"]) {
+      const denied = await callTool(endpoint, "search_context", { query: "lantern" }, token);
+      assert.equal(denied.status, 401);
+    }
+    assert.deepEqual(toolCalls, []);
+
+    for (const token of [AGENT_TOKEN, TEST_TOKEN]) {
+      const allowed = await callTool(endpoint, "search_context", { query: "lantern", limit: 1 }, token);
+      assert.equal(allowed.status, 200);
+      assert.match(await responseText(allowed), /docs\/keeper\.md/);
+    }
+    assert.deepEqual(toolCalls, ["search_context", "search_context"]);
   });
 });
 
@@ -306,7 +329,7 @@ test("Agent Token gets 403 when a restricted call hides in a JSON-RPC batch", as
   });
 });
 
-test("Agent Token can still call list_ghosts, list_decisions and check_approval", async () => {
+test("Agent Token can still call list_ghosts, list_decisions, check_approval, and search_context", async () => {
   await withServer(async ({ endpoint }) => {
     const listed = await callTool(endpoint, "list_ghosts", {}, AGENT_TOKEN);
     assert.equal(listed.status, 200);
@@ -324,20 +347,25 @@ test("Agent Token can still call list_ghosts, list_decisions and check_approval"
     }, AGENT_TOKEN);
     assert.equal(approval.status, 200);
     assert.match(await responseText(approval), /"matched":false/);
+
+    const context = await callTool(endpoint, "search_context", { query: "missing" }, AGENT_TOKEN);
+    assert.equal(context.status, 200);
+    assert.match(await responseText(context), /"results"/);
   });
 });
 
-test("tools/list shows three tools to the Agent Token and five to the Resolver Token", async () => {
+test("tools/list shows four tools to the Agent Token and six to the Resolver Token", async () => {
   await withServer(async ({ endpoint }) => {
     const agent = await responseText(await listTools(endpoint, AGENT_TOKEN));
     assert.match(agent, /list_ghosts/);
     assert.match(agent, /list_decisions/);
     assert.match(agent, /check_approval/);
+    assert.match(agent, /search_context/);
     assert.doesNotMatch(agent, /resolve_ghost/);
     assert.doesNotMatch(agent, /record_decision/);
 
     const resolver = await responseText(await listTools(endpoint, TEST_TOKEN));
-    for (const name of ["list_ghosts", "list_decisions", "check_approval", "resolve_ghost", "record_decision"]) {
+    for (const name of ["list_ghosts", "list_decisions", "check_approval", "search_context", "resolve_ghost", "record_decision"]) {
       assert.match(resolver, new RegExp(name));
     }
   });

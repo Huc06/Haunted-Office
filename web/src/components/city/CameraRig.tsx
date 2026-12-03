@@ -9,9 +9,12 @@ import type { CameraFocus, Position } from "./types";
 interface CameraRigProps {
   focus: CameraFocus;
   reducedMotion: boolean;
+  leftOverlayOpen: boolean;
 }
 
-export function CameraRig({ focus, reducedMotion }: CameraRigProps) {
+const LEFT_OVERLAY_TARGET_OFFSET = -5.5;
+
+export function CameraRig({ focus, reducedMotion, leftOverlayOpen }: CameraRigProps) {
   const { camera } = useThree();
   const controls = useRef<OrbitControlsImpl | null>(null);
   const activeFocus = useRef(focus);
@@ -22,11 +25,17 @@ export function CameraRig({ focus, reducedMotion }: CameraRigProps) {
     following.current = true;
   }, [focus]);
 
+  useEffect(() => {
+    following.current = true;
+  }, [leftOverlayOpen]);
+
   useFrame((_, delta) => {
     if (!following.current) return;
 
-    const { position, distance } = activeFocus.current;
-    const [x, y, z] = position;
+    const { position, distance, adjustForLeftOverlay } = activeFocus.current;
+    const [focusX, y, z] = position;
+    // Standard camera focuses leave space for the explainer; search framing supplies its own free-area target.
+    const x = focusX + (leftOverlayOpen && adjustForLeftOverlay !== false ? LEFT_OVERLAY_TARGET_OFFSET : 0);
     const cameraPosition: Position = [
       x,
       y + distance * CAMERA_HEIGHT_RATIO,
@@ -35,7 +44,7 @@ export function CameraRig({ focus, reducedMotion }: CameraRigProps) {
 
     if (reducedMotion) {
       camera.position.set(...cameraPosition);
-      controls.current?.target.set(...position);
+      controls.current?.target.set(x, y, z);
     } else {
       camera.position.x = THREE.MathUtils.damp(camera.position.x, cameraPosition[0], 4.8, delta);
       camera.position.y = THREE.MathUtils.damp(camera.position.y, cameraPosition[1], 4.8, delta);
