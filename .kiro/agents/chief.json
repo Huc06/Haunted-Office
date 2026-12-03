@@ -7,7 +7,8 @@
     "file://.kiro/steering/crew-chief.md",
     "file://.kiro/steering/product.md",
     "file://.kiro/steering/tech.md",
-    "file://.kiro/steering/decisions.md"
+    "file://.kiro/steering/decisions.md",
+    "skill://.kiro/skills/write-spec-task/SKILL.md"
   ],
   "hooks": [
     {

@@ -42,10 +42,35 @@ const guard = {
   matcher: ".*",
   action: { type: "command", command: "npm --prefix server run decision-guard" },
 };
+const skillNames = ["explain-ghost", "write-spec-task"] as const;
+const expectedSkillResources: Record<typeof names[number], string[]> = {
+  chief: ["skill://.kiro/skills/write-spec-task/SKILL.md"],
+  scout: [],
+  builder: [],
+  keeper: ["skill://.kiro/skills/explain-ghost/SKILL.md"],
+};
+
+function skillResources(profile: Profile) {
+  return profile.resources.filter((resource) => resource.startsWith("skill://"));
+}
 
 async function readProfile(name: typeof names[number]): Promise<Profile> {
   const path = join(root, ".kiro", "agents", `${name}.json`);
   return JSON.parse(await readFile(path, "utf8")) as Profile;
+}
+
+async function readSkill(name: typeof skillNames[number]) {
+  return readFile(join(root, ".kiro", "skills", name, "SKILL.md"), "utf8");
+}
+
+function skillFrontMatter(text: string) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/u.exec(text);
+  assert.ok(match, "skill must begin with YAML front matter");
+  const fields = Object.fromEntries(match[1].split(/\r?\n/u).flatMap((line) => {
+    const field = /^(name|description):\s*(.*?)\s*$/u.exec(line);
+    return field ? [[field[1], field[2]]] : [];
+  }));
+  return fields as { name?: string; description?: string };
 }
 
 function allows(rules: Rule[], capability: string, match: string) {
@@ -81,6 +106,18 @@ test("Crew steering files manually opt in", async () => {
   for (const name of names) {
     const text = await readFile(join(root, ".kiro", "steering", `crew-${name}.md`), "utf8");
     assert.match(text, /^---\ninclusion: manual\n---\n/u);
+  }
+});
+
+test("Crew skills use valid front matter and load only in their assigned profiles", async () => {
+  for (const name of skillNames) {
+    const frontMatter = skillFrontMatter(await readSkill(name));
+    assert.equal(frontMatter.name, name);
+    assert.ok(frontMatter.description?.trim().length, "skill description must be non-empty");
+  }
+
+  for (const name of names) {
+    assert.deepEqual(skillResources(await readProfile(name)), expectedSkillResources[name]);
   }
 });
 
@@ -143,6 +180,7 @@ test("property: every profile input retains its exact name, resources, guard, an
       assert.deepEqual(profile.hooks, [guard]);
       assert.equal(profile.mcpServers["haunted-office"]?.url, "${HAUNTED_OFFICE_MCP_URL}");
       assert.equal(profile.mcpServers["haunted-office"]?.headers.Authorization, "Bearer ${HAUNTED_OFFICE_TOKEN}");
+      assert.deepEqual(skillResources(profile), expectedSkillResources[profile.name as typeof names[number]]);
       assert.equal("allowedTools" in profile, false);
     }),
     { numRuns: 40 },
