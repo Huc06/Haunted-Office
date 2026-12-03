@@ -4,12 +4,14 @@ import type { CityBuilding, DistrictDefinition } from "@/lib/city";
 import { districtById } from "@/lib/city";
 import type { InspectorSelection } from "../GhostPanel";
 import type { Position } from "./types";
+import { scenePalette } from "@/lib/palette";
 
 interface BuildingsProps {
   buildings: CityBuilding[];
   positions: Map<string, Position>;
   selection: InspectorSelection | null;
   labelsVisible: boolean;
+  dimmedBuildingIds: Set<string>;
   onSelect: (selection: InspectorSelection) => void;
 }
 
@@ -43,6 +45,13 @@ export function DistrictLots({
           (district.id === "gate" && ghostsPresent.gate) ||
           (district.id === "graveyard" && ghostsPresent.graveyard);
 
+        const plotColor =
+          district.id === "graveyard"
+            ? scenePalette.graveyardPlot
+            : occupied
+              ? scenePalette.districtPlot
+              : scenePalette.emptyPlot;
+
         return (
           <group
             key={district.id}
@@ -53,7 +62,7 @@ export function DistrictLots({
           >
             <mesh receiveShadow>
               <boxGeometry args={[district.width, 0.26, district.depth]} />
-              <meshStandardMaterial color={occupied ? "#f4ead9" : "#e5ebd9"} roughness={0.9} />
+              <meshStandardMaterial color={plotColor} roughness={0.9} />
             </mesh>
             <mesh position={[0, 0.15, 0]} rotation={[-Math.PI / 2, 0, 0]}>
               <planeGeometry args={[district.width - 0.4, district.depth - 0.4]} />
@@ -89,6 +98,7 @@ export function Buildings({
   positions,
   selection,
   labelsVisible,
+  dimmedBuildingIds,
   onSelect,
 }: BuildingsProps) {
   return (
@@ -99,6 +109,7 @@ export function Buildings({
           building={building}
           position={positions.get(building.id) ?? [0, 0, 0]}
           selected={selection?.type === "building" && selection.id === building.id}
+          dimmed={dimmedBuildingIds.has(building.id)}
           labelsVisible={labelsVisible}
           onSelect={() => onSelect({ type: "building", id: building.id })}
         />
@@ -111,12 +122,14 @@ function ToyBuilding({
   building,
   position,
   selected,
+  dimmed,
   labelsVisible,
   onSelect,
 }: {
   building: CityBuilding;
   position: Position;
   selected: boolean;
+  dimmed: boolean;
   labelsVisible: boolean;
   onSelect: () => void;
 }) {
@@ -133,9 +146,10 @@ function ToyBuilding({
     >
       <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[1.7, 24]} />
-        <meshBasicMaterial color="#506273" transparent opacity={0.16} />
+        <meshBasicMaterial color={scenePalette.shadow} transparent opacity={0.16} />
       </mesh>
       <BeveledBase accent={accent} />
+      {dimmed ? <DimOverlay /> : null}
       {building.kind === "spec" ? <SpecHall accent={accent} /> : null}
       {building.kind === "steering" ? <Court accent={accent} /> : null}
       {building.kind === "hook" ? <GuardTower accent={accent} /> : null}
@@ -154,7 +168,7 @@ function BeveledBase({ accent }: { accent: string }) {
     <>
       <mesh castShadow receiveShadow position={[0, 0.18, 0]}>
         <cylinderGeometry args={[1.48, 1.66, 0.3, 8]} />
-        <meshStandardMaterial color="#dfcfb5" roughness={0.8} />
+        <meshStandardMaterial color={scenePalette.stone} roughness={0.8} />
       </mesh>
       <mesh position={[0, 0.36, 0]}>
         <cylinderGeometry args={[1.38, 1.42, 0.12, 8]} />
@@ -174,11 +188,20 @@ function BuildingLabel({ label, height }: { label: string; height: number }) {
   );
 }
 
+function DimOverlay() {
+  return (
+    <mesh position={[0, 2.2, 0]} renderOrder={2}>
+      <sphereGeometry args={[2.1, 20, 14]} />
+      <meshBasicMaterial color={scenePalette.dimOverlay} transparent opacity={0.24} depthWrite={false} />
+    </mesh>
+  );
+}
+
 function SelectionRing() {
   return (
     <mesh position={[0, 0.36, 0]} rotation={[-Math.PI / 2, 0, 0]}>
       <ringGeometry args={[1.5, 1.68, 32]} />
-      <meshBasicMaterial color="#ffe46d" />
+      <meshBasicMaterial color={scenePalette.pumpkin} />
     </mesh>
   );
 }
@@ -194,7 +217,7 @@ function HouseShell({
     <>
       <mesh castShadow position={[0, 1.25, 0]}>
         <boxGeometry args={[2.3, 1.8, 1.9]} />
-        <meshStandardMaterial color="#fff7e9" />
+        <meshStandardMaterial color={scenePalette.wallWarmGrey} />
       </mesh>
       <mesh position={[0, 2.25, 0]}>
         <boxGeometry args={[2.52, 0.16, 2.12]} />
@@ -211,12 +234,12 @@ function DoorAndWindows() {
     <>
       <mesh position={[0, 0.92, 0.97]}>
         <boxGeometry args={[0.42, 0.82, 0.06]} />
-        <meshStandardMaterial color="#8a5b4a" />
+        <meshStandardMaterial color={scenePalette.wood} />
       </mesh>
       {[-0.72, 0.72].map((x) => (
         <mesh key={x} position={[x, 1.42, 0.98]}>
           <boxGeometry args={[0.34, 0.42, 0.06]} />
-          <meshStandardMaterial color="#84d8e3" emissive="#5baabc" emissiveIntensity={0.3} />
+          <meshStandardMaterial color={scenePalette.candle} emissive={scenePalette.candleGlow} emissiveIntensity={0.3} />
         </mesh>
       ))}
     </>
@@ -228,7 +251,7 @@ function SpecHall({ accent }: { accent: string }) {
     <HouseShell accent={accent}>
       <mesh castShadow position={[0, 2.72, 0]} rotation={[0, Math.PI / 4, 0]}>
         <octahedronGeometry args={[0.72, 0]} />
-        <meshStandardMaterial color="#7bd8ed" emissive="#4fbddd" emissiveIntensity={0.3} />
+        <meshStandardMaterial color={scenePalette.ghostGlow} emissive={scenePalette.ghostGlow} emissiveIntensity={0.3} />
       </mesh>
       <Sign text="SPEC" color={accent} position={[0, 2.55, 0.98]} />
     </HouseShell>
@@ -246,10 +269,10 @@ function Court({ accent }: { accent: string }) {
         {[-0.72, -0.24, 0.24, 0.72].map((x) => (
           <mesh key={x} position={[x, 1.36, 1.02]}>
             <cylinderGeometry args={[0.09, 0.11, 1.25, 8]} />
-            <meshStandardMaterial color="#f0dec1" />
+            <meshStandardMaterial color={scenePalette.wallLight} />
           </mesh>
         ))}
-        <Sign text="RULES" color="#f7cb59" position={[0, 3.15, 0.15]} />
+        <Sign text="RULES" color={scenePalette.candle} position={[0, 3.15, 0.15]} />
       </HouseShell>
     </>
   );
@@ -260,7 +283,7 @@ function GuardTower({ accent }: { accent: string }) {
     <>
       <mesh castShadow position={[0, 1.55, 0]}>
         <boxGeometry args={[1.35, 2.5, 1.35]} />
-        <meshStandardMaterial color="#fff7e9" />
+        <meshStandardMaterial color={scenePalette.wallWarmGrey} />
       </mesh>
       <mesh position={[0, 2.88, 0]}>
         <cylinderGeometry args={[0.88, 0.88, 0.18, 12]} />
@@ -268,11 +291,11 @@ function GuardTower({ accent }: { accent: string }) {
       </mesh>
       <mesh position={[0, 3.35, 0]}>
         <coneGeometry args={[1, 0.9, 4]} />
-        <meshStandardMaterial color="#4f5669" />
+        <meshStandardMaterial color={scenePalette.metal} />
       </mesh>
       <mesh position={[0, 2.7, 0.76]}>
         <sphereGeometry args={[0.2, 12, 12]} />
-        <meshStandardMaterial color="#ffe16c" emissive="#ffb33b" emissiveIntensity={0.8} />
+        <meshStandardMaterial color={scenePalette.candle} emissive={scenePalette.candleGlow} emissiveIntensity={0.8} />
       </mesh>
       <Sign text="HOOK" color={accent} position={[0, 2.2, 0.7]} />
     </>
@@ -284,16 +307,16 @@ function HarborPier({ accent }: { accent: string }) {
     <>
       <mesh castShadow position={[0, 0.55, 0]}>
         <boxGeometry args={[2.85, 0.42, 2.5]} />
-        <meshStandardMaterial color="#be8254" />
+        <meshStandardMaterial color={scenePalette.wood} />
       </mesh>
       <HouseShell accent={accent}>
         <mesh position={[0.82, 2.25, 0.7]}>
           <cylinderGeometry args={[0.07, 0.09, 2.4, 8]} />
-          <meshStandardMaterial color="#f2c45e" />
+          <meshStandardMaterial color={scenePalette.candle} />
         </mesh>
         <mesh position={[0.82, 3.35, 0.7]}>
           <sphereGeometry args={[0.14, 10, 10]} />
-          <meshStandardMaterial color="#fff3a4" emissive="#ffc45b" emissiveIntensity={0.8} />
+          <meshStandardMaterial color={scenePalette.candle} emissive={scenePalette.candleGlow} emissiveIntensity={0.8} />
         </mesh>
         <Sign text="MCP" color={accent} position={[0, 2.62, 0.98]} />
       </HouseShell>
@@ -306,7 +329,7 @@ function Library({ accent }: { accent: string }) {
     <HouseShell accent={accent}>
       <mesh castShadow position={[0, 2.78, 0]}>
         <boxGeometry args={[1.48, 0.85, 1.48]} />
-        <meshStandardMaterial color="#fff7e9" />
+        <meshStandardMaterial color={scenePalette.wallWarmGrey} />
       </mesh>
       <mesh position={[0, 3.38, 0]} rotation={[0, Math.PI / 4, 0]}>
         <coneGeometry args={[1.2, 0.8, 4]} />
@@ -326,7 +349,7 @@ function Residence({ accent }: { accent: string }) {
       </mesh>
       <mesh position={[0.72, 2.65, -0.25]}>
         <boxGeometry args={[0.3, 0.9, 0.3]} />
-        <meshStandardMaterial color="#4f5669" />
+        <meshStandardMaterial color={scenePalette.metal} />
       </mesh>
       <Sign text="AGENT" color={accent} position={[0, 2.55, 0.98]} />
     </HouseShell>
@@ -338,7 +361,7 @@ function TrainCar({ accent }: { accent: string }) {
     <>
       <mesh castShadow position={[0, 0.62, 0]}>
         <boxGeometry args={[2.75, 0.42, 1.48]} />
-        <meshStandardMaterial color="#566278" />
+        <meshStandardMaterial color={scenePalette.metal} />
       </mesh>
       <mesh castShadow position={[0, 1.35, 0]}>
         <boxGeometry args={[2.45, 1.15, 1.3]} />
@@ -346,15 +369,15 @@ function TrainCar({ accent }: { accent: string }) {
       </mesh>
       <mesh position={[0, 2.05, 0]}>
         <boxGeometry args={[2.65, 0.2, 1.45]} />
-        <meshStandardMaterial color="#fff7e9" />
+        <meshStandardMaterial color={scenePalette.wallWarmGrey} />
       </mesh>
       {[-0.9, 0.9].map((x) => (
         <mesh key={x} position={[x, 0.42, 0.73]} rotation={[-Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[0.23, 0.23, 0.12, 12]} />
-          <meshStandardMaterial color="#3d4758" />
+          <meshStandardMaterial color={scenePalette.stoneDark} />
         </mesh>
       ))}
-      <Sign text="FLOW" color="#fff8e9" position={[0, 1.55, 0.7]} />
+      <Sign text="FLOW" color={scenePalette.labelText} position={[0, 1.55, 0.7]} />
     </>
   );
 }
@@ -366,7 +389,7 @@ function Sign({ text, color, position }: { text: string; color: string; position
         <boxGeometry args={[0.82, 0.28, 0.06]} />
         <meshStandardMaterial color={color} />
       </mesh>
-      <Text position={[0, 0, 0.04]} anchorX="center" anchorY="middle" color="#2e2541" fontSize={0.13}>
+      <Text position={[0, 0, 0.04]} anchorX="center" anchorY="middle" color={scenePalette.labelSurface} fontSize={0.13}>
         {text}
       </Text>
     </group>

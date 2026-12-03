@@ -2,9 +2,21 @@ import "server-only";
 
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import type { BuildingKind, CityBuilding, CityData, CrewMember, DistrictId } from "./city";
+import type { Ghost } from "./ghost";
+import { ghostLabel } from "./ghost-label";
+import type {
+  BuildingKind,
+  CityBuilding,
+  CityData,
+  CityRelation,
+  CitySearchCategory,
+  CitySearchEntry,
+  CrewMember,
+  DistrictId,
+} from "./city";
 
 const KIRO_DIRECTORY = ".kiro";
+const DECISIONS_PATH = ".kiro/steering/decisions.md";
 
 function isInside(root: string, candidate: string) {
   const relative = path.relative(root, candidate);
@@ -65,13 +77,21 @@ function configuredServers(config: Record<string, unknown>) {
 
 function hookEntries(config: Record<string, unknown>) {
   const hooks = config.hooks;
-  if (Array.isArray(hooks)) {
-    return hooks.map((_, index) => String(index + 1));
-  }
+  if (Array.isArray(hooks)) return hooks.map((entry, index) => ({ id: String(index + 1), entry }));
   if (hooks && typeof hooks === "object") {
-    return Object.keys(hooks as Record<string, unknown>).sort();
+    return Object.entries(hooks as Record<string, unknown>)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([id, entry]) => ({ id, entry }));
   }
   return [];
+}
+
+function commandRunsDecisionGuard(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const action = (value as Record<string, unknown>).action;
+  if (!action || typeof action !== "object") return false;
+  const command = (action as Record<string, unknown>).command;
+  return typeof command === "string" && /(?:^|\s)decision-guard(?:\s|$)/.test(command);
 }
 
 async function discoverCrew(root: string, agentsPath: string): Promise<CrewMember[]> {
@@ -92,24 +112,213 @@ async function discoverCrew(root: string, agentsPath: string): Promise<CrewMembe
   return crew.sort((a, b) => a.id.localeCompare(b.id));
 }
 
-/**
- * Discovers only real .kiro items. Every filesystem operation first resolves
- * its target and refuses symlinks that leave the repository's real root.
- */
-export async function discoverCity(): Promise<CityData> {
-  const configuredRoot = process.env.HAUNTED_OFFICE_REPO_ROOT ?? path.resolve(process.cwd(), "..");
+function targetBuilding(buildings: CityBuilding[], referencedPath: string) {
+  return buildings.find(
+    (building) => referencedPath === building.path || referencedPath.startsWith(`${building.path}/`),
+  );
+}
+
+async function resourceBuildingId(
+  root: string,
+  resource: string,
+  buildings: CityBuilding[],
+): Promise<string | null> {
+  const match = /^(file|skill):\/\/(.+)$/.exec(resource);
+  if (!match) return null;
+
+  let referencedPath: string;
+  try {
+    referencedPath = decodeURIComponent(match[2]);
+  } catch {
+    return null;
+  }
+  if (path.isAbsolute(referencedPath)) return null;
+
+  const resolved = await safeRealPath(root, path.resolve(root, referencedPath));
+  if (!resolved) return null;
+  const relative = path.relative(root, resolved).split(path.sep).join("/");
+  const building = targetBuilding(buildings, relative);
+  if (!building || !["steering", "skill"].includes(building.kind)) return null;
+  return building.id;
+}
+
+async function deriveRelations({
+  root,
+  buildings,
+  agentDefinitions,
+  hookDefinitions,
+  ghosts,
+}: {
+  root: string;
+  buildings: CityBuilding[];
+  agentDefinitions: Map<string, Record<string, unknown>>;
+  hookDefinitions: Map<string, unknown>;
+  ghosts: Ghost[];
+}): Promise<CityRelation[]> {
+  const relations: CityRelation[] = [];
+  const known = new Set<string>();
+  const add = (from: string, to: string, kind: CityRelation["kind"]) => {
+    const key = `${from}\u0000${to}\u0000${kind}`;
+    if (known.has(key)) return;
+    known.add(key);
+    relations.push({ from, to, kind });
+  };
+
+  for (const [agentId, definition] of agentDefinitions) {
+    const resources = definition.resources;
+    if (Array.isArray(resources)) {
+      for (const resource of resources) {
+        if (typeof resource !== "string") continue;
+        const target = await resourceBuildingId(root, resource, buildings);
+        if (target) add(agentId, target, "Loads");
+      }
+    }
+
+    const mcpServers = definition.mcpServers;
+    if (mcpServers && typeof mcpServers === "object" && !Array.isArray(mcpServers)) {
+      for (const serverName of Object.keys(mcpServers as Record<string, unknown>)) {
+        const pier = buildings.find(
+          (building) => building.kind === "mcp" && building.id === `.kiro/settings/mcp.json#${serverName}`,
+        );
+        if (pier) add(agentId, pier.id, "Uses MCP");
+      }
+    }
+  }
+
+  const decisions = buildings.find((building) => building.path === DECISIONS_PATH);
+  if (decisions) {
+    for (const [hookId, definition] of hookDefinitions) {
+      if (commandRunsDecisionGuard(definition)) add(hookId, decisions.id, "Guards");
+    }
+  }
+
+  for (const ghost of ghosts) {
+    const separator = ghost.source.lastIndexOf(":");
+    const sourcePath = separator > 0 ? ghost.source.slice(0, separator) : "";
+    if (!sourcePath.startsWith(`${KIRO_DIRECTORY}/`)) continue;
+    const sourceBuilding = targetBuilding(buildings, sourcePath);
+    if (sourceBuilding) add(`ghost:${ghost.id}`, sourceBuilding.id, "Cited by");
+  }
+
+  return relations.sort((a, b) => `${a.from}:${a.to}:${a.kind}`.localeCompare(`${b.from}:${b.to}:${b.kind}`));
+}
+
+function cappedText(text: string) {
+  const trimmed = text.trim();
+  return trimmed.length <= 160 ? trimmed : `${trimmed.slice(0, 159)}…`;
+}
+
+function indexedLines(
+  buildingId: string,
+  file: string,
+  content: string,
+  categoryForLine: (line: string) => CitySearchCategory | null,
+): CitySearchEntry[] {
+  return content.split(/\r?\n/).flatMap((line, index) => {
+    const category = categoryForLine(line);
+    const text = cappedText(line);
+    return category && text ? [{ buildingId, file, line: index + 1, text, category }] : [];
+  });
+}
+
+function specEntries(building: CityBuilding, contents: Map<string, string>): CitySearchEntry[] {
+  const base = building.path;
+  const entries: CitySearchEntry[] = [];
+  const requirements = contents.get(`${base}/requirements.md`);
+  if (requirements) entries.push(...indexedLines(building.id, `${base}/requirements.md`, requirements, (line) => /^\s*\d+\.\s/.test(line) ? "requirement" : null));
+  const tasks = contents.get(`${base}/tasks.md`);
+  if (tasks) entries.push(...indexedLines(building.id, `${base}/tasks.md`, tasks, (line) => /^\s*- \[[ x]\]/.test(line) ? "task" : null));
+  const design = contents.get(`${base}/design.md`);
+  if (design) entries.push(...indexedLines(building.id, `${base}/design.md`, design, (line) => /^#{1,6}\s+/.test(line) ? "heading" : null));
+  return entries;
+}
+
+function indexForBuilding(building: CityBuilding, contents: Map<string, string>): CitySearchEntry[] {
+  if (building.kind === "spec") return specEntries(building, contents);
+  const content = contents.get(building.path);
+  if (!content) return [];
+
+  if (building.kind === "steering") {
+    return indexedLines(building.id, building.path, content, (line) => {
+      if (/^#{1,6}\s+/.test(line)) return "heading";
+      if (building.path === DECISIONS_PATH && /^\s*[^#\s][^|]*\|\s*\S+/.test(line)) return "decision";
+      return line.trim() ? "line" : null;
+    });
+  }
+  if (building.kind === "agent") {
+    return indexedLines(building.id, building.path, content, (line) => /"(?:name|description)"\s*:/.test(line) ? "agent" : null);
+  }
+  if (building.kind === "skill") {
+    let inFrontMatter = false;
+    return content.split(/\r?\n/).flatMap((line, index) => {
+      if (line.trim() === "---") {
+        inFrontMatter = !inFrontMatter;
+        return [];
+      }
+      const text = cappedText(line);
+      return inFrontMatter && text ? [{ buildingId: building.id, file: building.path, line: index + 1, text, category: "skill" as const }] : [];
+    });
+  }
+  return [];
+}
+
+async function validGhostSources(root: string, buildings: CityBuilding[], ghosts: Ghost[]) {
+  const valid: Ghost[] = [];
+  for (const ghost of ghosts) {
+    const separator = ghost.source.lastIndexOf(":");
+    const file = separator > 0 ? ghost.source.slice(0, separator) : "";
+    const line = Number(ghost.source.slice(separator + 1));
+    if (!file.startsWith(`${KIRO_DIRECTORY}/`) || !targetBuilding(buildings, file) || !Number.isInteger(line) || line < 1) continue;
+    const text = await safeFileText(root, path.resolve(root, file));
+    if (text && line <= text.split(/\r?\n/).length) valid.push(ghost);
+  }
+  return valid;
+}
+
+function buildSearchIndex(buildings: CityBuilding[], contents: Map<string, string>, ghosts: Ghost[]): CitySearchEntry[] {
+  const entries = buildings.flatMap((building) => indexForBuilding(building, contents));
+  for (const ghost of ghosts) {
+    const separator = ghost.source.lastIndexOf(":");
+    const file = separator > 0 ? ghost.source.slice(0, separator) : "";
+    const line = Number(ghost.source.slice(separator + 1));
+    const building = file.startsWith(`${KIRO_DIRECTORY}/`) ? targetBuilding(buildings, file) : undefined;
+    if (!building || !Number.isInteger(line) || line < 1) continue;
+    for (const text of [ghostLabel(ghost), ghost.evidence]) {
+      const capped = cappedText(text);
+      if (capped) entries.push({ buildingId: building.id, file, line, text: capped, category: "ghost" });
+    }
+  }
+  return entries.sort((a, b) => `${a.file}:${a.line}:${a.text}`.localeCompare(`${b.file}:${b.line}:${b.text}`));
+}
+
+/** Discovers only real .kiro items. Browser clients receive derived data only. */
+export async function discoverCity({
+  root: configuredRoot = process.env.HAUNTED_OFFICE_REPO_ROOT ?? path.resolve(process.cwd(), ".."),
+  ghosts = [],
+}: {
+  root?: string;
+  ghosts?: Ghost[];
+} = {}): Promise<CityData> {
   const root = await fs.realpath(configuredRoot);
   const kiroPath = path.join(root, KIRO_DIRECTORY);
-  if (!(await safeRealPath(root, kiroPath))) return { buildings: [], crew: [] };
+  if (!(await safeRealPath(root, kiroPath))) return { buildings: [], crew: [], relations: [], searchEntries: [] };
 
   const buildings: CityBuilding[] = [];
+  const contents = new Map<string, string>();
+  const agentDefinitions = new Map<string, Record<string, unknown>>();
+  const hookDefinitions = new Map<string, unknown>();
 
   const specsPath = path.join(kiroPath, "specs");
   for (const entry of await safeDirectoryEntries(root, specsPath)) {
     if (!entry.isDirectory()) continue;
     const candidate = path.join(specsPath, entry.name);
     if (!(await safeRealPath(root, candidate))) continue;
-    buildings.push(fileBuilding(`${KIRO_DIRECTORY}/specs/${entry.name}`, entry.name, "planning", "spec"));
+    const building = fileBuilding(`${KIRO_DIRECTORY}/specs/${entry.name}`, entry.name, "planning", "spec");
+    buildings.push(building);
+    for (const name of ["requirements.md", "tasks.md", "design.md"]) {
+      const text = await safeFileText(root, path.join(candidate, name));
+      if (text !== null) contents.set(`${building.path}/${name}`, text);
+    }
   }
 
   const skillsPath = path.join(kiroPath, "skills");
@@ -117,16 +326,22 @@ export async function discoverCity(): Promise<CityData> {
     if (!entry.isDirectory()) continue;
     const skillDirectory = path.join(skillsPath, entry.name);
     const skillFile = path.join(skillDirectory, "SKILL.md");
-    if (!(await safeRealPath(root, skillDirectory)) || !(await safeRealPath(root, skillFile))) continue;
-    buildings.push(fileBuilding(`${KIRO_DIRECTORY}/skills/${entry.name}/SKILL.md`, entry.name, "library", "skill"));
+    const text = await safeFileText(root, skillFile);
+    if (!(await safeRealPath(root, skillDirectory)) || text === null) continue;
+    const building = fileBuilding(`${KIRO_DIRECTORY}/skills/${entry.name}/SKILL.md`, entry.name, "library", "skill");
+    buildings.push(building);
+    contents.set(building.path, text);
   }
 
   const steeringPath = path.join(kiroPath, "steering");
   for (const entry of await safeDirectoryEntries(root, steeringPath)) {
     if (!entry.isFile()) continue;
     const candidate = path.join(steeringPath, entry.name);
-    if (!(await safeRealPath(root, candidate))) continue;
-    buildings.push(fileBuilding(`${KIRO_DIRECTORY}/steering/${entry.name}`, entry.name, "courthouse", "steering"));
+    const text = await safeFileText(root, candidate);
+    if (text === null) continue;
+    const building = fileBuilding(`${KIRO_DIRECTORY}/steering/${entry.name}`, entry.name, "courthouse", "steering");
+    buildings.push(building);
+    contents.set(building.path, text);
   }
 
   const hooksPath = path.join(kiroPath, "hooks");
@@ -135,15 +350,10 @@ export async function discoverCity(): Promise<CityData> {
     const candidate = path.join(hooksPath, entry.name);
     const hookConfig = safeJson(await safeFileText(root, candidate));
     if (!hookConfig) continue;
-    for (const name of hookEntries(hookConfig)) {
-      buildings.push(
-        fileBuilding(
-          `${KIRO_DIRECTORY}/hooks/${entry.name}#${name}`,
-          `${entry.name} · ${name}`,
-          "guards",
-          "hook",
-        ),
-      );
+    for (const hook of hookEntries(hookConfig)) {
+      const building = fileBuilding(`${KIRO_DIRECTORY}/hooks/${entry.name}#${hook.id}`, `${entry.name} · ${hook.id}`, "guards", "hook");
+      buildings.push(building);
+      hookDefinitions.set(building.id, hook.entry);
     }
   }
 
@@ -159,8 +369,13 @@ export async function discoverCity(): Promise<CityData> {
   for (const entry of await safeDirectoryEntries(root, agentsPath)) {
     if (!entry.isFile()) continue;
     const candidate = path.join(agentsPath, entry.name);
-    if (!(await safeRealPath(root, candidate))) continue;
-    buildings.push(fileBuilding(`${KIRO_DIRECTORY}/agents/${entry.name}`, entry.name, "residential", "agent"));
+    const text = await safeFileText(root, candidate);
+    if (text === null) continue;
+    const building = fileBuilding(`${KIRO_DIRECTORY}/agents/${entry.name}`, entry.name, "residential", "agent");
+    buildings.push(building);
+    contents.set(building.path, text);
+    const definition = safeJson(text);
+    if (definition) agentDefinitions.set(building.id, definition);
   }
 
   const workflowsPath = path.join(kiroPath, "workflows");
@@ -171,8 +386,14 @@ export async function discoverCity(): Promise<CityData> {
     buildings.push(fileBuilding(`${KIRO_DIRECTORY}/workflows/${entry.name}`, entry.name, "rail-yard", "workflow"));
   }
 
+  const sortedBuildings = buildings.sort((a, b) => a.path.localeCompare(b.path));
+  const sourceCitedGhosts = await validGhostSources(root, sortedBuildings, ghosts);
   return {
-    buildings: buildings.sort((a, b) => a.path.localeCompare(b.path)),
+    buildings: sortedBuildings,
     crew: await discoverCrew(root, agentsPath),
+    relations: await deriveRelations({ root, buildings: sortedBuildings, agentDefinitions, hookDefinitions, ghosts: sourceCitedGhosts }),
+    searchEntries: buildSearchIndex(sortedBuildings, contents, sourceCitedGhosts),
   };
 }
+
+export { buildSearchIndex, deriveRelations };

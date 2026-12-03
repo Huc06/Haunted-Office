@@ -76,6 +76,48 @@ Source: PR descriptions #8 to #14 (written by the repo owner). Not independently
 - Result: `.kiro/steering/product.md` and `tech.md`.
 - What worked or did not: the rules (no source, no ghost; no UI state stored; one MCP server for actions) are now enforced in code and tests.
 
+### Specs: concise Ghost labels
+- Date: 2026-12-03
+- Task or issue: haunted-city task 15
+- What we asked Kiro to do: add source-based Ghost labels and group crowded city labels without exposing internal IDs.
+- Result: `.kiro/specs/haunted-city/` task 15 and `web/src/lib/ghost-label.ts` with city, Inspector, Keeper's log, and Node test updates.
+- What worked or did not: the presentation change remained derived from the shared Ghost schema, so it did not change MCP or store records.
+
+### Skills: Crew ghost and spec procedures
+- Date: 2026-12-03
+- Task or issue: haunted-city task 16
+- What we asked Kiro to do: add real Keeper and Chief skills with tested exclusive profile loading.
+- Result: `.kiro/skills/` contains `explain-ghost` and `write-spec-task`; Keeper's Library discovers both.
+- What worked or did not: documented `skill://` resources validated for both profiles.
+
+### Specs: decision drift ghosts
+- Date: 2026-12-03
+- Task or issue: haunted-city task 17
+- What we asked Kiro to do: specify and implement a local scanner for committed guarded-decision drift.
+- Result: continued EARS requirements, a design section, task 17, and tested server scanner files.
+- What worked or did not: the scanner reuses the decision parser and Ghost Store without an npm-script change pending owner approval.
+
+### Specs: city explanation and agent connection
+- Date: 2026-12-03
+- Task or issue: haunted-city task 18
+- What we asked Kiro to do: explain the city in place and document the real Kiro connection files without exposing credentials.
+- Result: task 18 adds the fold-safe city card, server-rendered connection page, and Node tests for fold rules and redaction.
+- What worked or did not: the decision guard blocked an unrelated package-inspection command because it treated it as guard-file self-protection; no guarded files were changed.
+
+### Specs: city relations and Find in the city
+- Date: 2026-12-03
+- Task or issue: GitHub issue #26, haunted-city tasks 19 and 20
+- What we asked Kiro to do: derive only real `.kiro/` building relations and a source-line search index on the server, then show them in the city.
+- Result: continued EARS requirements, design notes, task sub-tasks, server-only city derivation, relation Inspector records, and accessible ranked search.
+- What worked or did not: fixture tests verify contained references, source lines, length limits, and ranking; no browser filesystem access or generated summaries were added.
+
+### Specs: Halloween night palette
+- Date: 2026-12-03
+- Task or issue: haunted-city task 21
+- What we asked Kiro to do: re-theme the readable toy city for Halloween night with shared UI and scene colour tokens.
+- Result: added typed scene palette, dark-plum UI tokens, night fog and lighting, and WCAG contrast coverage.
+- What worked or did not: web tests and TypeScript validation pass; one combined read command was blocked by guard self-protection before any guarded file was changed.
+
 ## Not used yet
-- Skills (`.kiro/skills/`) and workflows (`.kiro/workflows/`): none exist, so the Library and Rail yard districts are empty lots.
+- Workflows (`.kiro/workflows/`): none exist, so the Rail yard district is an empty lot.
 - Kiro Crew App forwarder (task 9).

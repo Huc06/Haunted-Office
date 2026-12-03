@@ -5,7 +5,10 @@ import { DISTRICTS, districtById, type CityData, type DistrictDefinition } from 
 import type { CityGhostData, GhostActionResponse } from "@/lib/ghost-data";
 import { cityAudio } from "@/lib/city-audio";
 import { actionsForGhost, type Ghost, type GhostAction } from "@/lib/ghost";
+import type { CitySearchResult } from "@/lib/city-search";
+import { frameSearchBuilding } from "@/lib/search-framing";
 import GhostPanel, { type InspectorSelection, type PreviewLogEntry } from "./GhostPanel";
+import HowItWorks from "./HowItWorks";
 import { CameraRig } from "./city/CameraRig";
 import { CityScene } from "./city/CityScene";
 import { Dock } from "./city/Dock";
@@ -53,9 +56,11 @@ function wholeCityFocus(aspect: number, key: string): CameraFocus {
 export default function CityView({
   city: initialCity,
   ghostData: initialGhostData,
+  documentationUrl,
 }: {
   city: CityData;
   ghostData: CityGhostData;
+  documentationUrl?: string;
 }) {
   const [city, setCity] = useState(initialCity);
   const [ghosts, setGhosts] = useState(initialGhostData.ghosts);
@@ -68,11 +73,15 @@ export default function CityView({
   const [labelsVisible, setLabelsVisible] = useState(true);
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [howItWorksWideOpen, setHowItWorksWideOpen] = useState(false);
   const [canvasAspect, setCanvasAspect] = useState(viewportAspect);
   const [focus, setFocus] = useState<CameraFocus>(() => wholeCityFocus(viewportAspect(), "whole"));
   const [history, setHistory] = useState<PreviewLogEntry[]>([]);
   const [flights, setFlights] = useState<Flight[]>([]);
   const [rescanMessage, setRescanMessage] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchMatch, setSearchMatch] = useState<CitySearchResult | null>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const timers = useRef<number[]>([]);
   const reducedMotion = useReducedMotion();
 
@@ -101,6 +110,17 @@ export default function CityView({
       const target = event.target as HTMLElement | null;
       const isFormField = target?.matches("input, textarea, select, [contenteditable=true]");
 
+      if (event.key === "/" && !isFormField) {
+        event.preventDefault();
+        searchInput.current?.focus();
+        return;
+      }
+
+      if (event.key === "Escape" && searchQuery) {
+        setSearchQuery("");
+        return;
+      }
+
       if (event.key.toLowerCase() === "h" && !isFormField) {
         setDockCollapsed((collapsed) => !collapsed);
       }
@@ -108,7 +128,7 @@ export default function CityView({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [searchQuery]);
 
   useEffect(() => {
     return () => timers.current.forEach((timer) => window.clearTimeout(timer));
@@ -127,8 +147,9 @@ export default function CityView({
   }, []);
 
   const select = useCallback(
-    (next: InspectorSelection | null) => {
+    (next: InspectorSelection | null, preserveSearchMatch = false) => {
       setSelection(next);
+      if (!preserveSearchMatch) setSearchMatch(null);
       if (!next) return;
 
       if (next.type === "ghost") {
@@ -148,10 +169,23 @@ export default function CityView({
         const building = city.buildings.find((item) => item.id === next.id);
         if (!building) return;
 
+        const key = `${next.id}-${Date.now()}`;
+        if (preserveSearchMatch) {
+          setFocus(frameSearchBuilding({
+            target: positionForBuilding(building, city.buildings),
+            viewportWidth: typeof window === "undefined" ? 1440 : window.innerWidth,
+            aspect: canvasAspect,
+            cardOpen: howItWorksWideOpen,
+            inspectorOpen: true,
+            key,
+          }).focus);
+          return;
+        }
+
         setFocus({
           position: positionForBuilding(building, city.buildings),
           distance: 16,
-          key: `${next.id}-${Date.now()}`,
+          key,
         });
         return;
       }
@@ -161,8 +195,14 @@ export default function CityView({
         if (district) focusDistrict(district);
       }
     },
-    [city.buildings, focusDistrict, ghosts],
+    [canvasAspect, city.buildings, focusDistrict, ghosts, howItWorksWideOpen],
   );
+
+  const chooseSearchResult = useCallback((result: CitySearchResult) => {
+    setSearchMatch(result);
+    setSearchQuery("");
+    select({ type: "building", id: result.buildingId }, true);
+  }, [select]);
 
   const completeAction = useCallback((ghost: Ghost, action: GhostAction, reason?: string) => {
     const status =
@@ -317,6 +357,11 @@ export default function CityView({
         tabs={tabs}
         historyCount={history.length}
         muted={muted}
+        searchEntries={city.searchEntries}
+        searchInputRef={searchInput}
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        onChooseSearchResult={chooseSearchResult}
         onOpenLedger={() => setLedgerOpen(true)}
         onRescan={rescan}
         onToggleMuted={() => setMuted(cityAudio.toggleMuted())}
@@ -326,10 +371,12 @@ export default function CityView({
           city={city}
           ghosts={ghosts}
           selection={selection}
+          relations={city.relations}
           labelsVisible={labelsVisible}
           focus={focus}
           flights={flights}
           reducedMotion={reducedMotion}
+          leftOverlayOpen={howItWorksWideOpen}
           onSelect={select}
         />
       </section>
@@ -337,6 +384,12 @@ export default function CityView({
       <p className="srOnly" role="status">
         {`${ghosts.length} ${connection === "local-preview" ? "mock Ghost records loaded for local preview." : "shared Ghost records loaded."} ${rescanMessage}`}
       </p>
+      <HowItWorks
+        inspectorOpen={selection !== null}
+        dockCollapsed={dockCollapsed}
+        documentationUrl={documentationUrl}
+        onWideOpenChange={setHowItWorksWideOpen}
+      />
       <Dock
         districts={DISTRICTS}
         collapsed={dockCollapsed}
@@ -367,13 +420,16 @@ export default function CityView({
         buildings={city.buildings}
         districts={DISTRICTS}
         crew={city.crew}
+        relations={city.relations}
+        searchMatch={searchMatch}
         history={history}
         connection={connection}
         notice={availabilityNotice}
         error={inspectorError}
         actionProgress={actionProgress}
         onAction={runGhostAction}
-        onClose={() => setSelection(null)}
+        onSelectRelation={select}
+        onClose={() => select(null)}
       />
       {ledgerOpen ? (
         <KeeperLog

@@ -6,6 +6,8 @@ export interface CameraFocus {
   position: Position;
   distance: number;
   key: string;
+  /** Search framing already accounts for the left explainer card. */
+  adjustForLeftOverlay?: boolean;
 }
 
 export interface Flight {

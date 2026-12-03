@@ -77,6 +77,20 @@ HAUNTED_OFFICE_STALE_DAYS=3 \
 npm run scan-stale
 ```
 
+## Scan decision drift
+
+The Decision Drift Scanner finds guarded decision tokens already present in committed package metadata and non-test source files. It creates or updates source-cited Courthouse Ghosts in `HAUNTED_OFFICE_STORE`, exorcises open Ghosts when their match disappears, retains buried Ghosts, and makes no network request.
+
+Run it from the repository root:
+
+```sh
+cd server && npx tsx src/scan-drift.ts
+```
+
+Set `HAUNTED_OFFICE_STORE` first when a separate local store is needed.
+
+An npm `scan-drift` script is pending owner approval, so do not add or rely on one yet.
+
 ## Kiro remote configuration
 
 The intended `.kiro/settings/mcp.json` entry uses Kiro's `${VARIABLE_NAME}` syntax for both `HAUNTED_OFFICE_MCP_URL` and the Authorization header. Set `HAUNTED_OFFICE_MCP_URL` to the deployed HTTPS URL ending in `/mcp`, approve both environment variables in Kiro's MCP settings, and set `disabled` to `false`; the entry must contain no literal token or production URL.
