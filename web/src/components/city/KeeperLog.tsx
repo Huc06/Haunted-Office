@@ -1,4 +1,5 @@
 import type { Ghost, GhostAction } from "@/lib/ghost";
+import { ghostLabel } from "@/lib/ghost-label";
 import type { PreviewLogEntry } from "../GhostPanel";
 
 interface KeeperLogProps {
@@ -34,14 +35,15 @@ export function KeeperLog({
           <>
             <p className="eyebrow">Resting in the Graveyard</p>
             {buriedGhosts.map((ghost) => (
-              <article key={ghost.id}>
-                <strong>{ghost.id}</strong>
+              <article key={ghost.id} aria-label={`Ghost: ${ghostLabel(ghost)}`}>
+                <strong>{ghostLabel(ghost)}</strong>
                 <code>{ghost.source}</code>
                 <p>Burial reason: {ghost.reason}</p>
                 <div className="actionRow">
                   <button
                     type="button"
                     className="actionButton revive"
+                    aria-label={`Revive ${ghostLabel(ghost)} locally`}
                     onClick={() => onRevive(ghost, "revive")}
                   >
                     Revive locally
@@ -55,9 +57,9 @@ export function KeeperLog({
           <>
             <p className="eyebrow">Departed from the city</p>
             {departedGhosts.map((ghost) => (
-              <article key={ghost.id}>
+              <article key={ghost.id} aria-label={`Ghost: ${ghostLabel(ghost)}`}>
                 <strong>
-                  {ghost.id} · {ghost.status}
+                  {ghostLabel(ghost)} · {ghost.status}
                 </strong>
                 <code>{ghost.source}</code>
                 <p>{ghost.evidence}</p>

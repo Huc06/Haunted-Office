@@ -133,6 +133,13 @@ Incremental implementation plan for the Haunted city.
   - [ ]* 11.22 Add example tests for the required motion states, action flights and reduced-motion end states. (covers req 19, 20, 21, 22, 23, 24, 25)
   - [ ]* 11.23 Add example tests that validate tabs, read-only rescan, dock controls, the `H` dock-collapse shortcut, and keyboard focus. (covers req 28, 29, 30, 31)
   - [ ]* 11.24 Add accessible rendering checks for Keeper's log, Inspector views, Crew filtering, item shapes and original characters. (covers req 32, 33, 34, 35, 36, 37, 38, 39)
+
+- [x] 15. Shorten and group city Ghost labels.
+  - [x] 15.1 Add a pure Ghost-label helper that derives bounded human labels without raw IDs. (covers reqs 139, 140, 141, 142)
+  - [x] 15.2 Group open Ghost labels by building or Gate, and render a count badge with selected-or-hovered individual labels for groups. (covers reqs 143, 144, 145)
+  - [x] 15.3 Use derived Ghost labels in the Keeper's log and building Inspector; retain the raw ID only in Ghost Inspector details and preserve accessible names. (covers reqs 146, 147)
+  - [x] 15.4 Add Node `node:test` coverage for label derivation, truncation, ID omission, and label-group visibility. (covers reqs 139, 140, 141, 142, 143, 144)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.
@@ -230,7 +237,8 @@ Incremental implementation plan for the Haunted city.
     { "id": 84, "tasks": ["7.9"] },
     { "id": 85, "tasks": ["7.10"] },
     { "id": 86, "tasks": ["7.11"] },
-    { "id": 87, "tasks": ["7.12"] }
+    { "id": 87, "tasks": ["7.12"] },
+    { "id": 88, "tasks": ["15"] }
   ]
 }
 ```

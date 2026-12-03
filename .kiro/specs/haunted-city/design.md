@@ -9,6 +9,11 @@ A Next.js server-side reader scans real `.kiro/` items and produces safe derived
 ## Components and Interfaces
 The city renderer draws buildings only for discovered `.kiro/` items, districts, original Crew figures, and sourced ghosts. The inspector and Keeper's log display derived item and ghost facts. The local-preview control interface supports approve, exorcise, bury, and revive, requires a reason to bury, and does not persist or call MCP.
 
+### Ghost label presentation
+`web/src/lib/ghost-label.ts` derives a presentational label from a Ghost without changing the shared schema or persisted records. A stale-task Ghost uses its task number from evidence and its `tasks.md:line` source, or `Stale task` when no number is present. Other Ghosts use the source basename and line. The helper truncates labels to 40 characters with an ellipsis and never uses the raw Ghost ID.
+
+The city groups open Ghosts by their discovered building, with unmatched Ghosts grouped at the Gate. A group with several Ghosts has one count badge and renders each short label only while that Ghost is selected or hovered. A single Ghost, and each separate Graveyard plot, retains its short label. The existing Hide labels control hides both types of label. Keeper's log and building Inspector records use the same derived label. The Ghost Inspector alone retains the full ID in a copyable `ID` detail row. HTML label and Ghost-specific control accessible names include the derived label.
+
 ## Data Models
 The existing Ghost schema is shared by the server and `web/`. It requires a `source` in `file:line` form, associates a ghost with a `.kiro/` building path or the Gate fallback, and records its status, available actions, and optional burial reason. Local-preview history exists only in memory until reload.
 
