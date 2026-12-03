@@ -32,10 +32,10 @@ export function CameraRig({ focus, reducedMotion, leftOverlayOpen }: CameraRigPr
   useFrame((_, delta) => {
     if (!following.current) return;
 
-    const { position, distance } = activeFocus.current;
+    const { position, distance, adjustForLeftOverlay } = activeFocus.current;
     const [focusX, y, z] = position;
-    // Move the view target left so Planning office and Residential move clear of the left card.
-    const x = focusX + (leftOverlayOpen ? LEFT_OVERLAY_TARGET_OFFSET : 0);
+    // Standard camera focuses leave space for the explainer; search framing supplies its own free-area target.
+    const x = focusX + (leftOverlayOpen && adjustForLeftOverlay !== false ? LEFT_OVERLAY_TARGET_OFFSET : 0);
     const cameraPosition: Position = [
       x,
       y + distance * CAMERA_HEIGHT_RATIO,

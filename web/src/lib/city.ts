@@ -35,9 +35,29 @@ export interface CrewMember {
   path: string;
 }
 
+export type CityRelationKind = "Loads" | "Guards" | "Uses MCP" | "Cited by";
+
+export interface CityRelation {
+  from: string;
+  to: string;
+  kind: CityRelationKind;
+}
+
+export type CitySearchCategory = "heading" | "decision" | "requirement" | "task" | "line" | "agent" | "skill" | "ghost";
+
+export interface CitySearchEntry {
+  buildingId: string;
+  file: string;
+  line: number;
+  text: string;
+  category: CitySearchCategory;
+}
+
 export interface CityData {
   buildings: CityBuilding[];
   crew: CrewMember[];
+  relations: CityRelation[];
+  searchEntries: CitySearchEntry[];
 }
 
 export interface DistrictDefinition {

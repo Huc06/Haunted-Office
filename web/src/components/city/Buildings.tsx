@@ -10,6 +10,7 @@ interface BuildingsProps {
   positions: Map<string, Position>;
   selection: InspectorSelection | null;
   labelsVisible: boolean;
+  dimmedBuildingIds: Set<string>;
   onSelect: (selection: InspectorSelection) => void;
 }
 
@@ -89,6 +90,7 @@ export function Buildings({
   positions,
   selection,
   labelsVisible,
+  dimmedBuildingIds,
   onSelect,
 }: BuildingsProps) {
   return (
@@ -99,6 +101,7 @@ export function Buildings({
           building={building}
           position={positions.get(building.id) ?? [0, 0, 0]}
           selected={selection?.type === "building" && selection.id === building.id}
+          dimmed={dimmedBuildingIds.has(building.id)}
           labelsVisible={labelsVisible}
           onSelect={() => onSelect({ type: "building", id: building.id })}
         />
@@ -111,12 +114,14 @@ function ToyBuilding({
   building,
   position,
   selected,
+  dimmed,
   labelsVisible,
   onSelect,
 }: {
   building: CityBuilding;
   position: Position;
   selected: boolean;
+  dimmed: boolean;
   labelsVisible: boolean;
   onSelect: () => void;
 }) {
@@ -136,6 +141,7 @@ function ToyBuilding({
         <meshBasicMaterial color="#506273" transparent opacity={0.16} />
       </mesh>
       <BeveledBase accent={accent} />
+      {dimmed ? <DimOverlay /> : null}
       {building.kind === "spec" ? <SpecHall accent={accent} /> : null}
       {building.kind === "steering" ? <Court accent={accent} /> : null}
       {building.kind === "hook" ? <GuardTower accent={accent} /> : null}
@@ -171,6 +177,15 @@ function BuildingLabel({ label, height }: { label: string; height: number }) {
         {label}
       </div>
     </Html>
+  );
+}
+
+function DimOverlay() {
+  return (
+    <mesh position={[0, 2.2, 0]} renderOrder={2}>
+      <sphereGeometry args={[2.1, 20, 14]} />
+      <meshBasicMaterial color="#233042" transparent opacity={0.24} depthWrite={false} />
+    </mesh>
   );
 }
 

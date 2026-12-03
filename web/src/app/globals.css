@@ -80,7 +80,7 @@ h2 {
 .topBar {
   position: absolute;
   inset: 0 0 auto;
-  z-index: 40;
+  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -110,6 +110,112 @@ h2 {
 
 .topActions {
   justify-content: flex-end;
+}
+
+.citySearch {
+  position: relative;
+  z-index: 1;
+  flex: 0 1 min(360px, 29vw);
+  width: min(360px, 29vw);
+  min-width: 0;
+}
+
+.citySearchInput {
+  width: 100%;
+  padding: 8px 10px;
+  color: #2e1d3d;
+  font: inherit;
+  font-size: 12px;
+  background: #fff8e9;
+  border: 2px solid #21142f;
+  border-radius: 8px;
+  box-shadow: 0 2px 0 rgb(20 11 28 / 42%);
+}
+
+.citySearchInput::placeholder {
+  color: #74577a;
+  font-weight: 700;
+}
+
+.citySearchInput:focus-visible {
+  outline: 3px solid #ffdf5c;
+  outline-offset: 3px;
+}
+
+.citySearchResults {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  z-index: 1;
+  display: grid;
+  gap: 4px;
+  width: min(480px, calc(100vw - 32px));
+  max-height: min(60vh, 520px, calc(100dvh - 102px));
+  padding: 7px;
+  overflow: auto;
+  color: #352542;
+  background: #fff8e9;
+  border: 3px solid #2b1b3d;
+  border-radius: 10px;
+  box-shadow: 0 8px 0 rgb(31 18 43 / 32%);
+}
+
+.citySearchResult {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 8px;
+  color: inherit;
+  text-align: left;
+  background: #f3e7d1;
+  border: 1px solid #d7c19f;
+  border-radius: 6px;
+}
+
+.citySearchResult:hover,
+.citySearchResult.isActive {
+  background: #fff0b8;
+  border-color: #9b6a4a;
+}
+
+.citySearchResult strong {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #60426e;
+  font-size: 11px;
+}
+
+.citySearchGhostTag {
+  padding: 1px 4px;
+  color: #fff8e9;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+  background: #694169;
+  border-radius: 999px;
+}
+
+.citySearchResult span {
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.citySearchResult mark {
+  color: inherit;
+  background: #ffdc72;
+}
+
+.citySearchResult code,
+.citySearchEmpty {
+  color: #765c75;
+  font-size: 10px;
+}
+
+.citySearchEmpty {
+  padding: 10px;
+  margin: 0;
 }
 
 .tabButton,
@@ -545,6 +651,7 @@ code {
 }
 
 .recordList article,
+.relationRecord,
 .ledgerBody article {
   display: grid;
   gap: 4px;
@@ -553,6 +660,17 @@ code {
   background: #f3e7d1;
   border: 1px solid #d7c19f;
   border-radius: 7px;
+}
+
+.relationRecord {
+  color: #352542;
+  text-align: left;
+  cursor: pointer;
+}
+
+.relationRecord:hover {
+  background: #fff0b8;
+  border-color: #9b6a4a;
 }
 
 .ledgerBody {

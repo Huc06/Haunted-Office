@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { Canvas } from "@react-three/fiber";
 import { ContactShadows } from "@react-three/drei";
-import type { CityData } from "@/lib/city";
+import type { CityData, CityRelation } from "@/lib/city";
+import { relatedBuildingIds, relationOwnerId, visibleRelations } from "@/lib/city-relations";
 import { DISTRICTS } from "@/lib/city";
 import type { Ghost } from "@/lib/ghost";
 import type { InspectorSelection } from "../GhostPanel";
@@ -9,6 +10,7 @@ import { Buildings, DistrictLots } from "./Buildings";
 import { CameraRig } from "./CameraRig";
 import { Crew } from "./Crew";
 import { Ghosts } from "./Ghosts";
+import { Relations } from "./Relations";
 import { buildPositions, hostForGhost } from "./layout";
 import { Canal, Gate, Graveyard, PlazaFountain, RailYard, Roads, Trees } from "./Scenery";
 import type { CameraFocus, Flight } from "./types";
@@ -17,6 +19,7 @@ interface CitySceneProps {
   city: CityData;
   ghosts: Ghost[];
   selection: InspectorSelection | null;
+  relations: CityRelation[];
   labelsVisible: boolean;
   focus: CameraFocus;
   flights: Flight[];
@@ -29,6 +32,7 @@ export function CityScene({
   city,
   ghosts,
   selection,
+  relations,
   labelsVisible,
   focus,
   flights,
@@ -37,6 +41,16 @@ export function CityScene({
   onSelect,
 }: CitySceneProps) {
   const positions = useMemo(() => buildPositions(city.buildings), [city.buildings]);
+  const selectedOwner = relationOwnerId(selection, city.crew);
+  const relatedBuildings = relatedBuildingIds(selection, relations, city.crew, city.buildings);
+  const relatedOwners = new Set<string>();
+  if (selectedOwner) {
+    relatedOwners.add(selectedOwner);
+    for (const relation of visibleRelations(selection, relations, city.crew)) {
+      relatedOwners.add(relation.from);
+      relatedOwners.add(relation.to);
+    }
+  }
   const gateHasGhost = ghosts.some(
     (ghost) => ghost.status === "open" && !hostForGhost(ghost, city.buildings),
   );
@@ -85,12 +99,14 @@ export function CityScene({
         positions={positions}
         selection={selection}
         labelsVisible={labelsVisible}
+        dimmedBuildingIds={selectedOwner ? new Set(city.buildings.filter((building) => building.id !== selectedOwner && !relatedBuildings.has(building.id)).map((building) => building.id)) : new Set()}
         onSelect={onSelect}
       />
       <Crew
         crew={city.crew}
         selection={selection}
         labelsVisible={labelsVisible}
+        dimmedIds={selectedOwner ? new Set(city.crew.filter((member) => !relatedOwners.has(member.path)).map((member) => member.id)) : new Set()}
         reducedMotion={reducedMotion}
         onSelect={onSelect}
       />
@@ -100,10 +116,12 @@ export function CityScene({
         positions={positions}
         selection={selection}
         labelsVisible={labelsVisible}
+        dimmedIds={selectedOwner ? new Set(ghosts.filter((ghost) => !relatedOwners.has(`ghost:${ghost.id}`)).map((ghost) => ghost.id)) : new Set()}
         flights={flights}
         reducedMotion={reducedMotion}
         onSelect={onSelect}
       />
+      <Relations city={city} ghosts={ghosts} positions={positions} selection={selection} relations={relations} />
       <ContactShadows
         position={[0, 0.015, 0]}
         scale={60}

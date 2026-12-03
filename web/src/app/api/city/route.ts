@@ -6,7 +6,8 @@ export const dynamic = "force-dynamic";
 
 /** Read-only refresh endpoint for derived city items and current Ghost records. */
 export async function GET() {
-  const [city, ghostData] = await Promise.all([discoverCity(), loadCityGhosts()]);
+  const ghostData = await loadCityGhosts();
+  const city = await discoverCity({ ghosts: ghostData.ghosts });
   return NextResponse.json({ city, ...ghostData }, {
     headers: { "Cache-Control": "no-store" },
   });

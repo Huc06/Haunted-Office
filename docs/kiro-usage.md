@@ -44,3 +44,10 @@ Evidence of which Kiro feature did which job. Add an entry at the time the featu
 - What we asked Kiro to do: explain the city in place and document the real Kiro connection files without exposing credentials.
 - Result: task 18 adds the fold-safe city card, server-rendered connection page, and Node tests for fold rules and redaction.
 - What worked or did not: the decision guard blocked an unrelated package-inspection command because it treated it as guard-file self-protection; no guarded files were changed.
+
+### Specs: city relations and Find in the city
+- Date: 2026-12-03
+- Task or issue: GitHub issue #26, haunted-city tasks 19 and 20
+- What we asked Kiro to do: derive only real `.kiro/` building relations and a source-line search index on the server, then show them in the city.
+- Result: continued EARS requirements, design notes, task sub-tasks, server-only city derivation, relation Inspector records, and accessible ranked search.
+- What worked or did not: fixture tests verify contained references, source lines, length limits, and ranking; no browser filesystem access or generated summaries were added.
