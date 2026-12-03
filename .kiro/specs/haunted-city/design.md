@@ -259,3 +259,21 @@ The Keeper remains read-only. Its profile permits `@haunted-office/search_contex
 A client-import boundary test follows relative and `@/` imports from every `"use client"` source and rejects any reachable `server-only`, `node:child_process`, or `node:fs` import. Server MCP tests cover auth, scope, limit, and ranking. Web tests cover tour order and reduced-motion direct steps.
 
 A requirement search match, the task list in a Spec Inspector, and a Code district building each choose a trace in browser memory. The Inspector displays clickable `file:line` requirement and task records followed by clickable short-SHA commit records and source-file records. The same selected trace draws static bridge lines from the owning Planning office building to reached Code buildings. These lines use the typed palette and have no motion, so reduced-motion users receive the final state.
+
+## Outskirts polish
+
+Task 28 keeps the existing district-first label policy while treating every visible HTML card and marker as a collision participant. Labels use a shared bounded card treatment: a readable minimum width, `white-space: nowrap`, hidden overflow, and an ellipsis. Old town labels use the same treatment at a low anchor immediately above each ruin. Their screen rectangles include the commit-specific ruin ID, so two deletions from one commit can retain separate placements.
+
+The collision pass receives marker candidates after districts, visible labels, and explicitly revealed labels. Markers carry their Building district and base world position. It accepts only a bounded number in each district, never accepts one for a visible Building label, and rejects it if its small screen rectangle intersects an accepted label rectangle. The scene renders accepted markers at the Building base, removing the old roof-height fallback that could land inside label cards.
+
+The Time machine becomes a second dock row on wide screens. The dock owns its full height and the row order, so District focus remains above the time controls. At narrow widths a Time button toggles that row in the same browser-memory state as the dock. No motion is introduced, so reduced-motion behavior stays final-state only.
+
+Ring positioning uses one pure compact-grid helper. It computes rows and columns from item count and an available rectangle. Code files first form small source-root blocks, then each block uses the same compact grid. Building labels remain the existing filename-derived labels and CSS truncates them rather than altering source facts. Whole-city framing derives its bounds from the core and every occupied ring area, then calculates distance against the visible free viewport after the left card reserve. Wide Whole city adds sufficient left/right room for the Docs quarter and Keeper watchtower to remain outside the left card. Ghost badges use the shared no-wrap treatment so their count text remains whole.
+
+### Compact bottom UI and measured free canvas
+
+The bottom dock has one control row by default. District buttons occupy an independently horizontally scrollable strip. Whole city, Hide labels, Fog, Time, and the dock-collapse control remain together at its end. Time begins closed in browser memory. Opening it adds only one slim row: the range input, Play button, and bounded current-commit label. The dock uses the same bounded 120-pixel laptop and 140-pixel large-viewport budget as the pure helper, with its own scroll fallback rather than growing over the city.
+
+`Dock` reports its rendered height through `ResizeObserver`. `CityView` applies that measured value to both the city canvas bottom edge and the How it works card clearance. The card scrolls internally when its content is taller than that available space. Height below 760 pixels folds the card from its initial CSS render, avoiding a short first-frame overlap before browser measurement.
+
+The free-viewport helper subtracts header, legend, dock, and dock gap before deriving camera aspect. It reserves the actual left-card width only while the card is open. The Whole-city framing helper uses that aspect and reserve for both laptop and large CSS viewport checks. Marker placement uses the same retained visible-label rectangles as the label pass, including districts, so no fallback dot may enter the Gate label or any other visible label card.

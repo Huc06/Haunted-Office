@@ -312,7 +312,7 @@ h2 {
 
 .cityCanvas {
   position: absolute;
-  inset: 78px 0 37px;
+  inset: 78px 0 calc(48px + var(--city-dock-height, 52px) + 12px);
 }
 
 .availabilityBanner {
@@ -334,13 +334,18 @@ h2 {
 
 .cityLabel {
   display: grid;
+  min-width: 64px;
+  max-width: 160px;
   gap: 2px;
   padding: 3px 5px;
+  overflow: hidden;
   color: var(--ui-cream);
   font-family: Arial, Helvetica, sans-serif;
   font-weight: 800;
   line-height: 1.15;
   text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   pointer-events: none;
   background: var(--ui-label-surface);
   border: 1px solid var(--ui-label-border);
@@ -351,6 +356,13 @@ h2 {
 .districtLabel {
   width: 146px;
   padding: 5px 8px;
+}
+
+.districtLabel strong,
+.districtLabel span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .districtLabel strong {
@@ -364,10 +376,11 @@ h2 {
 }
 
 .buildingLabel {
-  width: 88px;
+  width: auto;
+  min-width: 88px;
+  max-width: 132px;
   min-height: 22px;
   font-size: 11px;
-  overflow-wrap: anywhere;
 }
 
 .crewLabel {
@@ -397,7 +410,9 @@ h2 {
 }
 
 .ghostCountBadge {
-  width: auto;
+  width: max-content;
+  min-width: 68px;
+  max-width: 132px;
   padding: 2px 5px;
 }
 
@@ -456,11 +471,10 @@ h2 {
   z-index: 42;
   bottom: 48px;
   left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: min(880px, calc(100vw - 28px));
-  padding: 8px 10px;
+  width: min(1180px, calc(100vw - 28px));
+  max-height: clamp(120px, calc(106px + 2.1dvh), 140px);
+  padding: 6px 8px;
+  overflow: auto;
   color: var(--ui-cream);
   background: var(--ui-panel-strong);
   border: 3px solid var(--ui-surface-deep);
@@ -473,47 +487,79 @@ h2 {
   width: auto;
 }
 
-.timeMachine {
-  position: absolute;
-  z-index: 43;
-  right: 50%;
-  bottom: 118px;
-  width: min(640px, calc(100vw - 36px));
-  padding: 8px 12px;
-  color: var(--ui-text);
-  background: var(--ui-panel-strong);
-  border: 3px solid var(--ui-surface-deep);
-  border-radius: 12px;
-  box-shadow: 0 5px 0 var(--ui-shadow-soft);
-  transform: translateX(50%);
+.dockRows {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
 }
 
-.timeMachineHeader,
-.timelineSliderRow {
+.dockControls,
+.districtStrip,
+.dockUtilities,
+.timeMachine {
   display: flex;
   align-items: center;
-  gap: 9px;
+  min-width: 0;
 }
 
-.timeMachineHeader {
-  justify-content: space-between;
+.dockControls {
+  gap: 6px;
+  width: 100%;
 }
 
-.timeMachineHeader strong,
-.timeMachineHeader span {
+.districtStrip {
+  flex: 1 1 auto;
+  gap: 5px;
+  min-width: 80px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+
+.dockUtilities {
+  flex: 0 0 auto;
+  gap: 5px;
+}
+
+.timeDockRow {
   display: block;
-  font-size: 11px;
+  min-width: 0;
 }
 
-.timeMachineHeader span,
-.timelineSliderRow span,
-.asOf {
-  color: var(--ui-text-muted);
+.timeDockToggle {
+  display: inline-flex;
+}
+
+.timeMachine {
+  gap: 7px;
+  width: 100%;
+  min-height: 31px;
+  padding: 4px 7px;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  border: 2px solid var(--ui-surface-deep);
+  border-radius: 8px;
+}
+
+.timeMachineName {
+  flex: 0 0 auto;
+  color: var(--ui-focus);
   font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.timeMachineHeader button {
-  padding: 5px 9px;
+.timeMachine input {
+  flex: 1 1 180px;
+  min-width: 80px;
+  accent-color: var(--ui-primary);
+}
+
+.timeMachine button {
+  flex: 0 0 auto;
+  padding: 4px 7px;
   color: var(--ui-text);
   font-size: 10px;
   font-weight: 800;
@@ -522,68 +568,68 @@ h2 {
   border-radius: 7px;
 }
 
-.timeMachineHeader button:disabled {
+.timeMachine button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
 
-.timelineSliderRow {
-  margin-top: 5px;
-}
-
-.timelineSliderRow input {
-  flex: 1;
-  accent-color: var(--ui-primary);
+.timeMachineCurrent {
+  flex: 0 1 176px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ui-text-muted);
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .historyRuin,
 .historyMilestone {
   display: block;
-  max-width: 112px;
+  min-width: 88px;
+  max-width: 150px;
   padding: 3px 5px;
+  overflow: hidden;
   color: var(--ui-text);
   font-size: 9px;
   font-weight: 800;
   text-align: center;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   pointer-events: none;
   background: var(--ui-label-surface);
   border: 1px solid var(--ui-label-border);
   border-radius: 5px;
 }
 
-.dockToggle {
+.dockToggle,
+.districtStrip button,
+.dockUtilities button {
   flex: 0 0 auto;
-  padding: 7px 9px;
-  color: var(--ui-input-text);
-  font-size: 11px;
-  background: var(--ui-primary);
-}
-
-.dockGroup {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.dockGroup span {
-  color: var(--ui-focus);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.dockGroup button {
   padding: 5px 7px;
   color: var(--ui-text);
   font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
   background: var(--ui-surface);
+  border: 2px solid var(--ui-surface-deep);
+  border-radius: 8px;
+  box-shadow: 0 2px 0 var(--ui-shadow);
 }
 
-.dockGroup button:hover {
+.dockToggle {
+  color: var(--ui-input-text);
+  background: var(--ui-primary);
+}
+
+.districtStrip button:hover,
+.dockUtilities button:hover {
   background: var(--ui-panel-hover);
+}
+
+.dockToggle:hover {
+  background: var(--ui-primary-hover);
 }
 
 .inspector,
@@ -1189,6 +1235,16 @@ code {
   font-weight: 800;
 }
 
+@media (max-height: 759px) {
+  .howItWorks.isInitial .howItWorksCard {
+    display: none;
+  }
+
+  .howItWorks.isInitial .howItWorksPill {
+    display: block;
+  }
+}
+
 @media (max-width: 920px) {
   .topBar {
     align-items: flex-start;
@@ -1208,9 +1264,8 @@ code {
     bottom: 52px;
   }
 
-  .dockGroup:first-of-type {
-    max-height: 58px;
-    overflow: auto;
+  .districtStrip {
+    max-width: 52vw;
   }
 }
 
@@ -1260,7 +1315,7 @@ code {
   }
 
   .cityCanvas {
-    bottom: 61px;
+    bottom: calc(71px + var(--city-dock-height, 52px) + 12px);
   }
 
   .legend {
@@ -1272,7 +1327,6 @@ code {
 
   .bottomDock {
     bottom: 71px;
-    flex-wrap: wrap;
     width: calc(100vw - 18px);
   }
 
@@ -1280,8 +1334,19 @@ code {
     width: auto;
   }
 
-  .dockGroup span {
-    width: 100%;
+  .districtStrip {
+    flex: 1 1 45%;
+    max-width: none;
+  }
+
+  .dockUtilities {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  .timeMachineCurrent {
+    display: none;
   }
 
   .inspector {

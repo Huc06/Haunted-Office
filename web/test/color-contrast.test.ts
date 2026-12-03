@@ -102,7 +102,7 @@ test("declared Halloween UI text, component, placeholder, and status pairs meet 
     { name: "search dropdown", foregroundSelector: ".citySearchResults", foregroundProperty: "color", backgroundSelector: ".citySearchResults", backgroundProperty: "background" },
     { name: "search result", foregroundSelector: ".citySearchResult", foregroundProperty: "color", backgroundSelector: ".citySearchResult", backgroundProperty: "background" },
     { name: "dock", foregroundSelector: ".bottomDock", foregroundProperty: "color", backgroundSelector: ".bottomDock", backgroundProperty: "background" },
-    { name: "dock controls", foregroundSelector: ".dockGroup button", foregroundProperty: "color", backgroundSelector: ".dockGroup button", backgroundProperty: "background" },
+    { name: "dock controls", foregroundSelector: ".districtStrip button", foregroundProperty: "color", backgroundSelector: ".districtStrip button", backgroundProperty: "background" },
     { name: "inspector", foregroundSelector: ".inspector", foregroundProperty: "color", backgroundSelector: ".inspector", backgroundProperty: "background" },
     { name: "keeper log", foregroundSelector: ".ledger", foregroundProperty: "color", backgroundSelector: ".ledger", backgroundProperty: "background" },
     { name: "explainer card", foregroundSelector: ".howItWorksCard", foregroundProperty: "color", backgroundSelector: ".howItWorksCard", backgroundProperty: "background" },

@@ -6,6 +6,7 @@ import type { Ghost } from "@/lib/ghost";
 import type { CityTimeline } from "@/lib/city-timeline";
 import { gravePlot, keeperWatchtowerPosition } from "./layout";
 import type { Position } from "./types";
+import type { LabelPlacement } from "@/lib/label-collision";
 import { scenePalette } from "@/lib/palette";
 
 const treePositions: Array<{ position: Position; blossom: boolean; size: number }> = [
@@ -117,7 +118,15 @@ export function CodeRiver() {
   );
 }
 
-export function KeeperWatchtower({ onSelect }: { onSelect: () => void }) {
+export function KeeperWatchtower({
+  labelsVisible,
+  labelPlacement,
+  onSelect,
+}: {
+  labelsVisible: boolean;
+  labelPlacement?: LabelPlacement;
+  onSelect: () => void;
+}) {
   const [x, y, z] = keeperWatchtowerPosition();
   return (
     <group position={[x, y, z]} onClick={(event) => { event.stopPropagation(); onSelect(); }}>
@@ -134,7 +143,11 @@ export function KeeperWatchtower({ onSelect }: { onSelect: () => void }) {
         <meshStandardMaterial color={scenePalette.candle} emissive={scenePalette.candleGlow} emissiveIntensity={0.8} />
       </mesh>
       <pointLight position={[0, 2.2, 0.9]} color={scenePalette.candleGlow} intensity={0.45} distance={4} />
-      <Html center position={[0, 4.35, 0]} zIndexRange={[19, 0]}><span className="historyRuin">Keeper watchtower</span></Html>
+      {labelsVisible && labelPlacement?.visible ? (
+        <Html center position={[0, 4.35, 0]} zIndexRange={[19, 0]}>
+          <span className="historyRuin" style={{ transform: `translate(${labelPlacement.offset.x}px, ${labelPlacement.offset.y}px)` }}>Keeper watchtower</span>
+        </Html>
+      ) : null}
     </group>
   );
 }
@@ -251,21 +264,39 @@ export function RailYard() {
   );
 }
 
-export function OldTown({ timeline }: { timeline: CityTimeline }) {
+export function OldTown({
+  timeline,
+  labelsVisible,
+  labelLayout,
+}: {
+  timeline: CityTimeline;
+  labelsVisible: boolean;
+  labelLayout: ReadonlyMap<string, LabelPlacement>;
+}) {
   return (
     <group position={[0, 0.28, -27]}>
       {timeline.ruins.slice(0, 20).map((ruin, index) => {
         const x = -12 + (index % 8) * 3.35;
         const z = -1.5 + Math.floor(index / 8) * 2.1;
+        const height = 1.6 + (index % 3) * 0.55;
+        const labelPlacement = labelLayout.get(`ruin:${ruin.path}:${ruin.commitSha}`);
         return (
           <group key={`${ruin.path}-${ruin.commitSha}`} position={[x, 0, z]}>
             <mesh castShadow>
-              <boxGeometry args={[1.6, 1.6 + (index % 3) * 0.55, 1.25]} />
+              <boxGeometry args={[1.6, height, 1.25]} />
               <meshBasicMaterial color={scenePalette.ruinOutline} wireframe transparent opacity={0.76} />
             </mesh>
-            <Html center position={[0, 2.6, 0]} zIndexRange={[18, 0]}>
-              <span className="historyRuin" title={`Removed in ${ruin.shortSha}: ${ruin.subject}`}>{ruin.path.split("/").pop()} · {ruin.shortSha}</span>
-            </Html>
+            {labelsVisible && labelPlacement?.visible ? (
+              <Html center position={[0, height + 1, 0]} zIndexRange={[18, 0]}>
+                <span
+                  className="historyRuin"
+                  title={`Removed in ${ruin.shortSha}: ${ruin.subject}`}
+                  style={{ transform: `translate(${labelPlacement.offset.x}px, ${labelPlacement.offset.y}px)` }}
+                >
+                  {ruin.path.split("/").pop()} · {ruin.shortSha}
+                </span>
+              </Html>
+            ) : null}
           </group>
         );
       })}

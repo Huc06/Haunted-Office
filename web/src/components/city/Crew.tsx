@@ -20,6 +20,7 @@ export function Crew({
   selection,
   labelsVisible,
   labelLayout,
+  markerVisible,
   dimmedIds,
   reducedMotion,
   onSelect,
@@ -30,6 +31,7 @@ export function Crew({
   selection: InspectorSelection | null;
   labelsVisible: boolean;
   labelLayout: ReadonlyMap<string, LabelPlacement>;
+  markerVisible: ReadonlyMap<string, boolean>;
   dimmedIds: Set<string>;
   reducedMotion: boolean;
   onSelect: (selection: InspectorSelection) => void;
@@ -47,6 +49,7 @@ export function Crew({
           dimmed={dimmedIds.has(member.id)}
           labelsVisible={labelsVisible}
           labelPlacement={labelLayout.get(`crew:${member.id}`)}
+          markerVisible={markerVisible.get(`marker:crew:${member.id}`) === true}
           reducedMotion={reducedMotion}
           onSelect={() => onSelect({ type: "crew", id: member.id })}
           onLabelHover={(hovered) => onLabelHover(hovered ? `crew:${member.id}` : null)}
@@ -64,6 +67,7 @@ function CrewCharacter({
   dimmed,
   labelsVisible,
   labelPlacement,
+  markerVisible,
   reducedMotion,
   onSelect,
   onLabelHover,
@@ -75,6 +79,7 @@ function CrewCharacter({
   dimmed: boolean;
   labelsVisible: boolean;
   labelPlacement?: LabelPlacement;
+  markerVisible: boolean;
   reducedMotion: boolean;
   onSelect: () => void;
   onLabelHover: (hovered: boolean) => void;
@@ -118,7 +123,7 @@ function CrewCharacter({
       {dimmed ? <mesh position={[0, 1.15, 0]}><sphereGeometry args={[1, 16, 12]} /><meshBasicMaterial color={scenePalette.dimOverlay} transparent opacity={0.26} depthWrite={false} /></mesh> : null}
       {selected ? <SelectionRing /> : null}
       {labelsVisible && labelPlacement?.visible ? <CrewLabel name={member.id} offset={labelPlacement.offset} /> : null}
-      {labelsVisible && labelPlacement && !labelPlacement.visible ? (
+      {labelsVisible && markerVisible ? (
         <CrewMarker name={member.id} onFocus={onLabelFocus} />
       ) : null}
     </group>

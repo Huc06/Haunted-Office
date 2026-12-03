@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   offsetRectangle,
   placeScreenLabels,
+  placeScreenMarkers,
   rectanglesIntersect,
   type ScreenLabel,
 } from "../src/lib/label-collision";
@@ -51,4 +52,52 @@ test("screen collision placement is deterministic across input order", () => {
   ];
 
   assert.deepEqual(placeScreenLabels(labels), placeScreenLabels([...labels].reverse()));
+});
+
+test("markers stay below retained labels, hide with their own label, and cap per district", () => {
+  const labels: ScreenLabel[] = [
+    { id: "district:planning", priority: 1_000, rect: { x: 0, y: 0, width: 160, height: 50 } },
+    { id: "building:visible", priority: 200, rect: { x: 220, y: 0, width: 88, height: 24 } },
+    { id: "building:hidden", priority: 200, rect: { x: 0, y: 0, width: 160, height: 50 } },
+  ];
+  const placements = new Map(placeScreenMarkers(labels, [
+    { id: "marker:00-visible", labelId: "building:visible", districtId: "planning", rect: { x: 220, y: 0, width: 12, height: 12 } },
+    { id: "marker:01-over-label", labelId: "building:hidden", districtId: "planning", rect: { x: 16, y: 14, width: 12, height: 12 } },
+    { id: "marker:10-one", labelId: "building:hidden", districtId: "planning", rect: { x: 180, y: 0, width: 12, height: 12 } },
+    { id: "marker:20-two", labelId: "building:hidden", districtId: "planning", rect: { x: 198, y: 0, width: 12, height: 12 } },
+    { id: "marker:30-three", labelId: "building:hidden", districtId: "planning", rect: { x: 216, y: 40, width: 12, height: 12 } },
+    { id: "marker:40-four", labelId: "building:hidden", districtId: "planning", rect: { x: 234, y: 40, width: 12, height: 12 } },
+  ]).map((placement) => [placement.id, placement] as const));
+
+  assert.equal(placements.get("marker:00-visible")?.visible, false);
+  assert.equal(placements.get("marker:01-over-label")?.visible, false);
+  assert.equal(placements.get("marker:10-one")?.visible, true);
+  assert.equal(placements.get("marker:20-two")?.visible, true);
+  assert.equal(placements.get("marker:30-three")?.visible, true);
+  assert.equal(placements.get("marker:40-four")?.visible, false);
+});
+
+test("hidden-label dots never overlap a visible Gate district label", () => {
+  const placements = new Map(placeScreenMarkers([
+    { id: "district:gate", priority: 1_000, rect: { x: 420, y: 180, width: 146, height: 46 } },
+    { id: "building:waiting", priority: 200, rect: { x: 420, y: 180, width: 146, height: 46 } },
+  ], [
+    { id: "marker:gate-one", labelId: "building:waiting", districtId: "gate", rect: { x: 438, y: 194, width: 12, height: 12 } },
+    { id: "marker:gate-two", labelId: "building:waiting", districtId: "gate", rect: { x: 520, y: 204, width: 12, height: 12 } },
+  ]).map((placement) => [placement.id, placement] as const));
+
+  assert.equal(placements.get("marker:gate-one")?.visible, false);
+  assert.equal(placements.get("marker:gate-two")?.visible, false);
+});
+
+test("the Crew Html marker also yields to the projected Gate district label", () => {
+  const placements = new Map(placeScreenMarkers([
+    { id: "district:gate", priority: 1_000, rect: { x: 420, y: 180, width: 146, height: 46 } },
+    { id: "crew:keeper", priority: 300, rect: { x: 420, y: 180, width: 64, height: 24 } },
+  ], [
+    // CityScene creates this exact ID for CrewMarker in Crew.tsx.
+    { id: "marker:crew:keeper", labelId: "crew:keeper", districtId: "plaza", rect: { x: 500, y: 198, width: 12, height: 12 } },
+  ]).map((placement) => [placement.id, placement] as const));
+
+  assert.equal(placements.get("marker:crew:keeper")?.visible, false);
 });

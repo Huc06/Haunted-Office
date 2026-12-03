@@ -227,6 +227,18 @@ Incremental implementation plan for the Haunted city.
   - [x] 27.5 Add the Ask the Keeper panel and a reduced-motion-safe watchtower-to-results tour that keeps cited lines in the Inspector. (covers reqs 244, 245)
   - [x] 27.6 Add Node `node:test` coverage for context-tool auth, scope, limit, ranking and browser tour order. (covers req 248)
 
+- [x] 28. Polish the outskirts ring after Whole city inspection.
+  - [x] 28.1 Add bounded no-wrap labels and collision-aware Old town ruin placement, including same-commit ruins. (covers req 249)
+  - [x] 28.2 Make hidden-label base markers low-priority, bounded per district, and excluded by visible label rectangles. (covers req 250)
+  - [x] 28.3 Put the Time machine in the dock as a wide second row and a narrow expandable Time control. (covers req 251)
+  - [x] 28.4 Place every occupied ring area in compact grids, group Code roots into blocks, and frame the occupied ring in the free Whole-city viewport. (covers reqs 252, 254)
+  - [x] 28.5 Preserve complete Ghost count badge text with the bounded label treatment. (covers req 253)
+  - [x] 28.6 Add `node:test` coverage for label/marker collisions, compact grids, and free-area Whole-city framing; verify the 2880×1624 view and HTTP city and Connect responses. (covers req 255)
+  - [x] 28.7 Keep the dock within the laptop and large-viewport height budgets, with one scrollable District row, trailing toggles, and Time collapsed by default. (covers reqs 256, 257)
+  - [x] 28.8 Measure the dock to reserve the How it works card and city canvas, and fold the card at short heights. (covers req 258)
+  - [x] 28.9 Reject hidden-label markers inside every visible label rectangle, including the Gate district label. (covers req 259)
+  - [x] 28.10 Derive Whole-city free-area framing from the measured dock and left-card reserve, with pure laptop and large-viewport budget and framing tests. (covers req 260)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.

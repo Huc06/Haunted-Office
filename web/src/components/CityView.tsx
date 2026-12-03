@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { buildingExistsAtCommit } from "@/lib/city-timeline-shared";
 import { DISTRICTS, districtById, type CityData, type CityTraceTask, type DistrictDefinition } from "@/lib/city";
 import type { CityGhostData, GhostActionResponse } from "@/lib/ghost-data";
@@ -23,9 +23,8 @@ import {
   hostForGhost,
   keeperWatchtowerPosition,
   positionForBuilding,
-  wholeCityDistance,
-  wholeCityPosition,
 } from "./city/layout";
+import { frameWholeCityInViewport, cityFreeViewport } from "./city/viewport-layout";
 import { TopBar } from "./city/TopBar";
 import { TimeMachine } from "./city/TimeMachine";
 import type { CameraFocus, Flight, Position } from "./city/types";
@@ -45,17 +44,33 @@ function useReducedMotion() {
   return reducedMotion;
 }
 
-function viewportAspect() {
-  if (typeof window === "undefined") return 16 / 9;
-  return window.innerWidth / Math.max(1, window.innerHeight - 115);
+const INITIAL_DOCK_HEIGHT = 52;
+
+function cityViewport(dockHeight: number, cardOpen = false) {
+  if (typeof window === "undefined") {
+    return cityFreeViewport({ width: 1440, height: 900, dockHeight, cardOpen });
+  }
+  return cityFreeViewport({
+    width: window.innerWidth,
+    height: window.innerHeight,
+    dockHeight,
+    cardOpen,
+  });
 }
 
-function wholeCityFocus(aspect: number, key: string): CameraFocus {
-  return {
-    position: wholeCityPosition(),
-    distance: wholeCityDistance(aspect),
-    key,
-  };
+function viewportAspect(dockHeight = INITIAL_DOCK_HEIGHT) {
+  return cityViewport(dockHeight).aspect;
+}
+
+function wholeCityFocus(
+  city: CityData,
+  dockHeight: number,
+  key: string,
+  leftOverlayOpen = false,
+): CameraFocus {
+  const viewport = cityViewport(dockHeight, leftOverlayOpen);
+  const frame = frameWholeCityInViewport(city.buildings, viewport);
+  return { ...frame, key, adjustForLeftOverlay: false };
 }
 
 function traceTasksForSelection(
@@ -98,9 +113,11 @@ export default function CityView({
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const [keeperOpen, setKeeperOpen] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [timeExpanded, setTimeExpanded] = useState(false);
+  const [dockHeight, setDockHeight] = useState(INITIAL_DOCK_HEIGHT);
   const [howItWorksWideOpen, setHowItWorksWideOpen] = useState(false);
-  const [canvasAspect, setCanvasAspect] = useState(viewportAspect);
-  const [focus, setFocus] = useState<CameraFocus>(() => wholeCityFocus(viewportAspect(), "whole"));
+  const [canvasAspect, setCanvasAspect] = useState(() => viewportAspect(INITIAL_DOCK_HEIGHT));
+  const [focus, setFocus] = useState<CameraFocus>(() => wholeCityFocus(initialCity, INITIAL_DOCK_HEIGHT, "whole"));
   const [focusedDistrictId, setFocusedDistrictId] = useState<DistrictDefinition["id"] | null>(null);
   const [history, setHistory] = useState<PreviewLogEntry[]>([]);
   const [flights, setFlights] = useState<Flight[]>([]);
@@ -127,16 +144,17 @@ export default function CityView({
   );
 
   useEffect(() => {
-    const updateAspect = () => setCanvasAspect(viewportAspect());
+    const updateAspect = () => setCanvasAspect(viewportAspect(dockHeight));
+    updateAspect();
     window.addEventListener("resize", updateAspect);
     return () => window.removeEventListener("resize", updateAspect);
-  }, []);
+  }, [dockHeight]);
 
   useEffect(() => {
     setFocus((current) =>
-      current.key.startsWith("whole") ? wholeCityFocus(canvasAspect, `whole-${Date.now()}`) : current,
+      current.key.startsWith("whole") ? wholeCityFocus(city, dockHeight, `whole-${Date.now()}`, howItWorksWideOpen) : current,
     );
-  }, [canvasAspect]);
+  }, [canvasAspect, city, dockHeight, howItWorksWideOpen]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -169,8 +187,8 @@ export default function CityView({
 
   const focusWholeCity = useCallback(() => {
     setFocusedDistrictId(null);
-    setFocus(wholeCityFocus(canvasAspect, `whole-${Date.now()}`));
-  }, [canvasAspect]);
+    setFocus(wholeCityFocus(city, dockHeight, `whole-${Date.now()}`, howItWorksWideOpen));
+  }, [city, dockHeight, howItWorksWideOpen]);
 
   const selectTimeline = useCallback((index: number) => {
     setTimelineIndex(Math.max(0, Math.min(city.timeline.commits.length, index)));
@@ -432,7 +450,10 @@ export default function CityView({
   ];
 
   return (
-    <main className="cityShell">
+    <main
+      className="cityShell"
+      style={{ "--city-dock-height": `${dockHeight}px` } as CSSProperties}
+    >
       <TopBar
         tabs={tabs}
         historyCount={history.length}
@@ -472,22 +493,28 @@ export default function CityView({
       <HowItWorks
         inspectorOpen={selection !== null}
         dockCollapsed={dockCollapsed}
+        dockClearance={dockHeight + 60}
         documentationUrl={documentationUrl}
         onWideOpenChange={setHowItWorksWideOpen}
-      />
-      <TimeMachine
-        timeline={city.timeline}
-        value={timelineIndex}
-        reducedMotion={reducedMotion}
-        onChange={selectTimeline}
-        onPlay={playTimeline}
       />
       <Dock
         districts={DISTRICTS}
         collapsed={dockCollapsed}
         labelsVisible={labelsVisible}
         fogVisible={fogVisible}
+        timeExpanded={timeExpanded}
+        timeMachine={(
+          <TimeMachine
+            timeline={city.timeline}
+            value={timelineIndex}
+            reducedMotion={reducedMotion}
+            onChange={selectTimeline}
+            onPlay={playTimeline}
+          />
+        )}
+        onHeightChange={(height) => setDockHeight((current) => current === height ? current : height)}
         onToggle={() => setDockCollapsed((collapsed) => !collapsed)}
+        onToggleTime={() => setTimeExpanded((expanded) => !expanded)}
         onFocusDistrict={focusDistrict}
         onFocusWholeCity={focusWholeCity}
         onToggleLabels={() => setLabelsVisible((visible) => !visible)}

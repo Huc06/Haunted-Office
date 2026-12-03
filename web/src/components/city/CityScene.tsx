@@ -7,8 +7,10 @@ import { relatedBuildingIds, relationOwnerId, visibleRelations } from "@/lib/cit
 import { buildingVisualHeight, DISTRICTS } from "@/lib/city";
 import {
   placeScreenLabels,
+  placeScreenMarkers,
   type LabelPlacement,
   type ScreenLabel,
+  type ScreenMarker,
 } from "@/lib/label-collision";
 import type { Ghost } from "@/lib/ghost";
 import type { InspectorSelection } from "../GhostPanel";
@@ -18,7 +20,7 @@ import { Crew } from "./Crew";
 import { FogVolumes } from "./FogVolumes";
 import { Ghosts } from "./Ghosts";
 import { Relations, TraceBridges } from "./Relations";
-import { buildPositions, hostForGhost } from "./layout";
+import { buildPositions, ghostPosition, hostForGhost } from "./layout";
 import { Canal, CodeRiver, Gate, Graveyard, KeeperWatchtower, OldTown, PlazaFountain, RailYard, Roads, TimelineRoad, Trees } from "./Scenery";
 import type { CameraFocus, Flight, Position } from "./types";
 import { scenePalette } from "@/lib/palette";
@@ -44,6 +46,15 @@ interface SceneLabel extends ScreenLabel {
   worldPosition: Position;
 }
 
+interface SceneMarker extends ScreenMarker {
+  worldPosition: Position;
+}
+
+interface SceneLabelLayout {
+  labels: ReadonlyMap<string, LabelPlacement>;
+  markers: ReadonlyMap<string, boolean>;
+}
+
 const districtLabelId = (id: string) => `district:${id}`;
 const buildingLabelId = (id: string) => `building:${id}`;
 const crewLabelId = (id: string) => `crew:${id}`;
@@ -53,13 +64,13 @@ function placementMap(placements: readonly LabelPlacement[]) {
 }
 
 function visibleLayoutChanged(
-  previous: ReadonlyMap<string, LabelPlacement>,
-  next: ReadonlyMap<string, LabelPlacement>,
+  previous: SceneLabelLayout,
+  next: SceneLabelLayout,
 ) {
-  if (previous.size !== next.size) return true;
+  if (previous.labels.size !== next.labels.size || previous.markers.size !== next.markers.size) return true;
 
-  for (const [id, placement] of next) {
-    const current = previous.get(id);
+  for (const [id, placement] of next.labels) {
+    const current = previous.labels.get(id);
     if (
       !current ||
       current.visible !== placement.visible ||
@@ -68,20 +79,28 @@ function visibleLayoutChanged(
     ) return true;
   }
 
+  for (const [id, visible] of next.markers) {
+    if (previous.markers.get(id) !== visible) return true;
+  }
+
   return false;
 }
 
 function LabelCollisionPass({
   labels,
+  markers,
+  markerBlockers,
   onChange,
   onZoomedDistrictChange,
 }: {
   labels: readonly SceneLabel[];
-  onChange: (placements: ReadonlyMap<string, LabelPlacement>) => void;
+  markers: readonly SceneMarker[];
+  markerBlockers: readonly SceneLabel[];
+  onChange: (layout: SceneLabelLayout) => void;
   onZoomedDistrictChange: (districtId: DistrictId | null) => void;
 }) {
   const { camera, size } = useThree();
-  const current = useRef<ReadonlyMap<string, LabelPlacement>>(new Map());
+  const current = useRef<SceneLabelLayout>({ labels: new Map(), markers: new Map() });
   const projected = useRef(new THREE.Vector3());
   const target = useRef(new THREE.Vector3());
   const zoomedDistrict = useRef<DistrictId | null>(null);
@@ -117,7 +136,32 @@ function LabelCollisionPass({
         },
       }];
     });
-    const next = placementMap(placeScreenLabels(screenLabels));
+    const screenMarkers = markers.flatMap((marker) => {
+      const point = projected.current.set(...marker.worldPosition).project(camera);
+      if (point.z < -1 || point.z > 1) return [];
+
+      return [{
+        ...marker,
+        rect: {
+          ...marker.rect,
+          x: (point.x + 1) * size.width * 0.5 - marker.rect.width * 0.5,
+          y: (1 - point.y) * size.height * 0.5 - marker.rect.height * 0.5,
+        },
+      }];
+    });
+    const screenMarkerBlockers = markerBlockers.flatMap((blocker) => {
+      const point = projected.current.set(...blocker.worldPosition).project(camera);
+      if (point.z < -1 || point.z > 1) return [];
+      return [{
+        ...blocker.rect,
+        x: (point.x + 1) * size.width * 0.5 - blocker.rect.width * 0.5,
+        y: (1 - point.y) * size.height * 0.5 - blocker.rect.height * 0.5,
+      }];
+    });
+    const next: SceneLabelLayout = {
+      labels: placementMap(placeScreenLabels(screenLabels)),
+      markers: new Map(placeScreenMarkers(screenLabels, screenMarkers, 3, screenMarkerBlockers).map((placement) => [placement.id, placement.visible])),
+    };
 
     if (visibleLayoutChanged(current.current, next)) {
       current.current = next;
@@ -145,7 +189,7 @@ export function CityScene({
   onSelectTimeline,
 }: CitySceneProps) {
   const positions = useMemo(() => buildPositions(city.buildings), [city.buildings]);
-  const [labelLayout, setLabelLayout] = useState<ReadonlyMap<string, LabelPlacement>>(new Map());
+  const [labelLayout, setLabelLayout] = useState<SceneLabelLayout>({ labels: new Map(), markers: new Map() });
   const [zoomedDistrictId, setZoomedDistrictId] = useState<DistrictId | null>(null);
   const [hoveredLabelId, setHoveredLabelId] = useState<string | null>(null);
   const [focusedLabelId, setFocusedLabelId] = useState<string | null>(null);
@@ -206,8 +250,74 @@ export function CityScene({
       };
     });
 
-    return [...districtLabels, ...buildingLabels, ...crewLabels];
-  }, [activeDistrictId, activeLabelId, city.buildings, city.crew, labelsVisible, positions]);
+    const ruinLabels = city.timeline.ruins.slice(0, 20).map((ruin, index) => {
+      const x = -12 + (index % 8) * 3.35;
+      const z = -28.5 + Math.floor(index / 8) * 2.1;
+      const height = 1.6 + (index % 3) * 0.55;
+      return {
+        id: `ruin:${ruin.path}:${ruin.commitSha}`,
+        priority: 180,
+        worldPosition: [x, height + 1, z] as Position,
+        rect: { x: 0, y: 0, width: 136, height: 24 },
+      };
+    });
+    const watchtowerLabel = {
+      id: "watchtower:keeper",
+      priority: 300,
+      worldPosition: [-33, 4.35, 25] as Position,
+      rect: { x: 0, y: 0, width: 124, height: 24 },
+    };
+
+    return [...districtLabels, ...buildingLabels, ...crewLabels, ...ruinLabels, watchtowerLabel];
+  }, [activeDistrictId, activeLabelId, city.buildings, city.crew, city.timeline.ruins, labelsVisible, positions]);
+  const markers = useMemo<SceneMarker[]>(() => {
+    if (!labelsVisible) return [];
+    return [
+      ...city.buildings.map((building) => {
+        const position = positions.get(building.id) ?? [0, 0, 0];
+        return {
+          id: `marker:${building.id}`,
+          labelId: buildingLabelId(building.id),
+          districtId: building.district,
+          worldPosition: [position[0], position[1] + 0.56, position[2]] as Position,
+          rect: { x: 0, y: 0, width: 12, height: 12 },
+        };
+      }),
+      ...city.crew.map((member, index) => {
+        const position: Position = [-2.4 + (index % 2) * 4.8, 0.28, -5 + Math.floor(index / 2) * 2.1];
+        return {
+          id: `marker:crew:${member.id}`,
+          labelId: crewLabelId(member.id),
+          districtId: "plaza",
+          // Matches CrewMarker's Html anchor within its character group.
+          worldPosition: [position[0], position[1] + 2.18, position[2]] as Position,
+          rect: { x: 0, y: 0, width: 12, height: 12 },
+        };
+      }),
+    ];
+  }, [city.buildings, city.crew, labelsVisible, positions]);
+  const markerBlockers = useMemo<SceneLabel[]>(() => {
+    if (!labelsVisible) return [];
+    return ghosts
+      .filter((ghost) => ghost.status === "open" || ghost.status === "buried")
+      .flatMap((ghost) => {
+        const position = ghostPosition(ghost, city.buildings, positions, ghosts);
+        return [
+          {
+            id: `ghost-label-blocker:${ghost.id}`,
+            priority: 0,
+            worldPosition: [position[0], position[1] + 4.45, position[2]] as Position,
+            rect: { x: 0, y: 0, width: 160, height: 26 },
+          },
+          {
+            id: `ghost-badge-blocker:${ghost.id}`,
+            priority: 0,
+            worldPosition: [position[0], position[1] + 3.8, position[2]] as Position,
+            rect: { x: 0, y: 0, width: 132, height: 24 },
+          },
+        ];
+      });
+  }, [city.buildings, ghosts, labelsVisible, positions]);
 
   return (
     <Canvas
@@ -245,14 +355,18 @@ export function CityScene({
         buildings={city.buildings}
         ghostsPresent={{ gate: gateHasGhost, graveyard: graveyardHasGhost }}
         labelsVisible={labelsVisible}
-        labelLayout={labelLayout}
+        labelLayout={labelLayout.labels}
         onSelect={onSelect}
       />
       <PlazaFountain />
       <RailYard />
-      <OldTown timeline={city.timeline} />
+      <OldTown timeline={city.timeline} labelsVisible={labelsVisible} labelLayout={labelLayout.labels} />
       <TimelineRoad timeline={city.timeline} onSelectCommit={onSelectTimeline} />
-      <KeeperWatchtower onSelect={() => onSelect({ type: "district", id: "docs" })} />
+      <KeeperWatchtower
+        labelsVisible={labelsVisible}
+        labelPlacement={labelLayout.labels.get("watchtower:keeper")}
+        onSelect={() => onSelect({ type: "district", id: "docs" })}
+      />
       <Graveyard ghosts={ghosts} />
       <Trees />
       <FogVolumes
@@ -266,7 +380,8 @@ export function CityScene({
         positions={positions}
         selection={selection}
         labelsVisible={labelsVisible}
-        labelLayout={labelLayout}
+        labelLayout={labelLayout.labels}
+        markerVisible={labelLayout.markers}
         dimmedBuildingIds={selectedOwner ? new Set(city.buildings.filter((building) => building.id !== selectedOwner && !relatedBuildings.has(building.id)).map((building) => building.id)) : new Set()}
         onSelect={onSelect}
         onLabelHover={setHoveredLabelId}
@@ -276,7 +391,8 @@ export function CityScene({
         crew={city.crew}
         selection={selection}
         labelsVisible={labelsVisible}
-        labelLayout={labelLayout}
+        labelLayout={labelLayout.labels}
+        markerVisible={labelLayout.markers}
         dimmedIds={selectedOwner ? new Set(city.crew.filter((member) => !relatedOwners.has(member.path)).map((member) => member.id)) : new Set()}
         reducedMotion={reducedMotion}
         onSelect={onSelect}
@@ -312,6 +428,8 @@ export function CityScene({
       />
       <LabelCollisionPass
         labels={labels}
+        markers={markers}
+        markerBlockers={markerBlockers}
         onChange={setLabelLayout}
         onZoomedDistrictChange={setZoomedDistrictId}
       />

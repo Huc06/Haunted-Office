@@ -94,9 +94,16 @@ Evidence of which Kiro feature did which job. Add an entry at the time the featu
 - Result: a HEAD-cached trace reader, temporary-Git-fixture coverage, Code district buildings, Inspector Trace records, and Planning-office bridge lines.
 - What worked or did not: Git access is restricted to `execFile` argument arrays and reached source paths are filtered before visual use.
 
-### Specs: Ask the Keeper and Docs quarter
+### Specs: outskirts ring polish
 - Date: 2026-12-03
-- Task or issue: GitHub issue #26, haunted-city task 27
-- What we asked Kiro to do: add source-only Keeper context search, cited tours, and a Docs quarter based on real Markdown files.
-- Result: read-only `search_context`, Keeper read permissions, Docs quarter and watchtower, a cited-lines-only panel, and client/server Node tests.
-- What worked or did not: the browser import boundary check caught the prior timeline mistake; the existing traceability bridge import was also moved behind a server-restricted web module so both running pages build cleanly.
+- Task or issue: GitHub issue #26, haunted-city task 28
+- What we asked Kiro to do: resolve whole-city ring label, marker, dock, grid, framing, and Ghost-badge issues at the wide city viewport.
+- Result: shared no-wrap label treatment, collision-aware base markers and Old town labels, compact ring grids, dock-owned Time machine controls, and pure collision/grid/framing tests.
+- What worked or did not: web and server tests plus TypeScript checks pass; both local routes return HTTP 200 without a build error. Headless Chrome at 2880×1624 initialized the controls but did not paint the WebGL scene on this host, so the browser visual verification remains unticked.
+
+### Specs: compact dock and free city canvas
+- Date: 2026-12-03
+- Task or issue: GitHub issue #26, haunted-city task 28.7–28.10
+- What we asked Kiro to do: keep the dock compact at the laptop viewport, reserve its measured height for the explainer and Whole-city camera, and prevent fallback dots from entering district label cards.
+- Result: the dock now has one scrollable District row with collapsed Time controls, the explainer folds below 760px and clears the measured dock, and Whole-city framing uses the remaining canvas.
+- What worked or did not: `cd web && npm test` (52 passing), `npx tsc --noEmit -p .`, and `curl http://localhost:3000/` (200, no Build Error) pass. Pure tests cover both bottom-UI budgets, both framing sizes, and Gate-label marker rejection.

@@ -13,6 +13,7 @@ interface BuildingsProps {
   selection: InspectorSelection | null;
   labelsVisible: boolean;
   labelLayout: ReadonlyMap<string, LabelPlacement>;
+  markerVisible: ReadonlyMap<string, boolean>;
   dimmedBuildingIds: Set<string>;
   onSelect: (selection: InspectorSelection) => void;
   onLabelHover: (id: string | null) => void;
@@ -120,6 +121,7 @@ export function Buildings({
   selection,
   labelsVisible,
   labelLayout,
+  markerVisible,
   dimmedBuildingIds,
   onSelect,
   onLabelHover,
@@ -136,6 +138,7 @@ export function Buildings({
           dimmed={dimmedBuildingIds.has(building.id)}
           labelsVisible={labelsVisible}
           labelPlacement={labelLayout.get(`building:${building.id}`)}
+          markerVisible={markerVisible.get(`marker:${building.id}`) === true}
           onSelect={() => onSelect({ type: "building", id: building.id })}
           onLabelHover={(hovered) => onLabelHover(hovered ? `building:${building.id}` : null)}
           onLabelFocus={() => onLabelFocus(`building:${building.id}`)}
@@ -152,6 +155,7 @@ function ToyBuilding({
   dimmed,
   labelsVisible,
   labelPlacement,
+  markerVisible,
   onSelect,
   onLabelHover,
   onLabelFocus,
@@ -162,6 +166,7 @@ function ToyBuilding({
   dimmed: boolean;
   labelsVisible: boolean;
   labelPlacement?: LabelPlacement;
+  markerVisible: boolean;
   onSelect: () => void;
   onLabelHover: (hovered: boolean) => void;
   onLabelFocus: () => void;
@@ -198,8 +203,8 @@ function ToyBuilding({
       {labelsVisible && labelPlacement?.visible ? (
         <BuildingLabel label={building.label} height={roofHeight} offset={labelPlacement.offset} />
       ) : null}
-      {labelsVisible && labelPlacement && !labelPlacement.visible ? (
-        <LabelMarker label={building.label} height={roofHeight} onFocus={onLabelFocus} />
+      {labelsVisible && markerVisible ? (
+        <LabelMarker label={building.label} onFocus={onLabelFocus} />
       ) : null}
     </group>
   );
@@ -244,15 +249,13 @@ function BuildingLabel({
 
 function LabelMarker({
   label,
-  height,
   onFocus,
 }: {
   label: string;
-  height: number;
   onFocus: () => void;
 }) {
   return (
-    <Html center position={[0, height + 1.4, 0]} zIndexRange={[20, 0]}>
+    <Html center position={[0, 0.64, 0]} zIndexRange={[20, 0]}>
       <button
         className="labelMarker"
         type="button"

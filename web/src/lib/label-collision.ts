@@ -24,6 +24,18 @@ export interface LabelPlacement {
   offset: LabelOffset;
 }
 
+export interface ScreenMarker {
+  id: string;
+  labelId: string;
+  districtId: string;
+  rect: LabelRectangle;
+}
+
+export interface MarkerPlacement {
+  id: string;
+  visible: boolean;
+}
+
 const offsets: readonly LabelOffset[] = [
   { x: 0, y: 0 },
   { x: 12, y: 0 },
@@ -94,6 +106,46 @@ export function placeScreenLabels(labels: readonly ScreenLabel[]): LabelPlacemen
       placements.set(label.id, { id: label.id, visible: true, offset });
     } else {
       placements.set(label.id, { id: label.id, visible: false, offset: offsets[0] });
+    }
+  }
+
+  return [...placements.values()].sort((left, right) => left.id.localeCompare(right.id));
+}
+
+/**
+ * Retains low-priority Building-base markers only after labels have claimed screen space.
+ * Markers never replace a visible Building label and each district has a bounded dot count.
+ */
+export function placeScreenMarkers(
+  labels: readonly ScreenLabel[],
+  markers: readonly ScreenMarker[],
+  maximumPerDistrict = 3,
+  additionalVisibleLabelRectangles: readonly LabelRectangle[] = [],
+): MarkerPlacement[] {
+  const labelById = new Map(labels.map((label) => [label.id, label]));
+  const labelPlacements = placeScreenLabels(labels);
+  const visibleLabels = new Set(labelPlacements.filter((placement) => placement.visible).map((placement) => placement.id));
+  const acceptedLabelRectangles = labelPlacements.flatMap((placement) => {
+    const label = labelById.get(placement.id);
+    return label && placement.visible ? [offsetRectangle(label.rect, placement.offset)] : [];
+  });
+  const acceptedMarkers: LabelRectangle[] = [];
+  const perDistrict = new Map<string, number>();
+  const placements = new Map<string, MarkerPlacement>();
+
+  for (const marker of [...markers].sort((left, right) => left.id.localeCompare(right.id))) {
+    const count = perDistrict.get(marker.districtId) ?? 0;
+    const overlapsVisibleLabel = [...acceptedLabelRectangles, ...additionalVisibleLabelRectangles]
+      .some((label) => rectanglesIntersect(marker.rect, label));
+    const visible = !visibleLabels.has(marker.labelId) &&
+      count < maximumPerDistrict &&
+      !overlapsVisibleLabel &&
+      acceptedMarkers.every((accepted) => !rectanglesIntersect(marker.rect, accepted));
+
+    placements.set(marker.id, { id: marker.id, visible });
+    if (visible) {
+      perDistrict.set(marker.districtId, count + 1);
+      acceptedMarkers.push(marker.rect);
     }
   }
 
