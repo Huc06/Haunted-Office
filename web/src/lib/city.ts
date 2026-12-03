@@ -1,3 +1,4 @@
+import type { BuildingLastTouched } from "./building-age";
 import { districtPalette } from "./palette";
 
 export const DISTRICT_IDS = [
@@ -61,6 +62,7 @@ export interface CityBuilding {
   district: DistrictId;
   kind: BuildingKind;
   content?: BuildingContent;
+  lastTouched?: BuildingLastTouched;
 }
 
 export interface CrewMember {

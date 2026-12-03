@@ -63,6 +63,7 @@ function BuildingFacts({ building, ghosts }: { building: CityBuilding; ghosts: G
       <dt>Path</dt><dd className="citation">{building.path}</dd>
       <dt>Kind</dt><dd>{building.kind}</dd>
       {spec ? <><dt>Tasks:</dt><dd>{spec.completedTaskCount} of {spec.taskCount} done</dd><dt>Task file</dt><dd className="citation">{spec.tasksPath}</dd></> : null}
+      {building.lastTouched ? <><dt>Last touched</dt><dd>{building.lastTouched.date} ({building.lastTouched.daysAgo} days ago) in <code>{building.lastTouched.shortSha ?? "uncommitted"}</code></dd></> : null}
       <dt>Ghosts</dt><dd>{associated.length}</dd>
     </dl>
   );

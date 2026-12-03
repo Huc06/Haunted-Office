@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
+import { execFile as execFileCallback } from "node:child_process";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 import test from "node:test";
 
+import { clearBuildingAgeCache, FOG_AGE_THRESHOLDS_DAYS } from "../src/lib/building-age";
 import { discoverCity } from "../src/lib/city-reader";
+
+const execFile = promisify(execFileCallback);
+
+async function git(root: string, args: string[], env?: NodeJS.ProcessEnv) {
+  return execFile("git", args, { cwd: root, env, timeout: 5_000 });
+}
 
 async function withFixture(run: (root: string) => Promise<void>) {
   const root = await mkdtemp(path.join(tmpdir(), "haunted-city-reader-"));
@@ -19,6 +28,16 @@ async function writeFixture(root: string, relativePath: string, content: string)
   const target = path.join(root, relativePath);
   await mkdir(path.dirname(target), { recursive: true });
   await writeFile(target, content, "utf8");
+}
+
+async function commitFixtureFile(root: string, relativePath: string, daysAgo: number, now: number) {
+  const date = new Date(now - daysAgo * 86_400_000).toISOString();
+  await git(root, ["add", "--", relativePath]);
+  await git(root, ["commit", "-m", `touch ${relativePath}`], {
+    ...process.env,
+    GIT_AUTHOR_DATE: date,
+    GIT_COMMITTER_DATE: date,
+  });
 }
 
 function building(city: Awaited<ReturnType<typeof discoverCity>>, pathname: string) {
@@ -118,5 +137,54 @@ test("discoverCity derives Building content only from valid fixture-file lines",
     assert.deepEqual(loadedAgent.content, { type: "agent", resourceCount: 2 });
     assert.deepEqual(malformedAgent.content, { type: "agent", resourceCount: 0 });
     assert.deepEqual(library.content, { type: "skill", shelfCount: 2 });
+  });
+});
+
+test("discoverCity derives Git ages and treats uncommitted Building files as fresh", async () => {
+  const now = Date.now();
+  await withFixture(async (root) => {
+    await git(root, ["init"]);
+    await git(root, ["config", "user.email", "fixture@example.test"]);
+    await git(root, ["config", "user.name", "Fixture"]);
+
+    const fixtures = [
+      { name: "thick.md", daysAgo: FOG_AGE_THRESHOLDS_DAYS.thick + 1 },
+      { name: "edge-thick.md", daysAgo: FOG_AGE_THRESHOLDS_DAYS.thick },
+      { name: "edge-light.md", daysAgo: FOG_AGE_THRESHOLDS_DAYS.light },
+      { name: "fresh.md", daysAgo: FOG_AGE_THRESHOLDS_DAYS.light - 1 },
+    ];
+    for (const fixture of fixtures) {
+      const relativePath = `.kiro/steering/${fixture.name}`;
+      await writeFixture(root, relativePath, `# ${fixture.name}\n`);
+      await commitFixtureFile(root, relativePath, fixture.daysAgo, now);
+    }
+    await writeFixture(root, ".kiro/specs/alpha/tasks.md", "- [ ] old task\n");
+    await commitFixtureFile(root, ".kiro/specs/alpha/tasks.md", FOG_AGE_THRESHOLDS_DAYS.thick + 1, now);
+    await writeFixture(root, ".kiro/specs/alpha/design.md", "# Fresh design\n");
+    await commitFixtureFile(root, ".kiro/specs/alpha/design.md", FOG_AGE_THRESHOLDS_DAYS.light - 1, now);
+
+    clearBuildingAgeCache();
+    const city = await discoverCity({ root });
+    const facts = Object.fromEntries(city.buildings.map((item) => [item.path, item.lastTouched]));
+    assert.equal(facts[".kiro/steering/fresh.md"]?.date, new Date(now - 6 * 86_400_000).toISOString().slice(0, 10));
+    assert.equal(facts[".kiro/steering/fresh.md"]?.daysAgo, 6);
+    assert.equal(facts[".kiro/steering/fresh.md"]?.fog, "none");
+    assert.equal(facts[".kiro/specs/alpha"]?.daysAgo, 6);
+    assert.equal(facts[".kiro/specs/alpha"]?.fog, "none");
+    assert.equal(facts[".kiro/steering/edge-light.md"]?.daysAgo, 7);
+    assert.equal(facts[".kiro/steering/edge-light.md"]?.fog, "light");
+    assert.equal(facts[".kiro/steering/edge-thick.md"]?.fog, "light");
+    assert.equal(facts[".kiro/steering/thick.md"]?.fog, "thick");
+    assert.match(facts[".kiro/steering/thick.md"]?.shortSha ?? "", /^[0-9a-f]{7,}$/);
+
+    await writeFixture(root, ".kiro/steering/thick.md", "# changed without a commit\n");
+    const dirtyCity = await discoverCity({ root });
+    const dirty = building(dirtyCity, ".kiro/steering/thick.md").lastTouched;
+    assert.deepEqual(dirty, {
+      date: new Date().toISOString().slice(0, 10),
+      daysAgo: 0,
+      shortSha: undefined,
+      fog: "none",
+    });
   });
 });

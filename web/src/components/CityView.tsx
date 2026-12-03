@@ -71,6 +71,7 @@ export default function CityView({
   const [selection, setSelection] = useState<InspectorSelection | null>(null);
   const [muted, setMuted] = useState(false);
   const [labelsVisible, setLabelsVisible] = useState(true);
+  const [fogVisible, setFogVisible] = useState(true);
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [howItWorksWideOpen, setHowItWorksWideOpen] = useState(false);
@@ -385,6 +386,7 @@ export default function CityView({
           selection={selection}
           relations={city.relations}
           labelsVisible={labelsVisible}
+          fogVisible={fogVisible}
           focusedDistrictId={focusedDistrictId}
           focus={focus}
           flights={flights}
@@ -407,10 +409,12 @@ export default function CityView({
         districts={DISTRICTS}
         collapsed={dockCollapsed}
         labelsVisible={labelsVisible}
+        fogVisible={fogVisible}
         onToggle={() => setDockCollapsed((collapsed) => !collapsed)}
         onFocusDistrict={focusDistrict}
         onFocusWholeCity={focusWholeCity}
         onToggleLabels={() => setLabelsVisible((visible) => !visible)}
+        onToggleFog={() => setFogVisible((visible) => !visible)}
       />
       <footer className="legend">
         <span>

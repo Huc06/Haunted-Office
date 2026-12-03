@@ -261,3 +261,10 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 209. WHEN the city renders derived Building content, THE scene SHALL use the existing typed Halloween palette without component hexadecimal literals and SHALL hold all derived content at its final state when reduced motion is requested.
 210. WHEN the Inspector shows a Spec Building, THE Inspector SHALL display `Tasks: X of Y done` and that Spec's real `tasks.md` path.
 211. THE web Node `node:test` suite SHALL use fixture trees to cover Spec task completion, optional tasks, task caps, malformed lines, Steering line and guarded-decision counts, Agent resource counts, and Skill H2-heading counts.
+212. WHEN the city reader discovers a Building, THE reader SHALL derive its Last Touched time from the newest committed author time among the source file's lines, or the source file's latest commit time when that is faster, and SHALL treat a source file with uncommitted changes as touched now.
+213. THE city reader SHALL classify each Building's age using one named threshold constant: no fog below seven days, light fog from seven through thirty days, and thick fog above thirty days.
+214. WHEN Fog is enabled, THE city SHALL draw a soft fog volume only for Buildings classified with light or thick fog; that volume SHALL not obscure Building labels or Ghost markers, and Ghost markers SHALL remain able to rise from it.
+215. THE Inspector SHALL show a Building's Last touched date, complete elapsed day count, and short Git commit SHA using only the source file's Git facts.
+216. THE dock SHALL expose a Fog toggle that starts enabled and hides every Building fog volume when disabled.
+217. WHEN reduced motion is requested, THE city SHALL render Building fog at a static final state.
+218. THE web Node `node:test` suite SHALL use a temporary Git fixture repository with backdated author and committer dates to cover Building age derivation, all fog threshold classifications, and uncommitted files treated as fresh.

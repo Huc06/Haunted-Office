@@ -134,6 +134,16 @@ Task 23 gives each Building visible facts from its own contained file. The serve
 
 A Steering Building receives a bounded height based on non-empty lines; `decisions.md` also receives one lamp for each valid `guard | reason` decision line. Agent homes receive one chimney light per string item in their parsed `resources` array. Skill libraries receive one shelf per ATX H2 heading in `SKILL.md`. Malformed checkbox, decision, JSON, and heading forms do not create counts or geometry. Building components consume these server-derived records only, use `scenePalette` for every material, and add no animation, so reduced motion already renders their final state. Node fixture tests cover normal, capped, optional, and malformed inputs without reading outside fixture roots.
 
+## Fog of forgetting
+
+Task 24 derives a bounded `lastTouched` record for every Building while the server-only city reader discovers its real source file. The record contains the newest available author timestamp, a short committed SHA, elapsed whole days, and a fog classification. `FOG_AGE_THRESHOLDS_DAYS` is the sole threshold constant: under seven days has no fog, seven through thirty has light fog, and more than thirty has thick fog. A dirty source file always reports the current time and no committed SHA, so local work is immediately fresh.
+
+The reader invokes Git only through Node `execFile` with argument arrays, a timeout, and the resolved repository root as its working directory. It never asks Git about an escaped path. Results are memoized by `HEAD` plus file path, while dirty status is checked on every discovery, preventing repeated blame/log work for an unchanged commit but keeping local edits current. A file-level `git log -1` provides the newest file commit author time and short SHA; the reader falls back to porcelain line blame when necessary to recover an author time. Failed or unavailable Git reads leave the Building without Last Touched data or fog rather than inventing a date.
+
+`FogVolumes` renders translucent palette-backed ellipsoid volumes at each eligible Building. It is inserted before Buildings and Ghosts in the scene, uses depth writing disabled, and remains below label and Ghost geometry, so it never hides either. Light and thick classes differ in scale and opacity. The dock holds the ephemeral Fog switch, enabled on first render. Fog has no persisted state. In reduced-motion mode the volumes do not animate; ordinary mode uses a slow drift. Building Inspector facts present the date, elapsed days, and short SHA as Git-derived text.
+
+Node `node:test` coverage creates temporary repositories through `execFile`, commits files with `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE`, then validates exact whole-day ages, classification boundaries, and a dirty file as fresh. No browser filesystem or Git access is introduced.
+
 ## Error Handling
 The store rejects an invalid source or unsupported transition without replacing the JSON file. A bury request without a non-empty reason is rejected without changing the Ghost record.
 

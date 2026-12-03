@@ -72,3 +72,10 @@ Evidence of which Kiro feature did which job. Add an entry at the time the featu
 - What we asked Kiro to do: add deterministic screen-space label collision handling for the Whole city view.
 - Result: added district-priority collision placement, label markers with hover/focus reveal, focused-district label reveal, and Node tests.
 - What worked or did not: `web` and `server` Node tests and TypeScript checks passed without changing dependencies or server guard files.
+
+### Specs: fog of forgetting
+- Date: 2026-12-03
+- Task or issue: GitHub issue #26, haunted-city task 24
+- What we asked Kiro to do: derive Git-backed Building freshness and show age-based fog without obscuring sourced city facts.
+- Result: cached server-side Last Touched records, palette-backed fog volumes, a default-on dock control, Inspector facts, and temporary-Git-fixture tests.
+- What worked or did not: web and server tests plus TypeScript checks passed; Git calls use `execFile` argument arrays and source paths remain repository-contained.

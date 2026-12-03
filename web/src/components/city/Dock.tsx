@@ -4,20 +4,24 @@ interface DockProps {
   districts: DistrictDefinition[];
   collapsed: boolean;
   labelsVisible: boolean;
+  fogVisible: boolean;
   onToggle: () => void;
   onFocusDistrict: (district: DistrictDefinition) => void;
   onFocusWholeCity: () => void;
   onToggleLabels: () => void;
+  onToggleFog: () => void;
 }
 
 export function Dock({
   districts,
   collapsed,
   labelsVisible,
+  fogVisible,
   onToggle,
   onFocusDistrict,
   onFocusWholeCity,
   onToggleLabels,
+  onToggleFog,
 }: DockProps) {
   return (
     <aside className={`bottomDock ${collapsed ? "collapsed" : ""}`} aria-label="City controls">
@@ -45,6 +49,9 @@ export function Dock({
             </button>
             <button type="button" onClick={onToggleLabels}>
               {labelsVisible ? "Hide labels" : "Show labels"}
+            </button>
+            <button type="button" onClick={onToggleFog} aria-pressed={fogVisible}>
+              {fogVisible ? "Fog" : "Fog off"}
             </button>
           </div>
         </>

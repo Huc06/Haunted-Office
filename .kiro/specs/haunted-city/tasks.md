@@ -196,6 +196,13 @@ Incremental implementation plan for the Haunted city.
   - [x] 23.4 Show the Spec task summary and real `tasks.md` path in the Inspector. (covers req 210)
   - [x] 23.5 Add Node `node:test` fixture-tree coverage for all derived counts, task states, caps, optional tasks, and malformed lines. (covers req 211)
 
+- [x] 24. Add the fog of forgetting.
+  - [x] 24.1 Add continued EARS requirements and a bounded fog design note with the Git containment, caching, and reduced-motion rules. (covers reqs 212, 213, 214, 217)
+  - [x] 24.2 Derive contained, cached Git Last Touched facts and fog classifications for every Building with one threshold constant. (covers reqs 212, 213)
+  - [x] 24.3 Render palette-backed fog volumes below labels and Ghosts, respecting the static reduced-motion state. (covers reqs 214, 217)
+  - [x] 24.4 Add an enabled-by-default Fog dock toggle and Inspector Last touched Git facts. (covers reqs 215, 216)
+  - [x] 24.5 Add mandatory Node `node:test` temporary-Git-fixture coverage with backdated commits for age, threshold classes, and uncommitted freshness. (covers req 218)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.

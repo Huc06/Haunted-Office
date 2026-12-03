@@ -2,6 +2,7 @@ import "server-only";
 
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { readLastTouchedFact, readRepositoryGitState } from "./building-age";
 import type { Ghost } from "./ghost";
 import { ghostLabel } from "./ghost-label";
 import type {
@@ -340,6 +341,36 @@ function buildSearchIndex(buildings: CityBuilding[], contents: Map<string, strin
   return entries.sort((a, b) => `${a.file}:${a.line}:${a.text}`.localeCompare(`${b.file}:${b.line}:${b.text}`));
 }
 
+function sourceFilesForBuilding(building: CityBuilding, contents: Map<string, string>) {
+  if (building.kind === "spec") {
+    return ["tasks.md", "requirements.md", "design.md"]
+      .map((name) => `${building.path}/${name}`)
+      .filter((candidate) => contents.has(candidate));
+  }
+  const sourceFile = building.path.split("#", 1)[0];
+  return sourceFile ? [sourceFile] : [];
+}
+
+async function addBuildingLastTouched(
+  root: string,
+  buildings: CityBuilding[],
+  contents: Map<string, string>,
+) {
+  const gitState = await readRepositoryGitState(root);
+  return Promise.all(buildings.map(async (building) => {
+    const facts = await Promise.all(sourceFilesForBuilding(building, contents).map(async (sourceFile) => {
+      const resolved = await safeRealPath(root, path.resolve(root, sourceFile));
+      if (!resolved) return undefined;
+      const relativeFile = path.relative(root, resolved).split(path.sep).join("/");
+      return readLastTouchedFact(root, relativeFile, Date.now(), gitState);
+    }));
+    const latest = facts.reduce<typeof facts[number]>((newest, fact) => (
+      !fact || (newest && newest.timestamp >= fact.timestamp) ? newest : fact
+    ), undefined);
+    return latest ? { ...building, lastTouched: latest.lastTouched } : building;
+  }));
+}
+
 /** Discovers only real .kiro items. Browser clients receive derived data only. */
 export async function discoverCity({
   root: configuredRoot = process.env.HAUNTED_OFFICE_REPO_ROOT ?? path.resolve(process.cwd(), ".."),
@@ -452,12 +483,13 @@ export async function discoverCity({
   }
 
   const sortedBuildings = buildings.sort((a, b) => a.path.localeCompare(b.path));
-  const sourceCitedGhosts = await validGhostSources(root, sortedBuildings, ghosts);
+  const agedBuildings = await addBuildingLastTouched(root, sortedBuildings, contents);
+  const sourceCitedGhosts = await validGhostSources(root, agedBuildings, ghosts);
   return {
-    buildings: sortedBuildings,
+    buildings: agedBuildings,
     crew: await discoverCrew(root, agentsPath),
-    relations: await deriveRelations({ root, buildings: sortedBuildings, agentDefinitions, hookDefinitions, ghosts: sourceCitedGhosts }),
-    searchEntries: buildSearchIndex(sortedBuildings, contents, sourceCitedGhosts),
+    relations: await deriveRelations({ root, buildings: agedBuildings, agentDefinitions, hookDefinitions, ghosts: sourceCitedGhosts }),
+    searchEntries: buildSearchIndex(agedBuildings, contents, sourceCitedGhosts),
   };
 }
 

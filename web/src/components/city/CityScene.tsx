@@ -15,6 +15,7 @@ import type { InspectorSelection } from "../GhostPanel";
 import { Buildings, DistrictLots } from "./Buildings";
 import { CameraRig } from "./CameraRig";
 import { Crew } from "./Crew";
+import { FogVolumes } from "./FogVolumes";
 import { Ghosts } from "./Ghosts";
 import { Relations } from "./Relations";
 import { buildPositions, hostForGhost } from "./layout";
@@ -28,6 +29,7 @@ interface CitySceneProps {
   selection: InspectorSelection | null;
   relations: CityRelation[];
   labelsVisible: boolean;
+  fogVisible: boolean;
   focusedDistrictId: DistrictId | null;
   focus: CameraFocus;
   flights: Flight[];
@@ -130,6 +132,7 @@ export function CityScene({
   selection,
   relations,
   labelsVisible,
+  fogVisible,
   focusedDistrictId,
   focus,
   flights,
@@ -244,6 +247,12 @@ export function CityScene({
       <RailYard />
       <Graveyard ghosts={ghosts} />
       <Trees />
+      <FogVolumes
+        buildings={city.buildings}
+        positions={positions}
+        visible={fogVisible}
+        reducedMotion={reducedMotion}
+      />
       <Buildings
         buildings={city.buildings}
         positions={positions}

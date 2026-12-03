@@ -2,6 +2,8 @@ export const scenePalette = {
   skyTop: "#2b2147",
   skyHorizon: "#4a3a6e",
   fog: "#4a3a6e",
+  fogLight: "#b9add9",
+  fogThick: "#9284b9",
   moonlight: "#d2dcff",
   ambientSky: "#a899cd",
   groundMoss: "#44583c",
