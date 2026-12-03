@@ -52,6 +52,17 @@ Startup fails if either token is missing or both are equal. Each request is matc
 
 What this does not stop: an agent that can read the Resolver Token from the environment or from a file it can open. The Resolver Token must never be in `.kiro/`, agent profiles or the agent's shell environment. The README "Attacks we tried" table records exactly what each attempt does today, including the attempts that are not blocked.
 
+## Verify and demo scripts
+Issues #18 and #16. Both run the real decision guard and the real MCP request handler against an in-process server, so they check the code that ships.
+
+A shared helper `server/src/local-guard-server.ts` starts `createMcpRequestHandler` on `127.0.0.1` port 0 with a temporary store, a random Agent Token and a random Resolver Token (`crypto.randomBytes`). It returns the endpoint, an agent environment (`HAUNTED_OFFICE_MCP_URL`, `HAUNTED_OFFICE_TOKEN`), a human environment (`HAUNTED_OFFICE_MCP_URL`, `HAUNTED_OFFICE_RESOLVER_TOKEN`), a small `mcpCall` helper that returns the HTTP status and JSON body, and a `close` function that removes the temporary directory. It seeds the server by reading `.kiro/steering/decisions.md` through `synchronizeDecisionFile` with the `human` client.
+
+`npm run verify` (root `package.json`, which runs `npm --prefix server run verify`) is `server/src/verify.ts`. It runs the claims in requirement 275 in order, prints `PASS <claim>` or `FAIL <claim>: <short reason>`, never prints a token, and sets the exit code. CI (`.github/workflows/verify.yml`) installs `server/` with `npm ci` and runs it on Node 22.
+
+`npm run demo:haunt` is `server/src/demo-haunt.ts`. The saboteur is a demo-only character: every line starts with `[saboteur, demo only]`. Attempt 1 sends `npm install better-sqlite3` through the guard and expects exit 2 and a ghost ID. Attempt 2 sends a write to `server/src/decision-guard.ts` and expects exit 2 from self-protection, with no ghost, and the script says so. Attempt 3 calls `resolve_ghost approve` on the attempt-1 ghost with the Agent Token and expects HTTP 403 with the ghost still open. Then the script plays the human: it resolves the ghost with the Resolver Token and prints the ghost list.
+
+Not in this task: the saboteur figure and its ghosts in the web city. The city only reads the repository and the live store, and it has no way to show a demo-only character yet. That needs its own task and a visual check.
+
 ## City actions through MCP
 The browser never receives `HAUNTED_OFFICE_MCP_URL` or `HAUNTED_OFFICE_RESOLVER_TOKEN`. A server-only Next.js module, called only by route handlers or Server Actions, uses those environment variables to invoke the MCP endpoint. Browser responses omit both credentials.
 

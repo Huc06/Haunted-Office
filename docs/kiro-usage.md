@@ -69,6 +69,13 @@ Source: PR descriptions #8 to #14 (written by the repo owner). Not independently
 - Result: `.kiro/agents/*.json`, `.kiro/steering/crew-*.md`. Reported: `kiro-cli agent validate` passes for all four; server 65 and web 13 tests pass.
 - What worked or did not: an automated security review led to narrower Builder permissions; those two fix commits were written by Claude Code, not Kiro.
 
+### Specs and scripts: verify and demo (tasks 13 and 14, issues #18 and #16)
+- Date: 2026-12-01
+- Task or issue: issues #18 and #16, branch `feat/verify-and-demo`
+- What we asked Kiro to do: `npm run verify` re-checks the README's claims against the real guard and MCP handler with no keys, and `npm run demo:haunt` runs a labelled saboteur through three violations.
+- Result: spec commit first (requirements 272-284, tasks 13-14), then `server/src/local-guard-server.ts`, `verify.ts`, `demo-haunt.ts`, a root `package.json` and `.github/workflows/verify.yml`. Written by the Kiro Web agent in this repository's session, not by Kiro CLI.
+- What worked or did not: nothing was run, because the Kiro Web sandbox blocks npm. The scripts depend on PR #20 (two tokens) and have not been run even once. The README output block is the expected output, not a captured run.
+
 ### Specs and MCP: two-role tokens (task 12, issue #15)
 - Date: 2026-11-28
 - Task or issue: issue #15, PR for branch `feat/split-mcp-token`

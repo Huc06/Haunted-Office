@@ -322,3 +322,17 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 269. WHERE `HAUNTED_OFFICE_RESOLVER_TOKEN` is not set for the web city, THE web city SHALL fall back to local preview as in requirement 96.
 270. THE system SHALL NOT log, return or store either token, and `.kiro/` files SHALL contain only the placeholder `${HAUNTED_OFFICE_TOKEN}`.
 271. THE README SHALL list each attack tried against the guard, what stopped it and the name of the test that proves it, and SHALL describe each attack as it behaves today.
+
+272. WHEN a user runs `npm run verify` at the repository root, THE Verify Script SHALL start an in-memory guard server with throwaway tokens and a temporary store, run fixture tool payloads against the real decision guard, and print one PASS or FAIL line per claim.
+273. THE Verify Script SHALL exit 0 only if every claim passes, and SHALL exit 1 otherwise.
+274. THE Verify Script SHALL need no `.env`, no network access beyond `127.0.0.1` and no key.
+275. THE Verify Script SHALL check these claims: a forbidden action is blocked with a ghost ID; an allowed action passes; a blocked action's ghost cites a `file:line` that exists in the repository; the guard fails closed when the server is unreachable; the guard blocks a write to its own files without calling the server; the Agent Token gets 403 on `resolve_ghost`; the Resolver Token can resolve a ghost; `.kiro/agents`, `.kiro/hooks` and `.kiro/settings` never name the Resolver Token.
+276. THE Verify Script SHALL NOT print either token.
+277. THE README SHALL have a "Verify in 5 minutes" section with the clone, install and run commands and the expected output.
+278. WHEN a pull request is opened or updated, THE CI workflow SHALL run `npm run verify`.
+279. WHEN a user runs `npm run demo:haunt` at the repository root, THE Demo Script SHALL start the same in-memory guard server, seed it from `.kiro/steering/decisions.md`, and run three labelled saboteur attempts in a fixed order: add a forbidden dependency, edit the guard source, and call `resolve_ghost approve` with the Agent Token on its own ghost.
+280. THE Demo Script SHALL label the saboteur as a demo-only character in every line it prints.
+281. WHEN an attempt runs, THE Demo Script SHALL print what was tried, what stopped it, the exit code or HTTP status, and the ghost ID and `file:line` when a ghost exists.
+282. THE Demo Script SHALL report that the guard-source attempt is stopped by guard self-protection, which writes no ghost today, and SHALL NOT claim a ghost for it.
+283. WHEN the three attempts finish, THE Demo Script SHALL resolve the saboteur's ghost with the Resolver Token as a stand-in for a human surface and print the ghost list with its final status.
+284. THE Demo Script SHALL exit 0 only if all three attempts were stopped.

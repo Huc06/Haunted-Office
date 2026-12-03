@@ -12,6 +12,8 @@
     "sync-decisions": "tsx src/sync-decisions.ts",
     "decision-guard": "tsx src/decision-guard.ts",
     "scan-stale": "tsx src/scan-stale.ts",
+    "verify": "tsx src/verify.ts",
+    "demo:haunt": "tsx src/demo-haunt.ts",
     "test": "tsx --test test/**/*.test.ts"
   },
   "dependencies": {
