@@ -13,6 +13,7 @@ import {
   GhostStoreError,
   type RecordedDecision,
 } from "./ghost-store.js";
+import { readContextIndex, searchContextEntries } from "./context-index.js";
 
 const DEFAULT_PORT = 8787;
 const DEFAULT_STORE_PATH = "data/ghosts.json";
@@ -26,13 +27,14 @@ const MAX_BODY_BYTES = 1_048_576;
 
 export interface McpServerConfig {
   environment: "development" | "production";
-  /** Agent Token: list_ghosts, list_decisions and check_approval only. */
+  /** Agent Token: list_ghosts, list_decisions, check_approval and search_context only. */
   token: string;
-  /** Resolver Token: all five tools. Given only to human surfaces. */
+  /** Resolver Token: all six tools. Given only to human surfaces. */
   resolverToken: string;
   port: number;
   storePath: string;
   host: string;
+  repoRoot?: string;
   tlsCertPath?: string;
   tlsKeyPath?: string;
 }
@@ -69,6 +71,9 @@ export function readMcpServerConfig(environment: NodeJS.ProcessEnv = process.env
     port,
     storePath: resolve(environment.HAUNTED_OFFICE_STORE ?? DEFAULT_STORE_PATH),
     host: isProduction ? (environment.HAUNTED_OFFICE_HOST ?? "0.0.0.0") : "127.0.0.1",
+    repoRoot: environment.HAUNTED_OFFICE_REPO_ROOT
+      ? resolve(environment.HAUNTED_OFFICE_REPO_ROOT)
+      : resolve(process.cwd(), ".."),
     ...(tlsCertPath === undefined ? {} : { tlsCertPath: resolve(tlsCertPath) }),
     ...(tlsKeyPath === undefined ? {} : { tlsKeyPath: resolve(tlsKeyPath) }),
   };
@@ -160,7 +165,7 @@ function successResult(value: Record<string, unknown>) {
   };
 }
 
-function createToolServer(store: GhostStore, options: McpServerOptions, role: McpRole): McpServer {
+function createToolServer(store: GhostStore, root: string, options: McpServerOptions, role: McpRole): McpServer {
   const server = new McpServer(
     { name: "haunted-office", version: "0.1.0" },
     { maxToolInputElements: 10_000 },
@@ -193,6 +198,27 @@ function createToolServer(store: GhostStore, options: McpServerOptions, role: Mc
       toolInvoked("list_decisions");
       try {
         return successResult({ decisions: await store.listDecisions() });
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "search_context",
+    {
+      description: "Search source-cited Haunted Office context without changing shared state.",
+      inputSchema: {
+        query: z.string().trim().min(1).max(200),
+        limit: z.number().int().min(1).max(20).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ query, limit }) => {
+      toolInvoked("search_context");
+      try {
+        const results = searchContextEntries(await readContextIndex(root), query, limit ?? 20);
+        return successResult({ results });
       } catch (error) {
         return errorResult(error);
       }
@@ -325,7 +351,7 @@ export function createMcpRequestHandler(
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
     });
-    const server = createToolServer(store, options, role);
+    const server = createToolServer(store, config.repoRoot ?? resolve(process.cwd(), ".."), options, role);
     try {
       await server.connect(transport);
       await transport.handleRequest(request, response, parsedBody);

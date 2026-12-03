@@ -133,26 +133,134 @@ Incremental implementation plan for the Haunted city.
   - [ ]* 11.22 Add example tests for the required motion states, action flights and reduced-motion end states. (covers req 19, 20, 21, 22, 23, 24, 25)
   - [ ]* 11.23 Add example tests that validate tabs, read-only rescan, dock controls, the `H` dock-collapse shortcut, and keyboard focus. (covers req 28, 29, 30, 31)
   - [ ]* 11.24 Add accessible rendering checks for Keeper's log, Inspector views, Crew filtering, item shapes and original characters. (covers req 32, 33, 34, 35, 36, 37, 38, 39)
+
 - [ ] 12. Split the MCP bearer token into an Agent Token and a Resolver Token (issue #15).
-  - [x] 12.1 Read both tokens in `readMcpServerConfig`, require both, and reject equal values. (covers req 139)
-  - [x] 12.2 Resolve the caller's role in constant time, answer 401 before reading the body for an unknown token, and answer 403 for restricted tool calls with the Agent Token, with no tool run and no store change. (covers reqs 140, 141, 142, 144)
-  - [x] 12.3 Register only the three allowed tools for the Agent Token role. (covers req 143)
-  - [x] 12.4 Give the server-side MCP client an `agent` or `human` role, use `agent` in the guard and `human` in the sync script. (covers reqs 145, 146)
-  - [x] 12.5 Make the web city's MCP client use `HAUNTED_OFFICE_RESOLVER_TOKEN` and fall back to local preview when it is missing. (covers reqs 146, 147)
-  - [x] 12.6 Update `.env.example` and `server/README.md` to list both tokens, and keep `.kiro/` files on `${HAUNTED_OFFICE_TOKEN}` only. (covers reqs 145, 148)
-  - [ ] 12.7 (written, not yet run: npm is blocked in the agent sandbox) Add mandatory `node:test` and `fast-check` tests: Agent Token gets 403 on both write tools with the store unchanged, sees three tools, Resolver Token gets all five, unknown tokens get 401, equal or missing tokens stop startup, no token appears in output. (covers reqs 139 to 148)
-  - [x] 12.8 Add the README "Attacks we tried" table, each row linked to a test name, with the shell attempt (`HAUNTED_OFFICE_GUARD_FAIL_OPEN`, `HAUNTED_OFFICE_GUARD_MAINTENANCE`) tested and written as it behaves. (covers req 149)
+  - [x] 12.1 Read both tokens in `readMcpServerConfig`, require both, and reject equal values. (covers req 261)
+  - [x] 12.2 Resolve the caller's role in constant time, answer 401 before reading the body for an unknown token, and answer 403 for restricted tool calls with the Agent Token, with no tool run and no store change. (covers reqs 262, 263, 264, 266)
+  - [x] 12.3 Register only the three allowed tools for the Agent Token role. (covers req 265)
+  - [x] 12.4 Give the server-side MCP client an `agent` or `human` role, use `agent` in the guard and `human` in the sync script. (covers reqs 267, 268)
+  - [x] 12.5 Make the web city's MCP client use `HAUNTED_OFFICE_RESOLVER_TOKEN` and fall back to local preview when it is missing. (covers reqs 268, 269)
+  - [x] 12.6 Update `.env.example` and `server/README.md` to list both tokens, and keep `.kiro/` files on `${HAUNTED_OFFICE_TOKEN}` only. (covers reqs 267, 270)
+  - [ ] 12.7 (written, not yet run: npm is blocked in the agent sandbox) Add mandatory `node:test` and `fast-check` tests: Agent Token gets 403 on both write tools with the store unchanged, sees three tools, Resolver Token gets all five, unknown tokens get 401, equal or missing tokens stop startup, no token appears in output. (covers reqs 261 to 270)
+  - [x] 12.8 Add the README "Attacks we tried" table, each row linked to a test name, with the shell attempt (`HAUNTED_OFFICE_GUARD_FAIL_OPEN`, `HAUNTED_OFFICE_GUARD_MAINTENANCE`) tested and written as it behaves. (covers req 271)
+
 - [ ] 13. `npm run verify`: re-check the README's claims with no keys (issue #18).
-  - [x] 13.1 Add `server/src/local-guard-server.ts`: an in-process guard server with a temporary store, random tokens, an `mcpCall` helper, decision seeding and cleanup. (covers reqs 150, 152)
-  - [ ] 13.2 (written, not yet run) Add `server/src/verify.ts` with the claims in requirement 153, PASS or FAIL lines, exit code, and no token in output. (covers reqs 150, 151, 153, 154)
-  - [x] 13.3 Add the root `package.json` with `verify` and `demo:haunt` scripts and the matching `server/package.json` scripts. (covers reqs 150, 157)
-  - [x] 13.4 Add `.github/workflows/verify.yml` to run `npm run verify` on every pull request. (covers req 156)
-  - [x] 13.5 Add the README "Verify in 5 minutes" section. (covers req 155)
+  - [x] 13.1 Add `server/src/local-guard-server.ts`: an in-process guard server with a temporary store, random tokens, an `mcpCall` helper, decision seeding and cleanup. (covers reqs 272, 274)
+  - [ ] 13.2 (written, not yet run) Add `server/src/verify.ts` with the claims in requirement 275, PASS or FAIL lines, exit code, and no token in output. (covers reqs 272, 273, 275, 276)
+  - [x] 13.3 Add the root `package.json` with `verify` and `demo:haunt` scripts and the matching `server/package.json` scripts. (covers reqs 272, 279)
+  - [x] 13.4 Add `.github/workflows/verify.yml` to run `npm run verify` on every pull request. (covers req 278)
+  - [x] 13.5 Add the README "Verify in 5 minutes" section. (covers req 277)
 - [ ] 14. `npm run demo:haunt`: a labelled saboteur tries three violations (issue #16).
-  - [ ] 14.1 (written, not yet run) Add `server/src/demo-haunt.ts` with the three ordered attempts, labelled output and an honest note for the no-ghost self-protection case. (covers reqs 157, 158, 159, 160, 162)
-  - [x] 14.2 Resolve the attempt-1 ghost with the Resolver Token and print the final ghost list. (covers req 161)
-  - [x] 14.3 Add a short README section for the demo. (covers req 157)
+  - [ ] 14.1 (written, not yet run) Add `server/src/demo-haunt.ts` with the three ordered attempts, labelled output and an honest note for the no-ghost self-protection case. (covers reqs 279, 280, 281, 282, 284)
+  - [x] 14.2 Resolve the attempt-1 ghost with the Resolver Token and print the final ghost list. (covers req 283)
+  - [x] 14.3 Add a short README section for the demo. (covers req 279)
   - [ ]* 14.4 Show the saboteur and its ghosts in the web city. Needs a visual check, so it is not started. (not covered)
+
+- [x] 15. Shorten and group city Ghost labels.
+  - [x] 15.1 Add a pure Ghost-label helper that derives bounded human labels without raw IDs. (covers reqs 139, 140, 141, 142)
+  - [x] 15.2 Group open Ghost labels by building or Gate, and render a count badge with selected-or-hovered individual labels for groups. (covers reqs 143, 144, 145)
+  - [x] 15.3 Use derived Ghost labels in the Keeper's log and building Inspector; retain the raw ID only in Ghost Inspector details and preserve accessible names. (covers reqs 146, 147)
+  - [x] 15.4 Add Node `node:test` coverage for label derivation, truncation, ID omission, and label-group visibility. (covers reqs 139, 140, 141, 142, 143, 144)
+
+- [x] 16. Add real Kiro Crew skills and show their Library buildings.
+  - [x] 16.1 Add `explain-ghost` and `write-spec-task` `SKILL.md` files with documented YAML front matter and bounded Crew instructions. (covers reqs 148, 149, 150, 151)
+  - [x] 16.2 Load `write-spec-task` only in Chief and `explain-ghost` only in Keeper using `skill://` resources. (covers req 152)
+  - [x] 16.3 Add server Node `node:test` and existing `fast-check` profile coverage for skill front matter and exclusive profile loading. (covers req 154)
+  - [x] 16.4 Add web Node `node:test` coverage for both real Keeper's Library skill buildings. (covers reqs 153, 154)
+
+- [x] 17. Detect decision drift ghosts in committed code.
+  - [x] 17.1 Parse guarded decisions, list only tracked files with `git ls-files`, and filter the required contained manifest, lockfile, and non-test source scope. (covers reqs 155, 156, 157)
+  - [x] 17.2 Reconcile stable guard-and-file decision ghosts with Courthouse sources, source-free evidence, idempotent updates, exorcism, and buried-Ghost preservation. (covers reqs 158, 159, 160, 161, 162, 163, 164)
+  - [x] 17.3 Add the local `scan-drift.ts` entry point using `HAUNTED_OFFICE_STORE` and the Ghost Store lock without network access, and document the owner-pending npm script. (covers reqs 165, 168)
+  - [x] 17.4 Add Node `node:test` and `fast-check` temporary-Git-fixture coverage for included and excluded paths, idempotence, disappearance, burial preservation, and source-free evidence. (covers reqs 166, 167)
+
+- [x] 19. Show sourced links between city buildings.
+  - [x] 19.1 Extend the server-only city reader with contained Agent resource, Hook decision-guard, MCP-agent, and Ghost-source relation derivation that ignores unresolved and escaped references. (covers reqs 181, 182)
+  - [x] 19.2 Add pure Node `node:test` fixtures for resolved, unresolved, and escaped relations. (covers reqs 181, 182, 191)
+  - [x] 19.3 Draw selected-item relation curves, dim unrelated items, respect reduced motion and Hide labels, and expose clickable Inspector relation records. (covers reqs 183, 184, 185)
+  - [x] 19.4 Add a pure Node `node:test` check for the selected-item visible-relations rule. (covers reqs 183, 191)
+
+- [x] 20. Find source facts in the city.
+  - [x] 20.1 Build a contained server-side index from discovered `.kiro/` Buildings and current Ghost facts with bounded source lines. (covers reqs 186, 187)
+  - [x] 20.2 Add Node `node:test` fixture coverage for source containment, exact line numbers, and the line-length cap. (covers reqs 186, 187, 191)
+  - [x] 20.3 Add the accessible header combobox with ranked, highlighted results, keyboard controls, empty state, and overlay layering. (covers reqs 188, 190)
+  - [x] 20.4 Focus the selected Building and show its exact search match in the Inspector, with direct reduced-motion focus. (covers req 189)
+  - [x] 20.5 Add Node `node:test` coverage for case-insensitive matching and ranking. (covers reqs 188, 191)
+  - [x] 20.6 Fix the city-search overlay stacking and viewport bounds so results render above the explainer card, Inspector, toast, and dock. (covers reqs 188, 190)
+  - [x] 20.7 Frame a selected search result in the free area between open overlays at district-scale distance, with pure framing tests for card and Inspector states. (covers req 189)
+  - [x] 20.8 Show the selected source as Found above building facts and relations, and keep relations before associated Ghost records. (covers reqs 184, 189)
+  - [x] 20.9 Deduplicate Ghost-cited source-line search results, retain a Ghost tag, and use stable result keys. Add Node `node:test` coverage. (covers reqs 186, 188, 191)
+
+- [x] 18. Explain the city and connect an agent.
+  - [x] 18.1 Place the responsive, fold-safe How Haunted Office works aside on the left, keep it open with wide Inspector and dock states, fold only narrow conflicts, reserve header and dock space with internal scroll, and shift wide camera framing while respecting reduced motion. (covers reqs 169, 170, 171, 172, 173, 174, 178, 180)
+  - [x] 18.2 Add the server-rendered Connect page that reads current server scripts, repository MCP and hook files, and MCP server source; derive displayed environment names from the MCP placeholders and server source; render safe copyable setup, and omit an unavailable public README link. (covers reqs 175, 176, 177, 178)
+  - [x] 18.3 Add Node `node:test` coverage for wide and narrow defaults, wide Inspector persistence and narrow folds, hydration-safe initial card markup, source-derived connection environment names, and configuration token redaction. (covers reqs 179, 180)
+
+- [x] 21. Re-theme the city for readable Halloween dusk.
+  - [x] 21.1 Record the moonlit-dusk design note and continued EARS requirements, including the contrast adjustment needed to meet the requested measurable palette thresholds. (covers reqs 192, 193, 194, 195, 196, 197, 198, 199, 200)
+  - [x] 21.2 Define named root UI tokens and apply the two dark surfaces with cream primary text, accessible secondary text and placeholder, pumpkin headings, and candle code/focus tokens across city, Inspector, dock, Keeper's log, search, explainer, and Connect styles. (covers reqs 197, 198)
+  - [x] 21.3 Define one typed scene palette and use it from Scenery, Buildings, Crew, Ghosts, Relations, CityScene, and district data for the brighter dusk materials. (covers reqs 193, 194, 199)
+  - [x] 21.4 Render the sky gradient, edge-only fog, readable moonlight and ambient lighting, candle windows and grave lamps, and default-visible Building, district, and Crew labels. (covers reqs 192, 194, 195, 196)
+  - [x] 21.5 Add pure WCAG and scene-palette coverage that reads the CSS rule token pairs used by the named components, the search placeholder, status pairs, material contrast pairs, and dusk luminance. (covers reqs 197, 198, 200)
+  - [x] 21.6 Manually inspect the Whole city view at 2880×1624 and confirm all districts, Buildings, paths, water, and labels remain readable. (covers reqs 192, 195, 196)
+
+- [x] 22. Keep city labels from overlapping.
+  - [x] 22.1 Add the label-collision design note and continued EARS requirements. (covers reqs 201, 202, 203, 204)
+  - [x] 22.2 Add a pure screen-space collision helper with stable priorities, small offsets, and guaranteed focused-label placement. (covers reqs 201, 204)
+  - [x] 22.3 Project district, Building, and Crew label anchors through the camera and apply collision visibility, offsets, hover/focus reveals, and marker fallbacks. (covers reqs 201, 202)
+  - [x] 22.4 Reveal all focused-district labels at focused zoom while preserving the existing Hide labels control. (covers req 203)
+  - [x] 22.5 Add required Node `node:test` coverage for collision-free output, priority ordering, and deterministic passes. (covers req 204)
+
+- [x] 23. Show file-derived content on Buildings.
+  - [x] 23.1 Add continued EARS requirements and this bounded Building-content design note. (covers reqs 205, 206, 207, 208, 209, 210, 211)
+  - [x] 23.2 Derive contained Spec task floors, task completion, cap plaque counts, Steering heights and decision lamps, Agent resource lights, and Skill H2 shelves in the server city reader. (covers reqs 205, 206, 207, 208)
+  - [x] 23.3 Render the derived Building floors, windows, plaque, lamps, chimney lights, and shelves through the shared palette without motion. (covers reqs 205, 206, 207, 209)
+  - [x] 23.4 Show the Spec task summary and real `tasks.md` path in the Inspector. (covers req 210)
+  - [x] 23.5 Add Node `node:test` fixture-tree coverage for all derived counts, task states, caps, optional tasks, and malformed lines. (covers req 211)
+
+- [x] 24. Add the fog of forgetting.
+  - [x] 24.1 Add continued EARS requirements and a bounded fog design note with the Git containment, caching, and reduced-motion rules. (covers reqs 212, 213, 214, 217)
+  - [x] 24.2 Derive contained, cached Git Last Touched facts and fog classifications for every Building with one threshold constant. (covers reqs 212, 213)
+  - [x] 24.3 Render palette-backed fog volumes below labels and Ghosts, respecting the static reduced-motion state. (covers reqs 214, 217)
+  - [x] 24.4 Add an enabled-by-default Fog dock toggle and Inspector Last touched Git facts. (covers reqs 215, 216)
+  - [x] 24.5 Add mandatory Node `node:test` temporary-Git-fixture coverage with backdated commits for age, threshold classes, and uncommitted freshness. (covers req 218)
+
+- [x] 25. Add the `.kiro/` time machine and its northern and southern outskirts.
+  - [x] 25.1 Add the bounded Git timeline reader, HEAD-keyed cache, path containment, commit snapshots, rename/deletion facts, and cap. (covers reqs 219, 220, 221)
+  - [x] 25.2 Add temporary-repository Node `node:test` coverage for added, renamed, deleted `.kiro/` paths and the 300-commit cap. (covers req 229)
+  - [x] 25.3 Add timeline data to city responses and keep historical Building selection, live Now ghost/search facts, and Inspector As-of context in memory. (covers reqs 221, 222, 223)
+  - [x] 25.4 Render the accessible slider, markers, selected commit facts, and reduced-motion-aware Play control above the dock. (covers reqs 224, 225)
+  - [x] 25.5 Render palette-backed Old town ruins, Timeline road milestones, dirt-road links, and selected-commit navigation. (covers reqs 226, 227)
+  - [x] 25.6 Extend ring ground, camera, Whole city framing, shadow coverage, and district focus controls without changing the label collision policy. (covers req 228)
+  - [x] 25.7 Add Node `node:test` coverage for time selection helpers and historical/current Building filtering. (covers reqs 221, 222, 224, 225)
+  - [x] 25.8 Add a Node `node:test` import-boundary check that rejects `server-only`, `node:child_process`, and `node:fs` anywhere under a `"use client"` module graph. (covers req 239)
+
+- [x] 26. Add traceability bridges and the Code district.
+  - [x] 26.1 Parse contained requirement and `covers req` task links into source-cited trace records, then use bounded, HEAD-cached `execFile` Git history to locate ticking commits and their in-scope source files. (covers reqs 230, 231, 232, 236)
+  - [x] 26.2 Add Node `node:test` temporary-Git-fixture coverage for link parsing, ticking-commit detection, code-file filtering, and an untraced task. (covers req 238)
+  - [x] 26.3 Render grouped Code district source buildings, east river crossing, road link, ring bounds, Whole city framing, shadows, labels, and focus control using the typed palette. (covers reqs 233, 237)
+  - [x] 26.4 Show clickable Inspector Trace records for requirements, Spec tasks, and Code buildings; draw selected trace bridge lines from Planning office to source buildings with a static reduced-motion state. (covers reqs 234, 235)
+
+- [x] 27. Ask the Keeper and add the western Docs quarter.
+  - [x] 27.1 Move browser-safe time-machine types and helpers to a module with no server-only or Node imports, keep Git reads server-only, and add the client-import boundary test. (covers req 239)
+  - [x] 27.2 Build a contained shared context index and ranked `search_context` MCP tool with auth, scope, line cap, limit, and read-only registration. (covers reqs 240, 241, 242, 243)
+  - [x] 27.3 Permit Keeper context search in its profile, skill, steering, and profile validation without granting resolution capability. (covers req 243)
+  - [x] 27.4 Render Docs quarter, its real Markdown buildings, roads, watchtower, ring framing, and focus control using the typed palette. (covers req 242, 246)
+  - [x] 27.5 Add the Ask the Keeper panel and a reduced-motion-safe watchtower-to-results tour that keeps cited lines in the Inspector. (covers reqs 244, 245)
+  - [x] 27.6 Add Node `node:test` coverage for context-tool auth, scope, limit, ranking and browser tour order. (covers req 248)
+
+- [x] 28. Polish the outskirts ring after Whole city inspection.
+  - [x] 28.1 Add bounded no-wrap labels and collision-aware Old town ruin placement, including same-commit ruins. (covers req 249)
+  - [x] 28.2 Make hidden-label base markers low-priority, bounded per district, and excluded by visible label rectangles. (covers req 250)
+  - [x] 28.3 Put the Time machine in the dock as a wide second row and a narrow expandable Time control. (covers req 251)
+  - [x] 28.4 Place every occupied ring area in compact grids, group Code roots into blocks, and frame the occupied ring in the free Whole-city viewport. (covers reqs 252, 254)
+  - [x] 28.5 Preserve complete Ghost count badge text with the bounded label treatment. (covers req 253)
+  - [x] 28.6 Add `node:test` coverage for label/marker collisions, compact grids, and free-area Whole-city framing; verify the 2880×1624 view and HTTP city and Connect responses. (covers req 255)
+  - [x] 28.7 Keep the dock within the laptop and large-viewport height budgets, with one scrollable District row, trailing toggles, and Time collapsed by default. (covers reqs 256, 257)
+  - [x] 28.8 Measure the dock to reserve the How it works card and city canvas, and fold the card at short heights. (covers req 258)
+  - [x] 28.9 Reject hidden-label markers inside every visible label rectangle, including the Gate district label. (covers req 259)
+  - [x] 28.10 Derive Whole-city free-area framing from the measured dock and left-card reserve, with pure laptop and large-viewport budget and framing tests. (covers req 260)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.
@@ -251,16 +359,20 @@ Incremental implementation plan for the Haunted city.
     { "id": 85, "tasks": ["7.10"] },
     { "id": 86, "tasks": ["7.11"] },
     { "id": 87, "tasks": ["7.12"] },
-    { "id": 88, "tasks": ["12.1"] },
-    { "id": 89, "tasks": ["12.2", "12.3"] },
-    { "id": 90, "tasks": ["12.4", "12.5", "12.6"] },
-    { "id": 91, "tasks": ["12.7"] },
-    { "id": 92, "tasks": ["12.8"] },
-    { "id": 93, "tasks": ["13.1"] },
-    { "id": 94, "tasks": ["13.2"] },
-    { "id": 95, "tasks": ["13.3","13.4","13.5"] },
-    { "id": 96, "tasks": ["14.1"] },
-    { "id": 97, "tasks": ["14.2","14.3"] }
+    { "id": 88, "tasks": ["15"] },
+    { "id": 89, "tasks": ["16"] },
+    { "id": 90, "tasks": ["17"] },
+    { "id": 91, "tasks": ["18"] },
+    { "id": 92, "tasks": ["12.1"] },
+    { "id": 93, "tasks": ["12.2", "12.3"] },
+    { "id": 94, "tasks": ["12.4", "12.5", "12.6"] },
+    { "id": 95, "tasks": ["12.7"] },
+    { "id": 96, "tasks": ["12.8"] },
+    { "id": 97, "tasks": ["13.1"] },
+    { "id": 98, "tasks": ["13.2"] },
+    { "id": 99, "tasks": ["13.3", "13.4", "13.5"] },
+    { "id": 100, "tasks": ["14.1"] },
+    { "id": 101, "tasks": ["14.2", "14.3"] }
   ]
 }
 ```

@@ -24,7 +24,7 @@ npm run dev
 
 `npm run dev` watches the TypeScript entrypoint. `npm run build && npm start` runs the compiled server. The development server always binds plain HTTP to `127.0.0.1`, even when `HAUNTED_OFFICE_HOST` is set.
 
-Both `HAUNTED_OFFICE_TOKEN` (the Agent Token) and `HAUNTED_OFFICE_RESOLVER_TOKEN` (the Resolver Token) are required, must differ, and are never logged. The Agent Token allows `list_ghosts`, `list_decisions` and `check_approval`. The Resolver Token allows all five tools, including `resolve_ghost` and `record_decision`. Give the Resolver Token only to human surfaces. `PORT` defaults to `8787`, and `HAUNTED_OFFICE_STORE` defaults to `server/data/ghosts.json` when the package runs from this directory. The store path is gitignored. In production, the server binds `HAUNTED_OFFICE_HOST` (default `0.0.0.0`) over HTTP for a hosting platform to terminate TLS. Set both `HAUNTED_OFFICE_TLS_CERT` and `HAUNTED_OFFICE_TLS_KEY` to PEM file paths only when this process should terminate HTTPS itself.
+Both `HAUNTED_OFFICE_TOKEN` (the Agent Token) and `HAUNTED_OFFICE_RESOLVER_TOKEN` (the Resolver Token) are required, must differ, and are never logged. The Agent Token allows `list_ghosts`, `list_decisions`, `check_approval`, and `search_context`. The Resolver Token allows all six tools, including `resolve_ghost` and `record_decision`. Give the Resolver Token only to human surfaces. `PORT` defaults to `8787`, and `HAUNTED_OFFICE_STORE` defaults to `server/data/ghosts.json` when the package runs from this directory. The store path is gitignored. In production, the server binds `HAUNTED_OFFICE_HOST` (default `0.0.0.0`) over HTTP for a hosting platform to terminate TLS. Set both `HAUNTED_OFFICE_TLS_CERT` and `HAUNTED_OFFICE_TLS_KEY` to PEM file paths only when this process should terminate HTTPS itself.
 
 ## Call the endpoint
 
@@ -76,6 +76,20 @@ HAUNTED_OFFICE_STORE=/tmp/haunted-office-ghosts.json \
 HAUNTED_OFFICE_STALE_DAYS=3 \
 npm run scan-stale
 ```
+
+## Scan decision drift
+
+The Decision Drift Scanner finds guarded decision tokens already present in committed package metadata and non-test source files. It creates or updates source-cited Courthouse Ghosts in `HAUNTED_OFFICE_STORE`, exorcises open Ghosts when their match disappears, retains buried Ghosts, and makes no network request.
+
+Run it from the repository root:
+
+```sh
+cd server && npx tsx src/scan-drift.ts
+```
+
+Set `HAUNTED_OFFICE_STORE` first when a separate local store is needed.
+
+An npm `scan-drift` script is pending owner approval, so do not add or rely on one yet.
 
 ## Kiro remote configuration
 

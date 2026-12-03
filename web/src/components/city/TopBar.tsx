@@ -1,3 +1,8 @@
+import type { RefObject } from "react";
+import type { CitySearchEntry } from "@/lib/city";
+import type { CitySearchResult } from "@/lib/city-search";
+import { CitySearch } from "./CitySearch";
+
 interface CityTab {
   id: string;
   label: string;
@@ -9,6 +14,12 @@ interface TopBarProps {
   tabs: CityTab[];
   historyCount: number;
   muted: boolean;
+  searchEntries: CitySearchEntry[];
+  searchInputRef: RefObject<HTMLInputElement | null>;
+  searchQuery: string;
+  onSearchQueryChange: (query: string) => void;
+  onChooseSearchResult: (result: CitySearchResult) => void;
+  onOpenKeeper: () => void;
   onOpenLedger: () => void;
   onRescan: () => void;
   onToggleMuted: () => void;
@@ -18,6 +29,12 @@ export function TopBar({
   tabs,
   historyCount,
   muted,
+  searchEntries,
+  searchInputRef,
+  searchQuery,
+  onSearchQueryChange,
+  onChooseSearchResult,
+  onOpenKeeper,
   onOpenLedger,
   onRescan,
   onToggleMuted,
@@ -27,6 +44,16 @@ export function TopBar({
       <div>
         <p className="eyebrow">Your repo&apos;s unfinished business</p>
         <h1>Haunted Office</h1>
+      </div>
+      <div className="topSearchActions">
+        <CitySearch
+          entries={searchEntries}
+          inputRef={searchInputRef}
+          query={searchQuery}
+          onQueryChange={onSearchQueryChange}
+          onChoose={onChooseSearchResult}
+        />
+        <button type="button" className="toolbarButton keeperAskButton" onClick={onOpenKeeper}>Ask the Keeper</button>
       </div>
       <div className="topActions">
         <nav className="cityTabs" aria-label="City views">

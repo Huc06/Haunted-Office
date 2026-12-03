@@ -1,25 +1,32 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { DISTRICTS, districtById, type CityData, type DistrictDefinition } from "@/lib/city";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { buildingExistsAtCommit } from "@/lib/city-timeline-shared";
+import { DISTRICTS, districtById, type CityData, type CityTraceTask, type DistrictDefinition } from "@/lib/city";
 import type { CityGhostData, GhostActionResponse } from "@/lib/ghost-data";
 import { cityAudio } from "@/lib/city-audio";
 import { actionsForGhost, type Ghost, type GhostAction } from "@/lib/ghost";
+import type { CitySearchResult } from "@/lib/city-search";
+import { frameSearchBuilding } from "@/lib/search-framing";
+import { keeperTourDelays, keeperTourOrder } from "@/lib/keeper-tour";
 import GhostPanel, { type InspectorSelection, type PreviewLogEntry } from "./GhostPanel";
+import HowItWorks from "./HowItWorks";
 import { CameraRig } from "./city/CameraRig";
 import { CityScene } from "./city/CityScene";
 import { Dock } from "./city/Dock";
 import { KeeperLog } from "./city/KeeperLog";
+import { KeeperAsk } from "./city/KeeperAsk";
 import {
   buildPositions,
   ghostPosition,
   graveGhostPosition,
   hostForGhost,
+  keeperWatchtowerPosition,
   positionForBuilding,
-  wholeCityDistance,
-  wholeCityPosition,
 } from "./city/layout";
+import { frameWholeCityInViewport, cityFreeViewport } from "./city/viewport-layout";
 import { TopBar } from "./city/TopBar";
+import { TimeMachine } from "./city/TimeMachine";
 import type { CameraFocus, Flight, Position } from "./city/types";
 
 function useReducedMotion() {
@@ -37,27 +44,63 @@ function useReducedMotion() {
   return reducedMotion;
 }
 
-function viewportAspect() {
-  if (typeof window === "undefined") return 16 / 9;
-  return window.innerWidth / Math.max(1, window.innerHeight - 115);
+const INITIAL_DOCK_HEIGHT = 52;
+
+function cityViewport(dockHeight: number, cardOpen = false) {
+  if (typeof window === "undefined") {
+    return cityFreeViewport({ width: 1440, height: 900, dockHeight, cardOpen });
+  }
+  return cityFreeViewport({
+    width: window.innerWidth,
+    height: window.innerHeight,
+    dockHeight,
+    cardOpen,
+  });
 }
 
-function wholeCityFocus(aspect: number, key: string): CameraFocus {
-  return {
-    position: wholeCityPosition(),
-    distance: wholeCityDistance(aspect),
-    key,
-  };
+function viewportAspect(dockHeight = INITIAL_DOCK_HEIGHT) {
+  return cityViewport(dockHeight).aspect;
+}
+
+function wholeCityFocus(
+  city: CityData,
+  dockHeight: number,
+  key: string,
+  leftOverlayOpen = false,
+): CameraFocus {
+  const viewport = cityViewport(dockHeight, leftOverlayOpen);
+  const frame = frameWholeCityInViewport(city.buildings, viewport);
+  return { ...frame, key, adjustForLeftOverlay: false };
+}
+
+function traceTasksForSelection(
+  selection: InspectorSelection | null,
+  searchMatch: CitySearchResult | null,
+  city: CityData,
+): CityTraceTask[] {
+  if (selection?.type === "task") return city.trace.tasks.filter((task) => task.id === selection.id && task.file === selection.file);
+  if (selection?.type !== "building") return [];
+  const building = city.buildings.find((item) => item.id === selection.id);
+  if (building?.kind === "code") return city.trace.tasks.filter((task) => task.commit?.files.includes(building.path));
+  const requirement = searchMatch?.category === "requirement"
+    ? city.trace.requirements.find((item) => item.file === searchMatch.file && item.line === searchMatch.line)
+    : undefined;
+  return requirement && requirement.file.replace(/\/requirements\.md$/, "") === building?.path
+    ? city.trace.tasks.filter((task) => task.file.replace(/\/tasks\.md$/, "/requirements.md") === requirement.file && task.requirements.includes(requirement.number))
+    : [];
 }
 
 export default function CityView({
   city: initialCity,
   ghostData: initialGhostData,
+  documentationUrl,
 }: {
   city: CityData;
   ghostData: CityGhostData;
+  documentationUrl?: string;
 }) {
   const [city, setCity] = useState(initialCity);
+  const [timelineIndex, setTimelineIndex] = useState(initialCity.timeline.commits.length);
   const [ghosts, setGhosts] = useState(initialGhostData.ghosts);
   const [connection, setConnection] = useState(initialGhostData.connection);
   const [availabilityNotice, setAvailabilityNotice] = useState(initialGhostData.notice);
@@ -66,40 +109,68 @@ export default function CityView({
   const [selection, setSelection] = useState<InspectorSelection | null>(null);
   const [muted, setMuted] = useState(false);
   const [labelsVisible, setLabelsVisible] = useState(true);
+  const [fogVisible, setFogVisible] = useState(true);
   const [ledgerOpen, setLedgerOpen] = useState(false);
+  const [keeperOpen, setKeeperOpen] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
-  const [canvasAspect, setCanvasAspect] = useState(viewportAspect);
-  const [focus, setFocus] = useState<CameraFocus>(() => wholeCityFocus(viewportAspect(), "whole"));
+  const [timeExpanded, setTimeExpanded] = useState(false);
+  const [dockHeight, setDockHeight] = useState(INITIAL_DOCK_HEIGHT);
+  const [howItWorksWideOpen, setHowItWorksWideOpen] = useState(false);
+  const [canvasAspect, setCanvasAspect] = useState(() => viewportAspect(INITIAL_DOCK_HEIGHT));
+  const [focus, setFocus] = useState<CameraFocus>(() => wholeCityFocus(initialCity, INITIAL_DOCK_HEIGHT, "whole"));
+  const [focusedDistrictId, setFocusedDistrictId] = useState<DistrictDefinition["id"] | null>(null);
   const [history, setHistory] = useState<PreviewLogEntry[]>([]);
   const [flights, setFlights] = useState<Flight[]>([]);
   const [rescanMessage, setRescanMessage] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchMatch, setSearchMatch] = useState<CitySearchResult | null>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const timers = useRef<number[]>([]);
   const reducedMotion = useReducedMotion();
+  const selectedCommit = city.timeline.commits[timelineIndex];
+  const isNow = timelineIndex >= city.timeline.commits.length;
+  const displayedCity = isNow
+    ? city
+    : { ...city, buildings: city.buildings.filter((building) => building.kind === "code" || buildingExistsAtCommit(building.path, selectedCommit)) };
+  const activeTraceTasks = traceTasksForSelection(selection, searchMatch, city);
+  const displayedGhosts = isNow ? ghosts : [];
 
   const departedGhosts = ghosts.filter(
     (ghost) => ghost.status === "approved" || ghost.status === "exorcised",
   );
   const buriedGhosts = ghosts.filter((ghost) => ghost.status === "buried");
-  const gateGhosts = ghosts.filter(
-    (ghost) => ghost.status === "open" && !hostForGhost(ghost, city.buildings),
+  const gateGhosts = displayedGhosts.filter(
+    (ghost) => ghost.status === "open" && !hostForGhost(ghost, displayedCity.buildings),
   );
 
   useEffect(() => {
-    const updateAspect = () => setCanvasAspect(viewportAspect());
+    const updateAspect = () => setCanvasAspect(viewportAspect(dockHeight));
+    updateAspect();
     window.addEventListener("resize", updateAspect);
     return () => window.removeEventListener("resize", updateAspect);
-  }, []);
+  }, [dockHeight]);
 
   useEffect(() => {
     setFocus((current) =>
-      current.key.startsWith("whole") ? wholeCityFocus(canvasAspect, `whole-${Date.now()}`) : current,
+      current.key.startsWith("whole") ? wholeCityFocus(city, dockHeight, `whole-${Date.now()}`, howItWorksWideOpen) : current,
     );
-  }, [canvasAspect]);
+  }, [canvasAspect, city, dockHeight, howItWorksWideOpen]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const isFormField = target?.matches("input, textarea, select, [contenteditable=true]");
+
+      if (event.key === "/" && !isFormField) {
+        event.preventDefault();
+        searchInput.current?.focus();
+        return;
+      }
+
+      if (event.key === "Escape" && searchQuery) {
+        setSearchQuery("");
+        return;
+      }
 
       if (event.key.toLowerCase() === "h" && !isFormField) {
         setDockCollapsed((collapsed) => !collapsed);
@@ -108,17 +179,29 @@ export default function CityView({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [searchQuery]);
 
   useEffect(() => {
     return () => timers.current.forEach((timer) => window.clearTimeout(timer));
   }, []);
 
   const focusWholeCity = useCallback(() => {
-    setFocus(wholeCityFocus(canvasAspect, `whole-${Date.now()}`));
-  }, [canvasAspect]);
+    setFocusedDistrictId(null);
+    setFocus(wholeCityFocus(city, dockHeight, `whole-${Date.now()}`, howItWorksWideOpen));
+  }, [city, dockHeight, howItWorksWideOpen]);
+
+  const selectTimeline = useCallback((index: number) => {
+    setTimelineIndex(Math.max(0, Math.min(city.timeline.commits.length, index)));
+    setFocusedDistrictId(null);
+  }, [city.timeline.commits.length]);
+
+  const playTimeline = useCallback(() => {
+    if (reducedMotion || city.timeline.commits.length === 0) return;
+    setTimelineIndex((current) => current >= city.timeline.commits.length ? 0 : current + 1);
+  }, [city.timeline.commits.length, reducedMotion]);
 
   const focusDistrict = useCallback((district: DistrictDefinition) => {
+    setFocusedDistrictId(district.id);
     setFocus({
       position: [district.x, 0, district.z],
       distance: 18.5,
@@ -127,9 +210,13 @@ export default function CityView({
   }, []);
 
   const select = useCallback(
-    (next: InspectorSelection | null) => {
+    (next: InspectorSelection | null, preserveSearchMatch = false) => {
       setSelection(next);
-      if (!next) return;
+      if (!preserveSearchMatch) setSearchMatch(null);
+      if (!next) {
+        setFocusedDistrictId(null);
+        return;
+      }
 
       if (next.type === "ghost") {
         cityAudio.select();
@@ -144,15 +231,43 @@ export default function CityView({
         return;
       }
 
+      if (next.type === "crew") {
+        setFocusedDistrictId("plaza");
+        return;
+      }
+
       if (next.type === "building") {
         const building = city.buildings.find((item) => item.id === next.id);
         if (!building) return;
+        setFocusedDistrictId(building.district);
+
+        const key = `${next.id}-${Date.now()}`;
+        if (preserveSearchMatch) {
+          setFocus(frameSearchBuilding({
+            target: positionForBuilding(building, city.buildings),
+            viewportWidth: typeof window === "undefined" ? 1440 : window.innerWidth,
+            aspect: canvasAspect,
+            cardOpen: howItWorksWideOpen,
+            inspectorOpen: true,
+            key,
+          }).focus);
+          return;
+        }
 
         setFocus({
           position: positionForBuilding(building, city.buildings),
           distance: 16,
-          key: `${next.id}-${Date.now()}`,
+          key,
         });
+        return;
+      }
+
+      if (next.type === "task") {
+        const specPath = next.file.replace(/\/tasks\.md$/, "");
+        const building = city.buildings.find((item) => item.path === specPath);
+        if (!building) return;
+        setFocusedDistrictId("planning");
+        setFocus({ position: positionForBuilding(building, city.buildings), distance: 16, key: `${next.id}-${Date.now()}` });
         return;
       }
 
@@ -161,8 +276,30 @@ export default function CityView({
         if (district) focusDistrict(district);
       }
     },
-    [city.buildings, focusDistrict, ghosts],
+    [canvasAspect, city.buildings, focusDistrict, ghosts, howItWorksWideOpen],
   );
+
+  const chooseSearchResult = useCallback((result: CitySearchResult) => {
+    setSearchMatch(result);
+    setSearchQuery("");
+    select({ type: "building", id: result.buildingId }, true);
+  }, [select]);
+
+  const startKeeperTour = useCallback((results: CitySearchResult[]) => {
+    const ordered = keeperTourOrder(results);
+    const delays = keeperTourDelays(ordered.length, reducedMotion);
+    setKeeperOpen(false);
+    setFocusedDistrictId("docs");
+    setFocus({ position: keeperWatchtowerPosition(), distance: 15, key: `keeper-watchtower-${Date.now()}` });
+    ordered.forEach((result, index) => {
+      const visit = () => {
+        setSearchMatch(result);
+        select({ type: "building", id: result.buildingId }, true);
+      };
+      if (delays[index] === 0) visit();
+      else timers.current.push(window.setTimeout(visit, delays[index]));
+    });
+  }, [reducedMotion, select]);
 
   const completeAction = useCallback((ghost: Ghost, action: GhostAction, reason?: string) => {
     const status =
@@ -280,6 +417,7 @@ export default function CityView({
 
       const data = await response.json() as { city: CityData } & CityGhostData;
       setCity(data.city);
+      setTimelineIndex(data.city.timeline.commits.length);
       setGhosts(data.ghosts);
       setConnection(data.connection);
       setAvailabilityNotice(data.notice);
@@ -294,7 +432,7 @@ export default function CityView({
     {
       id: "city",
       label: "City",
-      count: ghosts.filter((ghost) => ghost.status === "open").length,
+      count: displayedGhosts.filter((ghost) => ghost.status === "open").length,
       onClick: focusWholeCity,
     },
     {
@@ -312,39 +450,75 @@ export default function CityView({
   ];
 
   return (
-    <main className="cityShell">
+    <main
+      className="cityShell"
+      style={{ "--city-dock-height": `${dockHeight}px` } as CSSProperties}
+    >
       <TopBar
         tabs={tabs}
         historyCount={history.length}
         muted={muted}
+        searchEntries={city.searchEntries}
+        searchInputRef={searchInput}
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        onChooseSearchResult={chooseSearchResult}
+        onOpenKeeper={() => setKeeperOpen(true)}
         onOpenLedger={() => setLedgerOpen(true)}
         onRescan={rescan}
         onToggleMuted={() => setMuted(cityAudio.toggleMuted())}
       />
       <section className="cityCanvas" aria-label="The Haunted Office city">
         <CityScene
-          city={city}
-          ghosts={ghosts}
+          city={displayedCity}
+          ghosts={displayedGhosts}
           selection={selection}
+          relations={displayedCity.relations}
+          traceTasks={activeTraceTasks}
           labelsVisible={labelsVisible}
+          fogVisible={fogVisible}
+          focusedDistrictId={focusedDistrictId}
           focus={focus}
           flights={flights}
           reducedMotion={reducedMotion}
+          leftOverlayOpen={howItWorksWideOpen}
           onSelect={select}
+          onSelectTimeline={selectTimeline}
         />
       </section>
       <p className="availabilityBanner" role="status">{availabilityNotice ?? "Shared MCP records are live."}</p>
       <p className="srOnly" role="status">
         {`${ghosts.length} ${connection === "local-preview" ? "mock Ghost records loaded for local preview." : "shared Ghost records loaded."} ${rescanMessage}`}
       </p>
+      <HowItWorks
+        inspectorOpen={selection !== null}
+        dockCollapsed={dockCollapsed}
+        dockClearance={dockHeight + 60}
+        documentationUrl={documentationUrl}
+        onWideOpenChange={setHowItWorksWideOpen}
+      />
       <Dock
         districts={DISTRICTS}
         collapsed={dockCollapsed}
         labelsVisible={labelsVisible}
+        fogVisible={fogVisible}
+        timeExpanded={timeExpanded}
+        timeMachine={(
+          <TimeMachine
+            timeline={city.timeline}
+            value={timelineIndex}
+            reducedMotion={reducedMotion}
+            onChange={selectTimeline}
+            onPlay={playTimeline}
+          />
+        )}
+        onHeightChange={(height) => setDockHeight((current) => current === height ? current : height)}
         onToggle={() => setDockCollapsed((collapsed) => !collapsed)}
+        onToggleTime={() => setTimeExpanded((expanded) => !expanded)}
         onFocusDistrict={focusDistrict}
         onFocusWholeCity={focusWholeCity}
         onToggleLabels={() => setLabelsVisible((visible) => !visible)}
+        onToggleFog={() => setFogVisible((visible) => !visible)}
       />
       <footer className="legend">
         <span>
@@ -363,18 +537,24 @@ export default function CityView({
       </footer>
       <GhostPanel
         selection={selection}
-        ghosts={ghosts}
-        buildings={city.buildings}
+        ghosts={displayedGhosts}
+        buildings={displayedCity.buildings}
         districts={DISTRICTS}
         crew={city.crew}
+        relations={displayedCity.relations}
+        searchMatch={searchMatch}
+        trace={city.trace}
         history={history}
         connection={connection}
         notice={availabilityNotice}
         error={inspectorError}
         actionProgress={actionProgress}
+        asOf={selectedCommit?.shortSha}
         onAction={runGhostAction}
-        onClose={() => setSelection(null)}
+        onSelectRelation={select}
+        onClose={() => select(null)}
       />
+      {keeperOpen ? <KeeperAsk entries={city.searchEntries} onClose={() => setKeeperOpen(false)} onTour={startKeeperTour} /> : null}
       {ledgerOpen ? (
         <KeeperLog
           buriedGhosts={buriedGhosts}
