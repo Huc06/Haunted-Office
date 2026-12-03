@@ -30,3 +30,10 @@ Evidence of which Kiro feature did which job. Add an entry at the time the featu
 - What we asked Kiro to do: add real Keeper and Chief skills with tested exclusive profile loading.
 - Result: `.kiro/skills/` contains `explain-ghost` and `write-spec-task`; Keeper's Library discovers both.
 - What worked or did not: documented `skill://` resources validated for both profiles.
+
+### Specs: decision drift ghosts
+- Date: 2026-12-03
+- Task or issue: haunted-city task 17
+- What we asked Kiro to do: specify and implement a local scanner for committed guarded-decision drift.
+- Result: continued EARS requirements, a design section, task 17, and tested server scanner files.
+- What worked or did not: the scanner reuses the decision parser and Ghost Store without an npm-script change pending owner approval.

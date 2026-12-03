@@ -146,6 +146,12 @@ Incremental implementation plan for the Haunted city.
   - [x] 16.3 Add server Node `node:test` and existing `fast-check` profile coverage for skill front matter and exclusive profile loading. (covers req 154)
   - [x] 16.4 Add web Node `node:test` coverage for both real Keeper's Library skill buildings. (covers reqs 153, 154)
 
+- [x] 17. Detect decision drift ghosts in committed code.
+  - [x] 17.1 Parse guarded decisions, list only tracked files with `git ls-files`, and filter the required contained manifest, lockfile, and non-test source scope. (covers reqs 155, 156, 157)
+  - [x] 17.2 Reconcile stable guard-and-file decision ghosts with Courthouse sources, source-free evidence, idempotent updates, exorcism, and buried-Ghost preservation. (covers reqs 158, 159, 160, 161, 162, 163, 164)
+  - [x] 17.3 Add the local `scan-drift.ts` entry point using `HAUNTED_OFFICE_STORE` and the Ghost Store lock without network access, and document the owner-pending npm script. (covers reqs 165, 168)
+  - [x] 17.4 Add Node `node:test` and `fast-check` temporary-Git-fixture coverage for included and excluded paths, idempotence, disappearance, burial preservation, and source-free evidence. (covers reqs 166, 167)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.
@@ -245,7 +251,8 @@ Incremental implementation plan for the Haunted city.
     { "id": 86, "tasks": ["7.11"] },
     { "id": 87, "tasks": ["7.12"] },
     { "id": 88, "tasks": ["15"] },
-    { "id": 89, "tasks": ["16"] }
+    { "id": 89, "tasks": ["16"] },
+    { "id": 90, "tasks": ["17"] }
   ]
 }
 ```
