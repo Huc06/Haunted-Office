@@ -9,13 +9,27 @@ export const CAMERA_DEPTH_RATIO = 1.08;
 
 const wholeCityBounds = {
   minX: -20,
-  maxX: 20,
+  maxX: 43,
   minZ: -31,
   maxZ: 31,
 };
 
+const codeRoots = ["server/src/", "server/test/", "web/src/", "web/test/"];
+
 export function buildingPosition(building: CityBuilding, index: number): Position {
   const district = districtById[building.district];
+  if (building.district === "code") {
+    const rootIndex = Math.max(0, codeRoots.findIndex((root) => building.path.startsWith(root)));
+    const groupColumn = rootIndex % 2;
+    const groupRow = Math.floor(rootIndex / 2);
+    const localColumn = index % 2;
+    const localRow = Math.floor(index / 2);
+    return [
+      district.x - 4 + groupColumn * 8 + (localColumn - 0.5) * 2.6,
+      0.3,
+      district.z - 6 + groupRow * 12 + localRow * 2.25,
+    ];
+  }
   const column = index % 3;
   const row = Math.floor(index / 3);
 
@@ -32,8 +46,11 @@ export function buildPositions(buildings: CityBuilding[]) {
   for (const district of Object.values(districtById)) {
     buildings
       .filter((building) => building.district === district.id)
-      .forEach((building, index) => {
-        positions.set(building.id, buildingPosition(building, index));
+      .forEach((building, index, siblings) => {
+        const localIndex = district.id === "code"
+          ? siblings.filter((item) => codeRoots.find((root) => building.path.startsWith(root)) === codeRoots.find((root) => item.path.startsWith(root))).findIndex((item) => item.id === building.id)
+          : index;
+        positions.set(building.id, buildingPosition(building, localIndex));
       });
   }
 
@@ -46,8 +63,12 @@ export function positionForBuilding(
 ): Position {
   const siblings = buildings.filter((item) => item.district === building.district);
   const index = siblings.findIndex((item) => item.id === building.id);
+  const localSiblings = building.district === "code"
+    ? siblings.filter((item) => codeRoots.find((root) => building.path.startsWith(root)) === codeRoots.find((root) => item.path.startsWith(root)))
+    : siblings;
+  const localIndex = localSiblings.findIndex((item) => item.id === building.id);
 
-  return buildingPosition(building, Math.max(0, index));
+  return buildingPosition(building, Math.max(0, building.district === "code" ? localIndex : index));
 }
 
 export function hostForGhost(ghost: Ghost, buildings: CityBuilding[]) {

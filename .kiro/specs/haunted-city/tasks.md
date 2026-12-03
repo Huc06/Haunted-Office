@@ -212,6 +212,12 @@ Incremental implementation plan for the Haunted city.
   - [x] 25.6 Extend ring ground, camera, Whole city framing, shadow coverage, and district focus controls without changing the label collision policy. (covers req 228)
   - [x] 25.7 Add Node `node:test` coverage for time selection helpers and historical/current Building filtering. (covers reqs 221, 222, 224, 225)
 
+- [x] 26. Add traceability bridges and the Code district.
+  - [x] 26.1 Parse contained requirement and `covers req` task links into source-cited trace records, then use bounded, HEAD-cached `execFile` Git history to locate ticking commits and their in-scope source files. (covers reqs 230, 231, 232, 236)
+  - [x] 26.2 Add Node `node:test` temporary-Git-fixture coverage for link parsing, ticking-commit detection, code-file filtering, and an untraced task. (covers req 238)
+  - [x] 26.3 Render grouped Code district source buildings, east river crossing, road link, ring bounds, Whole city framing, shadows, labels, and focus control using the typed palette. (covers reqs 233, 237)
+  - [x] 26.4 Show clickable Inspector Trace records for requirements, Spec tasks, and Code buildings; draw selected trace bridge lines from Planning office to source buildings with a static reduced-motion state. (covers reqs 234, 235)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.

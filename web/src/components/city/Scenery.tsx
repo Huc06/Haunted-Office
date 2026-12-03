@@ -93,6 +93,28 @@ export function Canal({ reducedMotion }: { reducedMotion: boolean }) {
   );
 }
 
+export function CodeRiver() {
+  return (
+    <group>
+      <mesh position={[22.5, 0.16, 5]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[4.4, 31]} />
+        <meshStandardMaterial color={scenePalette.water} roughness={0.34} metalness={0.1} />
+      </mesh>
+      {["-5", "5"].map((z) => (
+        <group key={z} position={[22.5, 0.34, Number(z)]}>
+          <mesh castShadow>
+            <boxGeometry args={[5.2, 0.24, 1.45]} />
+            <meshStandardMaterial color={scenePalette.bridgeDeck} />
+          </mesh>
+          {[-1.8, 1.8].map((x) => <mesh key={x} position={[x, 0.38, 0]}><boxGeometry args={[0.12, 0.72, 1.3]} /><meshStandardMaterial color={scenePalette.metal} /></mesh>)}
+        </group>
+      ))}
+      <mesh position={[16.6, 0.035, 5]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[10, 1.5]} /><meshStandardMaterial color={scenePalette.dirtPath} roughness={1} /></mesh>
+      <mesh position={[28.5, 0.035, 5]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[7, 1.5]} /><meshStandardMaterial color={scenePalette.dirtPath} roughness={1} /></mesh>
+    </group>
+  );
+}
+
 function ToyBoat({ position, color }: { position: Position; color: string }) {
   return (
     <group position={position} rotation={[0, 0.28, 0]}>

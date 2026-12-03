@@ -4,6 +4,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { readLastTouchedFact, readRepositoryGitState } from "./building-age";
 import { readCityTimeline } from "./city-timeline";
+import { readCityTrace } from "./city-traceability";
 import type { Ghost } from "./ghost";
 import { ghostLabel } from "./ghost-label";
 import type {
@@ -382,7 +383,7 @@ export async function discoverCity({
 } = {}): Promise<CityData> {
   const root = await fs.realpath(configuredRoot);
   const kiroPath = path.join(root, KIRO_DIRECTORY);
-  if (!(await safeRealPath(root, kiroPath))) return { buildings: [], crew: [], relations: [], searchEntries: [], timeline: { commits: [], ruins: [] } };
+  if (!(await safeRealPath(root, kiroPath))) return { buildings: [], crew: [], relations: [], searchEntries: [], timeline: { commits: [], ruins: [] }, trace: { requirements: [], tasks: [], codeFiles: [] } };
 
   const buildings: CityBuilding[] = [];
   const contents = new Map<string, string>();
@@ -485,14 +486,18 @@ export async function discoverCity({
 
   const sortedBuildings = buildings.sort((a, b) => a.path.localeCompare(b.path));
   const agedBuildings = await addBuildingLastTouched(root, sortedBuildings, contents);
-  const sourceCitedGhosts = await validGhostSources(root, agedBuildings, ghosts);
+  const trace = await readCityTrace(root);
+  const codeBuildings = trace.codeFiles.map((file) => fileBuilding(file, path.basename(file), "code", "code"));
+  const allBuildings = [...agedBuildings, ...codeBuildings];
+  const sourceCitedGhosts = await validGhostSources(root, allBuildings, ghosts);
   const timeline = await readCityTimeline(root);
   return {
-    buildings: agedBuildings,
+    buildings: allBuildings,
     crew: await discoverCrew(root, agentsPath),
-    relations: await deriveRelations({ root, buildings: agedBuildings, agentDefinitions, hookDefinitions, ghosts: sourceCitedGhosts }),
+    relations: await deriveRelations({ root, buildings: allBuildings, agentDefinitions, hookDefinitions, ghosts: sourceCitedGhosts }),
     searchEntries: buildSearchIndex(agedBuildings, contents, sourceCitedGhosts),
     timeline,
+    trace,
   };
 }
 

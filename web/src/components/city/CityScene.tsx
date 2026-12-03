@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows } from "@react-three/drei";
 import * as THREE from "three";
-import type { CityData, CityRelation, DistrictId } from "@/lib/city";
+import type { CityData, CityRelation, CityTraceTask, DistrictId } from "@/lib/city";
 import { relatedBuildingIds, relationOwnerId, visibleRelations } from "@/lib/city-relations";
 import { buildingVisualHeight, DISTRICTS } from "@/lib/city";
 import {
@@ -17,9 +17,9 @@ import { CameraRig } from "./CameraRig";
 import { Crew } from "./Crew";
 import { FogVolumes } from "./FogVolumes";
 import { Ghosts } from "./Ghosts";
-import { Relations } from "./Relations";
+import { Relations, TraceBridges } from "./Relations";
 import { buildPositions, hostForGhost } from "./layout";
-import { Canal, Gate, Graveyard, OldTown, PlazaFountain, RailYard, Roads, TimelineRoad, Trees } from "./Scenery";
+import { Canal, CodeRiver, Gate, Graveyard, OldTown, PlazaFountain, RailYard, Roads, TimelineRoad, Trees } from "./Scenery";
 import type { CameraFocus, Flight, Position } from "./types";
 import { scenePalette } from "@/lib/palette";
 
@@ -28,6 +28,7 @@ interface CitySceneProps {
   ghosts: Ghost[];
   selection: InspectorSelection | null;
   relations: CityRelation[];
+  traceTasks: CityTraceTask[];
   labelsVisible: boolean;
   fogVisible: boolean;
   focusedDistrictId: DistrictId | null;
@@ -132,6 +133,7 @@ export function CityScene({
   ghosts,
   selection,
   relations,
+  traceTasks,
   labelsVisible,
   fogVisible,
   focusedDistrictId,
@@ -231,11 +233,12 @@ export function CityScene({
       />
       <directionalLight position={[-28, 18, -24]} intensity={0.55} color={scenePalette.moonlight} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[90, 128]} />
+        <planeGeometry args={[132, 128]} />
         <meshStandardMaterial color={scenePalette.groundMoss} roughness={0.95} />
       </mesh>
       <Roads />
       <Canal reducedMotion={reducedMotion} />
+      <CodeRiver />
       <Gate />
       <DistrictLots
         districts={DISTRICTS}
@@ -291,9 +294,10 @@ export function CityScene({
         onSelect={onSelect}
       />
       <Relations city={city} ghosts={ghosts} positions={positions} selection={selection} relations={relations} />
+      <TraceBridges city={city} positions={positions} tasks={traceTasks} />
       <ContactShadows
         position={[0, 0.015, 0]}
-        scale={60}
+        scale={96}
         resolution={512}
         far={16}
         opacity={0.32}

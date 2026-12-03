@@ -15,6 +15,7 @@ export const DISTRICT_IDS = [
   "graveyard",
   "old-town",
   "timeline-road",
+  "code",
 ] as const;
 
 export type DistrictId = (typeof DISTRICT_IDS)[number];
@@ -26,7 +27,8 @@ export type BuildingKind =
   | "hook"
   | "mcp"
   | "agent"
-  | "workflow";
+  | "workflow"
+  | "code";
 
 export interface SpecTaskFloor {
   done: boolean;
@@ -105,6 +107,37 @@ export interface CityData {
   relations: CityRelation[];
   searchEntries: CitySearchEntry[];
   timeline: CityTimeline;
+  trace: CityTraceData;
+}
+
+export interface CityTraceRequirement {
+  number: number;
+  file: string;
+  line: number;
+  text: string;
+}
+
+export interface CityTraceCommit {
+  sha: string;
+  shortSha: string;
+  subject: string;
+  files: string[];
+}
+
+export interface CityTraceTask {
+  id: string;
+  file: string;
+  line: number;
+  text: string;
+  done: boolean;
+  requirements: number[];
+  commit?: CityTraceCommit;
+}
+
+export interface CityTraceData {
+  requirements: CityTraceRequirement[];
+  tasks: CityTraceTask[];
+  codeFiles: string[];
 }
 
 export interface DistrictDefinition {
@@ -228,6 +261,16 @@ export const DISTRICTS: DistrictDefinition[] = [
     z: 28,
     width: 34,
     depth: 5,
+  },
+  {
+    id: "code",
+    name: "Code district",
+    subtitle: "Traced source files",
+    color: districtPalette.code,
+    x: 33,
+    z: 5,
+    width: 16,
+    depth: 24,
   },
 ];
 

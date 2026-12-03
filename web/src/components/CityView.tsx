@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { buildingExistsAtCommit } from "@/lib/city-timeline";
-import { DISTRICTS, districtById, type CityData, type DistrictDefinition } from "@/lib/city";
+import { DISTRICTS, districtById, type CityData, type CityTraceTask, type DistrictDefinition } from "@/lib/city";
 import type { CityGhostData, GhostActionResponse } from "@/lib/ghost-data";
 import { cityAudio } from "@/lib/city-audio";
 import { actionsForGhost, type Ghost, type GhostAction } from "@/lib/ghost";
@@ -55,6 +55,23 @@ function wholeCityFocus(aspect: number, key: string): CameraFocus {
   };
 }
 
+function traceTasksForSelection(
+  selection: InspectorSelection | null,
+  searchMatch: CitySearchResult | null,
+  city: CityData,
+): CityTraceTask[] {
+  if (selection?.type === "task") return city.trace.tasks.filter((task) => task.id === selection.id && task.file === selection.file);
+  if (selection?.type !== "building") return [];
+  const building = city.buildings.find((item) => item.id === selection.id);
+  if (building?.kind === "code") return city.trace.tasks.filter((task) => task.commit?.files.includes(building.path));
+  const requirement = searchMatch?.category === "requirement"
+    ? city.trace.requirements.find((item) => item.file === searchMatch.file && item.line === searchMatch.line)
+    : undefined;
+  return requirement && requirement.file.replace(/\/requirements\.md$/, "") === building?.path
+    ? city.trace.tasks.filter((task) => task.file.replace(/\/tasks\.md$/, "/requirements.md") === requirement.file && task.requirements.includes(requirement.number))
+    : [];
+}
+
 export default function CityView({
   city: initialCity,
   ghostData: initialGhostData,
@@ -93,7 +110,8 @@ export default function CityView({
   const isNow = timelineIndex >= city.timeline.commits.length;
   const displayedCity = isNow
     ? city
-    : { ...city, buildings: city.buildings.filter((building) => buildingExistsAtCommit(building.path, selectedCommit)) };
+    : { ...city, buildings: city.buildings.filter((building) => building.kind === "code" || buildingExistsAtCommit(building.path, selectedCommit)) };
+  const activeTraceTasks = traceTasksForSelection(selection, searchMatch, city);
   const displayedGhosts = isNow ? ghosts : [];
 
   const departedGhosts = ghosts.filter(
@@ -219,6 +237,15 @@ export default function CityView({
           distance: 16,
           key,
         });
+        return;
+      }
+
+      if (next.type === "task") {
+        const specPath = next.file.replace(/\/tasks\.md$/, "");
+        const building = city.buildings.find((item) => item.path === specPath);
+        if (!building) return;
+        setFocusedDistrictId("planning");
+        setFocus({ position: positionForBuilding(building, city.buildings), distance: 16, key: `${next.id}-${Date.now()}` });
         return;
       }
 
@@ -405,6 +432,7 @@ export default function CityView({
           ghosts={displayedGhosts}
           selection={selection}
           relations={displayedCity.relations}
+          traceTasks={activeTraceTasks}
           labelsVisible={labelsVisible}
           fogVisible={fogVisible}
           focusedDistrictId={focusedDistrictId}
@@ -467,6 +495,7 @@ export default function CityView({
         crew={city.crew}
         relations={displayedCity.relations}
         searchMatch={searchMatch}
+        trace={city.trace}
         history={history}
         connection={connection}
         notice={availabilityNotice}

@@ -192,6 +192,7 @@ function ToyBuilding({
       {building.kind === "skill" ? <Library building={building} accent={accent} /> : null}
       {building.kind === "agent" ? <Residence building={building} accent={accent} /> : null}
       {building.kind === "workflow" ? <TrainCar accent={accent} /> : null}
+      {building.kind === "code" ? <CodeCabin accent={accent} /> : null}
       {selected ? <SelectionRing /> : null}
       {labelsVisible && labelPlacement?.visible ? (
         <BuildingLabel label={building.label} height={roofHeight} offset={labelPlacement.offset} />
@@ -519,6 +520,24 @@ function TrainCar({ accent }: { accent: string }) {
       ))}
       <Sign text="FLOW" color={scenePalette.labelText} position={[0, 1.55, 0.7]} />
     </>
+  );
+}
+
+function CodeCabin({ accent }: { accent: string }) {
+  return (
+    <HouseShell accent={accent}>
+      <mesh position={[0, 2.76, 0]} rotation={[0, Math.PI / 4, 0]}>
+        <coneGeometry args={[1.45, 0.9, 4]} />
+        <meshStandardMaterial color={accent} />
+      </mesh>
+      {[-0.52, 0, 0.52].map((x) => (
+        <mesh key={x} position={[x, 1.42, 1.06]}>
+          <boxGeometry args={[0.3, 0.15, 0.08]} />
+          <meshStandardMaterial color={scenePalette.candle} emissive={scenePalette.candleGlow} emissiveIntensity={0.34} />
+        </mesh>
+      ))}
+      <Sign text="CODE" color={accent} position={[0, 2.58, 0.98]} />
+    </HouseShell>
   );
 }
 

@@ -86,3 +86,10 @@ Evidence of which Kiro feature did which job. Add an entry at the time the featu
 - What we asked Kiro to do: derive bounded `.kiro/` history and place its deleted-item and commit facts in the city outskirts.
 - Result: HEAD-cached timeline data, slider controls, Old town ruins, Timeline road milestones, extended city framing, and temporary Git-fixture tests.
 - What worked or did not: history remains server-derived and only repository-contained `.kiro/` paths are parsed.
+
+### Specs: traceability bridges and Code district
+- Date: 2026-12-03
+- Task or issue: GitHub issue #26, haunted-city task 26
+- What we asked Kiro to do: connect requirement and task sources to their ticking commits and reached source files.
+- Result: a HEAD-cached trace reader, temporary-Git-fixture coverage, Code district buildings, Inspector Trace records, and Planning-office bridge lines.
+- What worked or did not: Git access is restricted to `execFile` argument arrays and reached source paths are filtered before visual use.
