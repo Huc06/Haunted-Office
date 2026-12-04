@@ -316,6 +316,19 @@ function canFailOpen(error: unknown): boolean {
   return error instanceof McpClientError && (error.kind === "unreachable" || error.kind === "timeout");
 }
 
+/** A link that opens the ghost in the city, when HAUNTED_OFFICE_CITY_URL is an http(s) URL. */
+export function ghostCityLink(cityUrl: string | undefined, ghostId: string | undefined): string | null {
+  if (typeof cityUrl !== "string" || cityUrl.trim().length === 0 || typeof ghostId !== "string" || ghostId.length === 0) return null;
+  try {
+    const url = new URL(cityUrl.trim());
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    url.searchParams.set("ghost", ghostId);
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 /** Runs the PreToolUse guard and returns its intended process exit code. */
 export async function runDecisionGuard(
   stdin: string,
@@ -352,7 +365,8 @@ export async function runDecisionGuard(
     const result = await client.checkApproval(check);
     if (!result.matched) return 0;
 
-    writeMessage(`Decision guard blocked: ${result.reason ?? "A recorded decision applies."} Ghost ID: ${result.ghostId ?? "unavailable"}.`, environment, write);
+    const cityLink = ghostCityLink(environment.HAUNTED_OFFICE_CITY_URL, result.ghostId);
+    writeMessage(`Decision guard blocked: ${result.reason ?? "A recorded decision applies."} Ghost ID: ${result.ghostId ?? "unavailable"}.${cityLink === null ? "" : ` Open it in the city: ${cityLink}`}`, environment, write);
     return 2;
   } catch (error) {
     if (environment.HAUNTED_OFFICE_GUARD_FAIL_OPEN === "1" && canFailOpen(error)) {

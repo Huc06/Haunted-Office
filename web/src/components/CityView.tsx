@@ -10,6 +10,7 @@ import type { CitySearchResult } from "@/lib/city-search";
 import { frameSearchBuilding } from "@/lib/search-framing";
 import { keeperTourDelays, keeperTourOrder } from "@/lib/keeper-tour";
 import GhostPanel, { type InspectorSelection, type PreviewLogEntry } from "./GhostPanel";
+import { linkedGhostId } from "@/lib/ghost-link";
 import HowItWorks from "./HowItWorks";
 import { CameraRig } from "./city/CameraRig";
 import { CityScene } from "./city/CityScene";
@@ -284,6 +285,16 @@ export default function CityView({
     setSearchQuery("");
     select({ type: "building", id: result.buildingId }, true);
   }, [select]);
+
+  // A link from the guard (`?ghost=<id>`) opens that ghost once, as soon as it is loaded.
+  const linkedGhostOpened = useRef(false);
+  useEffect(() => {
+    if (linkedGhostOpened.current) return;
+    const id = linkedGhostId(window.location.search, ghosts.map((ghost) => ghost.id));
+    if (id === null) return;
+    linkedGhostOpened.current = true;
+    select({ type: "ghost", id });
+  }, [ghosts, select]);
 
   const startKeeperTour = useCallback((results: CitySearchResult[]) => {
     const ordered = keeperTourOrder(results);

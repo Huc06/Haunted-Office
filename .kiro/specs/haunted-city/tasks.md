@@ -267,6 +267,10 @@ Incremental implementation plan for the Haunted city.
   - [x] 29.3 Start the MCP server under tsx as well as node, so `npm run dev` listens. (covers req 288)
   - [x] 29.4 Run the server tests, the web tests and the web build in CI. (covers req 289)
 
+- [x] 30. Link a blocked action to its ghost in the city.
+  - [x] 30.1 Print `Open it in the city: <url>?ghost=<id>` from the guard when `HAUNTED_OFFICE_CITY_URL` is http or https, with tests. (covers req 290)
+  - [x] 30.2 Open the linked ghost's Inspector once it is loaded, with a pure `linkedGhostId` helper and tests. (covers req 291)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.

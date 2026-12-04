@@ -341,3 +341,5 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 287. WHEN `check_approval` compares a guard with tool input, THE Ghost Store SHALL also compare against a copy of the input with shell quotes (`'`, `"`, backtick) and backslashes removed.
 288. WHEN the MCP server source file is run directly with tsx or node, THE MCP Server SHALL start listening.
 289. WHEN a pull request is opened or updated, THE CI workflow SHALL also run the server tests, the web tests and the web build.
+290. WHEN the Decision Guard blocks an action and `HAUNTED_OFFICE_CITY_URL` is an http or https URL, THE Decision Guard SHALL add a link that opens the new ghost in the city (`?ghost=<id>`).
+291. WHEN the city is opened with `?ghost=<id>` for a loaded ghost, THE City SHALL select that ghost once and open its Inspector.
