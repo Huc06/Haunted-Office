@@ -134,27 +134,27 @@ Incremental implementation plan for the Haunted city.
   - [ ]* 11.23 Add example tests that validate tabs, read-only rescan, dock controls, the `H` dock-collapse shortcut, and keyboard focus. (covers req 28, 29, 30, 31)
   - [ ]* 11.24 Add accessible rendering checks for Keeper's log, Inspector views, Crew filtering, item shapes and original characters. (covers req 32, 33, 34, 35, 36, 37, 38, 39)
 
-- [ ] 12. Split the MCP bearer token into an Agent Token and a Resolver Token (issue #15).
+- [x] 12. Split the MCP bearer token into an Agent Token and a Resolver Token (issue #15).
   - [x] 12.1 Read both tokens in `readMcpServerConfig`, require both, and reject equal values. (covers req 261)
   - [x] 12.2 Resolve the caller's role in constant time, answer 401 before reading the body for an unknown token, and answer 403 for restricted tool calls with the Agent Token, with no tool run and no store change. (covers reqs 262, 263, 264, 266)
   - [x] 12.3 Register only the three allowed tools for the Agent Token role. (covers req 265)
   - [x] 12.4 Give the server-side MCP client an `agent` or `human` role, use `agent` in the guard and `human` in the sync script. (covers reqs 267, 268)
   - [x] 12.5 Make the web city's MCP client use `HAUNTED_OFFICE_RESOLVER_TOKEN` and fall back to local preview when it is missing. (covers reqs 268, 269)
   - [x] 12.6 Update `.env.example` and `server/README.md` to list both tokens, and keep `.kiro/` files on `${HAUNTED_OFFICE_TOKEN}` only. (covers reqs 267, 270)
-  - [ ] 12.7 (written, not yet run: npm is blocked in the agent sandbox) Add mandatory `node:test` and `fast-check` tests: Agent Token gets 403 on both write tools with the store unchanged, sees three tools, Resolver Token gets all five, unknown tokens get 401, equal or missing tokens stop startup, no token appears in output. (covers reqs 261 to 270)
+  - [x] 12.7 (passed in CI on 2026-12-04, PR #34) Add mandatory `node:test` and `fast-check` tests: Agent Token gets 403 on both write tools with the store unchanged, sees three tools, Resolver Token gets all five, unknown tokens get 401, equal or missing tokens stop startup, no token appears in output. (covers reqs 261 to 270)
   - [x] 12.8 Add the README "Attacks we tried" table, each row linked to a test name, with the shell attempt (`HAUNTED_OFFICE_GUARD_FAIL_OPEN`, `HAUNTED_OFFICE_GUARD_MAINTENANCE`) tested and written as it behaves. (covers req 271)
 
-- [ ] 13. `npm run verify`: re-check the README's claims with no keys (issue #18).
+- [x] 13. `npm run verify`: re-check the README's claims with no keys (issue #18).
   - [x] 13.1 Add `server/src/local-guard-server.ts`: an in-process guard server with a temporary store, random tokens, an `mcpCall` helper, decision seeding and cleanup. (covers reqs 272, 274)
-  - [ ] 13.2 (written, not yet run) Add `server/src/verify.ts` with the claims in requirement 275, PASS or FAIL lines, exit code, and no token in output. (covers reqs 272, 273, 275, 276)
+  - [x] 13.2 (run on 2026-12-04: 9 PASS, and in CI) Add `server/src/verify.ts` with the claims in requirement 275, PASS or FAIL lines, exit code, and no token in output. (covers reqs 272, 273, 275, 276)
   - [x] 13.3 Add the root `package.json` with `verify` and `demo:haunt` scripts and the matching `server/package.json` scripts. (covers reqs 272, 279)
   - [x] 13.4 Add `.github/workflows/verify.yml` to run `npm run verify` on every pull request. (covers req 278)
   - [x] 13.5 Add the README "Verify in 5 minutes" section. (covers req 277)
-- [ ] 14. `npm run demo:haunt`: a labelled saboteur tries three violations (issue #16).
-  - [ ] 14.1 (written, not yet run) Add `server/src/demo-haunt.ts` with the three ordered attempts, labelled output and an honest note for the no-ghost self-protection case. (covers reqs 279, 280, 281, 282, 284)
+- [x] 14. `npm run demo:haunt`: a labelled saboteur tries three violations (issue #16).
+  - [x] 14.1 (run on 2026-12-04: 3 of 3 stopped) Add `server/src/demo-haunt.ts` with the three ordered attempts, labelled output and an honest note for the no-ghost self-protection case. (covers reqs 279, 280, 281, 282, 284)
   - [x] 14.2 Resolve the attempt-1 ghost with the Resolver Token and print the final ghost list. (covers req 283)
   - [x] 14.3 Add a short README section for the demo. (covers req 279)
-  - [ ]* 14.4 Show the saboteur and its ghosts in the web city. Needs a visual check, so it is not started. (not covered)
+  - [x] 14.4 Show the saboteur and its ghosts in the web city: `npm run demo:haunt:live` (task 29.1), checked in the running city on 2026-12-04. (covers reqs 285, 286)
 
 - [x] 15. Shorten and group city Ghost labels.
   - [x] 15.1 Add a pure Ghost-label helper that derives bounded human labels without raw IDs. (covers reqs 139, 140, 141, 142)
@@ -261,25 +261,31 @@ Incremental implementation plan for the Haunted city.
   - [x] 28.9 Reject hidden-label markers inside every visible label rectangle, including the Gate district label. (covers req 259)
   - [x] 28.10 Derive Whole-city free-area framing from the measured dock and left-card reserve, with pure laptop and large-viewport budget and framing tests. (covers req 260)
 
-- [x] 29. Notify owners and consume one approved retry.
-  - [x] 29.1 Record the short decision-notification and single-use approval design, then add continued EARS requirements. (covers reqs 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296)
-  - [x] 29.2 Persist canonical action fingerprints and one-use approval timestamps; deduplicate open matching Ghosts, retain cited checked-input evidence, and restrict Guard Hook documentation and read-only exceptions to their safe scopes. (covers reqs 289, 290, 291, 292, 293)
-  - [x] 29.3 Add the server Node `node:test` end-to-end Guard Hook fixture with Agent and Resolver roles, one-pass approval, third-attempt block, and read-only MCP assertion. (covers req 296)
-  - [x] 29.4 Poll Ghosts, provide safe audio, toast, title, Notify me notification behavior, and the MCP-backed decision inbox through existing routes. (covers reqs 285, 286, 287, 288)
-  - [x] 29.5 Make rendered Ghosts accessible buttons and use the district focus-target mapping; add web Node `node:test` coverage for polling, notification state, inbox actions, Ghost activation, and focus mapping. (covers reqs 294, 295, 296)
+- [x] 29. Show the saboteur in the city, catch split guard words, and run every test in CI (issue #16).
+  - [x] 29.1 Add `npm run demo:haunt:live`: connect to the running server, sync decisions, run the three attempts, and leave the ghost open. (covers reqs 285, 286)
+  - [x] 29.2 Match guards against a copy of the tool input with shell quotes and backslashes removed, with tests for five split forms and one unrelated package. (covers req 287)
+  - [x] 29.3 Start the MCP server under tsx as well as node, so `npm run dev` listens. (covers req 288)
+  - [x] 29.4 Run the server tests, the web tests and the web build in CI. (covers req 289)
 
-- [x] 30. Scope approvals and notify owners beyond the city tab.
-  - [x] 30.1 Record the approval-scope, owner-notification, timestamp, and surface design and continued EARS requirements. (covers reqs 297, 298, 299, 300, 301, 302, 303, 304, 305, 306)
-  - [x] 30.2 Replace full-input fingerprints with injected-clock, expiring one-use approval scopes and source-cited new Ghost timestamps. (covers reqs 297, 298, 299, 304)
-  - [x] 30.3 Add the non-blocking MCP-server notifier with macOS argv delivery, narrow webhook formats, local-only HTTP validation, and safe failure logging. (covers reqs 300, 301, 302)
-  - [x] 30.4 Retain real decision inbox fields and use the documented hook envelope with explicit surface fallback. (covers reqs 304, 305)
-  - [x] 30.5 Document owner notification and surface configuration in server and Connect guides, then add server and web Node tests for scopes, expiry, notifier isolation, secrecy, mapping, and surface handling. (covers reqs 303, 306)
+- [x] 32. Notify owners and consume one approved retry.
+  - [x] 32.1 Record the short decision-notification and single-use approval design, then add continued EARS requirements. (covers reqs 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331)
+  - [x] 32.2 Persist canonical action fingerprints and one-use approval timestamps; deduplicate open matching Ghosts, retain cited checked-input evidence, and restrict Guard Hook documentation and read-only exceptions to their safe scopes. (covers reqs 324, 325, 326, 327, 328)
+  - [x] 32.3 Add the server Node `node:test` end-to-end Guard Hook fixture with Agent and Resolver roles, one-pass approval, third-attempt block, and read-only MCP assertion. (covers req 331)
+  - [x] 32.4 Poll Ghosts, provide safe audio, toast, title, Notify me notification behavior, and the MCP-backed decision inbox through existing routes. (covers reqs 320, 321, 322, 323)
+  - [x] 32.5 Make rendered Ghosts accessible buttons and use the district focus-target mapping; add web Node `node:test` coverage for polling, notification state, inbox actions, Ghost activation, and focus mapping. (covers reqs 329, 330, 331)
 
-- [x] 31. Group header utilities in Settings.
-  - [x] 31.1 Add continued EARS requirements and a bounded Settings-menu design. (covers reqs 307, 308, 309, 310, 311, 312)
-  - [x] 31.2 Replace the three header utility buttons with an accessible inline-SVG Settings menu that preserves notification permission flow, Sound state, and read-only rescan behavior. (covers reqs 307, 308)
-  - [x] 31.3 Implement mutual exclusion with Needs your decision, keyboard and outside-click dismissal, viewport-bounded palette styling, and last-rescan display. (covers reqs 309, 310, 311)
-  - [x] 31.4 Add Node `node:test` coverage for Settings menu state transitions, decision-inbox exclusion, and permission labels. (covers req 312)
+- [x] 33. Scope approvals and notify owners beyond the city tab.
+  - [x] 33.1 Record the approval-scope, owner-notification, timestamp, and surface design and continued EARS requirements. (covers reqs 332, 333, 334, 335, 336, 337, 338, 339, 340, 341)
+  - [x] 33.2 Replace full-input fingerprints with injected-clock, expiring one-use approval scopes and source-cited new Ghost timestamps. (covers reqs 332, 333, 334, 339)
+  - [x] 33.3 Add the non-blocking MCP-server notifier with macOS argv delivery, narrow webhook formats, local-only HTTP validation, and safe failure logging. (covers reqs 335, 336, 337)
+  - [x] 33.4 Retain real decision inbox fields and use the documented hook envelope with explicit surface fallback. (covers reqs 339, 340)
+  - [x] 33.5 Document owner notification and surface configuration in server and Connect guides, then add server and web Node tests for scopes, expiry, notifier isolation, secrecy, mapping, and surface handling. (covers reqs 338, 341)
+
+- [x] 34. Group header utilities in Settings.
+  - [x] 34.1 Add continued EARS requirements and a bounded Settings-menu design. (covers reqs 342, 343, 344, 345, 346, 347)
+  - [x] 34.2 Replace the three header utility buttons with an accessible inline-SVG Settings menu that preserves notification permission flow, Sound state, and read-only rescan behavior. (covers reqs 342, 343)
+  - [x] 34.3 Implement mutual exclusion with Needs your decision, keyboard and outside-click dismissal, viewport-bounded palette styling, and last-rescan display. (covers reqs 344, 345, 346)
+  - [x] 34.4 Add Node `node:test` coverage for Settings menu state transitions, decision-inbox exclusion, and permission labels. (covers req 347)
 
 ## Notes
 

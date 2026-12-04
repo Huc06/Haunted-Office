@@ -431,7 +431,8 @@ async function main(): Promise<void> {
   console.log(`Haunted Office MCP server listening on ${protocol}://${config.host}:${config.port}/mcp`);
 }
 
-if (process.argv[1]?.endsWith("mcp-server.js")) {
+// tsx runs the .ts file (npm run dev); node runs the built .js file (npm start).
+if (process.argv[1]?.endsWith("mcp-server.js") || process.argv[1]?.endsWith("mcp-server.ts")) {
   void main().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : "Unknown startup error.";
     console.error(`Haunted Office MCP server failed to start: ${message}`);

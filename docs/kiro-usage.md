@@ -183,10 +183,16 @@ Source: PR descriptions #8 to #14 (written by the repo owner). Not independently
 
 ### Specs: approval scope and owner notifications
 - Date: 2026-12-04
-- Task or issue: haunted-city task 30
+- Task or issue: haunted-city task 33
 - What we asked Kiro to do: let one approved retry cover the same effect despite changed edit context, notify owners outside the city tab, and retain decision inbox facts.
 - Result: approval scopes now expire after one use or 30 minutes, the MCP server schedules narrow macOS or webhook alerts only for new decision Ghosts, and the inbox receives reason, timestamp, and explicit surface data.
 - What worked or did not: server and web Node tests cover scope reuse, expiry, notification isolation, webhook secrecy, and the documented Kiro hook payload fallback.
+
+### Not Kiro: saboteur in the city and split guard words (task 29)
+- Date: 2026-12-04
+- Task or issue: task 29, issue #16
+- Who wrote it: Claude Code, directly. Kiro CLI was not installed on the machine used that day, so no Kiro feature did this job. The spec entries (requirements 285 to 289, task 29) were added with the code.
+- Result: `npm run demo:haunt:live`, the quote and backslash matching in `check_approval` with tests, a fix so `npm run dev` starts the MCP server (it exited silently under tsx), and CI that runs every test and the web build.
 
 ## Not used yet
 - Workflows (`.kiro/workflows/`): none exist, so the Rail yard district is an empty lot.

@@ -1,6 +1,6 @@
-# Devpost write-up (draft)
+# Devpost write-up
 
-Items marked **TODO** need a real value or a real run before submitting. Do not paste a claim into Devpost unless it is true on the day.
+Checked against a clean clone on 4 Dec 2026. Paste sections into Devpost as they are; re-run the commands if the code changes.
 
 ## Category and short description (2-3 sentences for the form)
 
@@ -21,6 +21,24 @@ Teams write decisions down (for example "no new database dependency") and then a
 - **Four crew agents** (Chief, Scout, Builder, Keeper), each a Kiro CLI custom agent with its own steering and least-privilege tools.
 
 ## How we used Kiro
+
+**Kiro surfaces.** Most of the code and every spec were written by Kiro CLI 3.3.0 (v3 engine), run headless from the repo root: `--mode spec` for requirements, design and tasks, then the default mode to implement. Running headless let us give Kiro one task at a time and check each result before the next. Kiro Web wrote tasks 12 to 14 (the two-token split, `npm run verify` and the saboteur demo). Its sandbox blocks npm, so those tests were first run outside it. Our log records no Kiro IDE work.
+
+**Custom agents.** Four Kiro CLI custom agents: Chief, Scout, Builder and Keeper (`.kiro/agents/`). Each has its own manual steering file, a narrow tool list, and the decision hook repeated in its profile. `kiro-cli agent validate` passes for all four. The Keeper may search project context but holds no resolver tool, so a crew member can explain a ghost but never close one.
+
+**Agent hooks.** One hook does the product's main job: `.kiro/hooks/decision-guard.json` runs before every tool call, exits 2 on a guarded action and creates a ghost. It also guarded our own build. It blocked Kiro four times while Kiro was writing this project (tasks 4, 7, 18 and 21 in `docs/kiro-usage.md`). Once it was a false positive, and we kept it fail closed.
+
+**Spec-driven development.** One spec, `.kiro/specs/haunted-city/`, written as EARS requirements (`THE … SHALL`, `WHEN … THE … SHALL`), a design with decisions, and tasks whose sub-tasks name the requirement numbers they cover. A traceability table maps each requirement to tasks, and the city's Code district draws those links. Spec commits come before the matching feature commits. A first city attempt written without the spec (PR #7) was closed and redone through it.
+
+**Steering.** `product.md` and `tech.md` keep every session on the same rules. The biggest win was making `decisions.md` both steering and the guard list: the line Kiro reads as guidance is the same line the hook enforces, so a ghost's `file:line` points at the exact rule that stopped the agent.
+
+**MCP.** Our own MCP server is the ghost ledger, wired through `.kiro/settings/mcp.json`. It has six tools behind two tokens: an agent can list, check and search; only a human surface can resolve a ghost or record a decision. Because one server holds the ledger, a ghost resolved in the city shows the same status in the IDE, the CLI and a crew session. Without it, each surface would keep its own copy.
+
+**Property-based testing.** Kiro wrote fast-check properties for the ghost store: validation, allowed state transitions, burial reasons, atomic writes, 30 concurrent transitions, and decision parsing. The drift scanner has properties too, run against temporary git repos. One property generated a comment line as an "invalid" decision and failed intermittently. That showed the parser and the test disagreed about comment lines, and we fixed the generator. These are fast-check tests run with `node --test`, not the IDE's built-in PBT runner.
+
+**Powers.** Not used. Powers install globally (`~/.kiro/powers/`) and can't live in the repo, so judges couldn't see them. We put repeatable procedures in two repo skills instead (`.kiro/skills/explain-ghost`, `.kiro/skills/write-spec-task`).
+
+**Kiro features at a glance**
 
 | Kiro feature | What we used it for | Where to look |
 |---|---|---|
@@ -50,7 +68,7 @@ npm run verify
 npm run demo:haunt
 ```
 
-`verify` prints one PASS or FAIL line per claim and exits 0 only if all pass. **TODO: run both on a clean clone and paste the real output here. Until you do, do not say they pass.**
+`verify` prints one PASS or FAIL line per claim and exits 0 only if all pass. On a clean clone on 4 Dec 2026 it printed nine PASS lines and `All claims pass.`, and `demo:haunt` ended with `3 of 3 saboteur attempts were stopped.` CI runs `verify`, the server tests, the web tests and the web build on every pull request.
 
 ## Attacks we tried
 
@@ -65,17 +83,15 @@ See the table in the README. It includes two things that are **not** stopped: an
 
 ## What is not finished
 
-**TODO: update on 3/12.**
-
 - Kiro Crew App forwarder (task 9).
-- The saboteur does not appear in the web city yet.
-- Skills and workflows: none exist, so those two districts are empty lots.
-- Substring matching in `check_approval` can be bypassed by splitting a guard word (reported in PR #11, not re-tested).
+- Workflows: none exist, so the Rail yard is an empty lot.
+- `check_approval` matches text. Splitting a guard word with quotes or a backslash is now caught (task 29); building the word while the command runs (`$(…)`, a variable) is not.
+- The git-history replay number (issue #17).
 - The web API route is protected only by a same-origin check. Do not expose it publicly.
 
 ## Prior work
 
-Same statement as the README. **TODO: confirm with John that no files were copied from the earlier Walrus and Telegram project.**
+Same statement as the README. On 4 Dec 2026 we compared this repository with the earlier project's repository: 0 of 122 tracked files match, and the 11 shared code lines (out of 4,678 of 40 or more characters) are standard imports or one-line React state.
 
 ## Built with
 

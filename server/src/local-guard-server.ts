@@ -40,34 +40,12 @@ export function toolData(body: unknown): Record<string, unknown> | null {
   return isRecord(structured) ? structured : null;
 }
 
-/**
- * Starts the real MCP request handler on 127.0.0.1 with a temporary store and
- * random throwaway tokens. Nothing is written to the repository.
- */
-export async function startLocalGuardServer(): Promise<LocalGuardServer> {
-  const directory = await mkdtemp(join(tmpdir(), "haunted-office-local-"));
-  const agentToken = randomBytes(24).toString("hex");
-  const resolverToken = randomBytes(24).toString("hex");
-  const config: McpServerConfig = {
-    environment: "development",
-    token: agentToken,
-    resolverToken,
-    port: 0,
-    storePath: join(directory, "ghosts.json"),
-    host: "127.0.0.1",
-  };
-  const handler = createMcpRequestHandler(config);
-  const server: Server = createServer((request, response) => void handler(request, response));
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (address === null || typeof address === "string") {
-    server.close();
-    await rm(directory, { recursive: true, force: true });
-    throw new Error("The local guard server did not get a port.");
-  }
-  const endpoint = `http://127.0.0.1:${address.port}/mcp`;
-
+function guardServerFor(
+  endpoint: string,
+  agentToken: string,
+  resolverToken: string,
+  close: () => Promise<void>,
+): LocalGuardServer {
   const mcpCall = async (role: "agent" | "resolver", name: string, args: object): Promise<McpCallResult> => {
     const response = await fetch(endpoint, {
       method: "POST",
@@ -103,12 +81,53 @@ export async function startLocalGuardServer(): Promise<LocalGuardServer> {
       return data !== null && Array.isArray(data.ghosts) ? (data.ghosts as Ghost[]) : [];
     },
     secrets: [agentToken, resolverToken],
-    async close(): Promise<void> {
-      server.closeAllConnections();
-      await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
-      await rm(directory, { recursive: true, force: true });
-    },
+    close,
   };
+}
+
+/**
+ * Connects to a guard server that is already running, such as the one the city uses,
+ * so ghosts land in its real store. Closing does not stop that server.
+ */
+export function connectGuardServer(endpoint: string, agentToken: string, resolverToken: string): LocalGuardServer {
+  if (agentToken.length === 0 || resolverToken.length === 0) throw new Error("Both tokens are required.");
+  if (agentToken === resolverToken) throw new Error("The Agent Token and the Resolver Token must differ.");
+  return guardServerFor(endpoint, agentToken, resolverToken, async () => {});
+}
+
+/**
+ * Starts the real MCP request handler on 127.0.0.1 with a temporary store and
+ * random throwaway tokens. Nothing is written to the repository.
+ */
+export async function startLocalGuardServer(): Promise<LocalGuardServer> {
+  const directory = await mkdtemp(join(tmpdir(), "haunted-office-local-"));
+  const agentToken = randomBytes(24).toString("hex");
+  const resolverToken = randomBytes(24).toString("hex");
+  const config: McpServerConfig = {
+    environment: "development",
+    token: agentToken,
+    resolverToken,
+    port: 0,
+    storePath: join(directory, "ghosts.json"),
+    host: "127.0.0.1",
+  };
+  const handler = createMcpRequestHandler(config);
+  const server: Server = createServer((request, response) => void handler(request, response));
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    server.close();
+    await rm(directory, { recursive: true, force: true });
+    throw new Error("The local guard server did not get a port.");
+  }
+  const endpoint = `http://127.0.0.1:${address.port}/mcp`;
+
+  return guardServerFor(endpoint, agentToken, resolverToken, async () => {
+    server.closeAllConnections();
+    await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+    await rm(directory, { recursive: true, force: true });
+  });
 }
 
 /** Seeds the server from the repository's real decisions file, as a human would. */

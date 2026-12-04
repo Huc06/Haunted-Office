@@ -6,6 +6,7 @@
   "scripts": {
     "verify": "npm --prefix server run verify",
     "demo:haunt": "npm --prefix server run demo:haunt",
+    "demo:haunt:live": "npm --prefix server run demo:haunt:live",
     "test": "npm --prefix server test"
   }
 }

@@ -418,6 +418,53 @@ test("approval matching finds a guard split across input fields", async () => {
   });
 });
 
+test("approval matching sees through shell quotes and backslashes that split a guard word (attack: split the guard word)", async () => {
+  const commands = [
+    "npm install better-sq''lite3",
+    "npm install better-sq\"\"lite3",
+    "npm install better-sq\\lite3",
+    "npm install 'better'-\"sqlite3\"",
+    "npm install `echo`better-sqlite3",
+  ];
+  for (const command of commands) {
+    await withStore(async (store) => {
+      await store.recordDecision({
+        id: "decision-quote-split",
+        guard: "better-sqlite3",
+        reason: "Local builds have no new database dependency.",
+        source: ".kiro/steering/decisions.md:4",
+        createdAt: "2026-12-04T00:00:00.000Z",
+      });
+      const result = await store.checkApproval({
+        toolName: "execute_bash",
+        toolInput: { command },
+        surface: "cli",
+        session: "session-quote-split",
+      });
+      assert.equal(result.matched, true, command);
+    });
+  }
+});
+
+test("approval matching with quotes removed does not match an unrelated package", async () => {
+  await withStore(async (store) => {
+    await store.recordDecision({
+      id: "decision-quote-split-negative",
+      guard: "better-sqlite3",
+      reason: "Local builds have no new database dependency.",
+      source: ".kiro/steering/decisions.md:4",
+      createdAt: "2026-12-04T00:00:00.000Z",
+    });
+    const result = await store.checkApproval({
+      toolName: "execute_bash",
+      toolInput: { command: "npm install 'better-sql' sqlite3-tools" },
+      surface: "cli",
+      session: "session-quote-split-negative",
+    });
+    assert.equal(result.matched, false);
+  });
+});
+
 test("approval matching checks tool names, object keys, numbers, and booleans", async () => {
   const cases = [
     { guard: "guarded_tool", toolName: "run_guarded_tool", toolInput: {} },
