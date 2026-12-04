@@ -13,6 +13,11 @@ class CityAudio {
     return this.muted;
   }
 
+  /** Arms Web Audio from a real browser gesture without producing a sound. */
+  arm() {
+    this.getContext();
+  }
+
   private getContext() {
     if (this.muted || typeof window === "undefined") return null;
     if (!this.context) {
@@ -44,6 +49,11 @@ class CityAudio {
 
   select() {
     this.tone(420, 620, 0.08);
+  }
+
+  decisionChime() {
+    this.tone(660, 880, 0.12);
+    this.tone(880, 1_100, 0.14, 0.1);
   }
 
   action(action: "approve" | "exorcise" | "bury" | "revive") {

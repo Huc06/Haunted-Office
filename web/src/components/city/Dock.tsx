@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import type { DistrictDefinition } from "@/lib/city";
+import type { DistrictDefinition, DistrictId } from "@/lib/city";
 
 interface DockProps {
   districts: DistrictDefinition[];
@@ -11,7 +11,7 @@ interface DockProps {
   onHeightChange: (height: number) => void;
   onToggle: () => void;
   onToggleTime: () => void;
-  onFocusDistrict: (district: DistrictDefinition) => void;
+  onFocusDistrict: (districtId: DistrictId) => void;
   onFocusWholeCity: () => void;
   onToggleLabels: () => void;
   onToggleFog: () => void;
@@ -51,7 +51,7 @@ export function Dock({
           <div className="dockControls">
             <div className="districtStrip" aria-label="District focus">
               {districts.map((district) => (
-                <button key={district.id} type="button" onClick={() => onFocusDistrict(district)}>
+                <button key={district.id} type="button" onClick={() => onFocusDistrict(district.id)}>
                   {district.name}
                 </button>
               ))}

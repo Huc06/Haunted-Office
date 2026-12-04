@@ -265,8 +265,8 @@ Incremental implementation plan for the Haunted city.
   - [x] 29.1 Record the short decision-notification and single-use approval design, then add continued EARS requirements. (covers reqs 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296)
   - [ ] 29.2 Persist canonical action fingerprints and one-use approval timestamps; deduplicate open matching Ghosts and add Guard Hook surface/read-only behavior. (covers reqs 289, 290, 291, 292, 293)
   - [ ] 29.3 Add the server Node `node:test` end-to-end Guard Hook fixture with Agent and Resolver roles, one-pass approval, third-attempt block, and read-only MCP assertion. (covers req 296)
-  - [ ] 29.4 Poll Ghosts, provide safe audio, toast, title, Notify me notification behavior, and the MCP-backed decision inbox through existing routes. (covers reqs 285, 286, 287, 288)
-  - [ ] 29.5 Make rendered Ghosts accessible buttons and use the district focus-target mapping; add web Node `node:test` coverage for polling, notification state, inbox actions, Ghost activation, and focus mapping. (covers reqs 294, 295, 296)
+  - [x] 29.4 Poll Ghosts, provide safe audio, toast, title, Notify me notification behavior, and the MCP-backed decision inbox through existing routes. (covers reqs 285, 286, 287, 288)
+  - [x] 29.5 Make rendered Ghosts accessible buttons and use the district focus-target mapping; add web Node `node:test` coverage for polling, notification state, inbox actions, Ghost activation, and focus mapping. (covers reqs 294, 295, 296)
 
 ## Notes
 

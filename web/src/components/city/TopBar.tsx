@@ -21,6 +21,10 @@ interface TopBarProps {
   onChooseSearchResult: (result: CitySearchResult) => void;
   onOpenKeeper: () => void;
   onOpenLedger: () => void;
+  onOpenInbox: () => void;
+  decisionCount: number;
+  notificationsEnabled: boolean;
+  onEnableNotifications: () => void;
   onRescan: () => void;
   onToggleMuted: () => void;
 }
@@ -36,6 +40,10 @@ export function TopBar({
   onChooseSearchResult,
   onOpenKeeper,
   onOpenLedger,
+  onOpenInbox,
+  decisionCount,
+  notificationsEnabled,
+  onEnableNotifications,
   onRescan,
   onToggleMuted,
 }: TopBarProps) {
@@ -68,6 +76,13 @@ export function TopBar({
             <b>{historyCount}</b>
           </button>
         </nav>
+        <button type="button" className="tabButton" onClick={onOpenInbox} aria-label={`Needs your decision: ${decisionCount} open decision ghosts`}>
+          Needs your decision
+          <b>{decisionCount}</b>
+        </button>
+        <button type="button" className="toolbarButton" onClick={onEnableNotifications}>
+          {notificationsEnabled ? "Notifications on" : "Notify me"}
+        </button>
         <button type="button" className="toolbarButton" onClick={onRescan}>
           Rescan .kiro
         </button>
