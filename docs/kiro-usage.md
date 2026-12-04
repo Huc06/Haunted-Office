@@ -186,6 +186,7 @@ Source: PR descriptions #8 to #14 (written by the repo owner). Not independently
 - Task or issue: task 29, issue #16
 - Who wrote it: Claude Code, directly. Kiro CLI was not installed on the machine used that day, so no Kiro feature did this job. The spec entries (requirements 285 to 289, task 29) were added with the code.
 - Result: `npm run demo:haunt:live`, the quote and backslash matching in `check_approval` with tests, a fix so `npm run dev` starts the MCP server (it exited silently under tsx), and CI that runs every test and the web build.
+- Also task 30 (requirements 290, 291), same day and same author: the guard links a blocked action to its ghost in the city, and the city opens `?ghost=<id>`.
 
 ## Not used yet
 - Workflows (`.kiro/workflows/`): none exist, so the Rail yard district is an empty lot.

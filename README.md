@@ -126,6 +126,8 @@ HAUNTED_OFFICE_MCP_URL=http://127.0.0.1:8787/mcp HAUNTED_OFFICE_TOKEN=<agent-tok
 
 The city shows *Shared MCP records are live*, and the ghost floats over the Courthouse citing `decisions.md:4`. Open it there and exorcise, approve or bury it.
 
+Set `HAUNTED_OFFICE_CITY_URL=http://127.0.0.1:3000` for the hook (and for the saboteur) and every block ends with a link: `Open it in the city: http://127.0.0.1:3000/?ghost=<id>`. The link opens that ghost's Inspector.
+
 ## Attacks we tried
 
 The guard says an agent cannot unblock itself. Each row below is an attempt, what stops it, and the test that checks it. Run `npm --prefix server test` to re-check. The last rows are what is **not** stopped.

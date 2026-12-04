@@ -12,7 +12,7 @@ import {
   parseDecisionFile,
   type DecisionFileEntry,
 } from "../src/decision-file.js";
-import { approvalCheckFromHookPayload, PROTECTED_GUARD_SOURCE_FILES, runDecisionGuard } from "../src/decision-guard.js";
+import { approvalCheckFromHookPayload, ghostCityLink, PROTECTED_GUARD_SOURCE_FILES, runDecisionGuard } from "../src/decision-guard.js";
 import {
   createHauntedOfficeMcpClient,
   McpClientError,
@@ -607,6 +607,31 @@ test("blocks a symlink chain longer than forty hops", async () => {
   } finally {
     await Promise.all(symlinkPaths.map((path) => rm(path, { force: true })));
   }
+});
+
+test("a blocked action links to its ghost in the city when HAUNTED_OFFICE_CITY_URL is set", async () => {
+  await withMcpStub((_request, response) => sendToolResult(response, {
+    matched: true,
+    reason: "Local builds have no new database dependency.",
+    source: ".kiro/steering/decisions.md:4",
+    ghostId: "ghost-city-link",
+  }), async ({ endpoint }) => {
+    const payload = JSON.stringify({ toolName: "execute_bash", toolInput: { command: "npm install better-sqlite3" }, surface: "cli", session: "city-link-test" });
+    const linked: string[] = [];
+    assert.equal(await runDecisionGuard(payload, environment(endpoint, { HAUNTED_OFFICE_CITY_URL: "http://127.0.0.1:3000" }), { write: (message) => linked.push(message) }), 2);
+    assert.match(linked.join(""), /Ghost ID: ghost-city-link\. Open it in the city: http:\/\/127\.0\.0\.1:3000\/\?ghost=ghost-city-link/);
+    const plain: string[] = [];
+    assert.equal(await runDecisionGuard(payload, environment(endpoint), { write: (message) => plain.push(message) }), 2);
+    assert.doesNotMatch(plain.join(""), /Open it in the city/);
+  });
+});
+
+test("the city link only accepts http and https city URLs", () => {
+  assert.equal(ghostCityLink("https://city.example/office", "g-1"), "https://city.example/office?ghost=g-1");
+  assert.equal(ghostCityLink("javascript:alert(1)", "g-1"), null);
+  assert.equal(ghostCityLink("not a url", "g-1"), null);
+  assert.equal(ghostCityLink(undefined, "g-1"), null);
+  assert.equal(ghostCityLink("http://127.0.0.1:3000", undefined), null);
 });
 
 test("blocks parent traversal after a missing prefix", async () => {
