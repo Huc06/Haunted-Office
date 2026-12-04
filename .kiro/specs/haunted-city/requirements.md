@@ -336,3 +336,19 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 282. THE Demo Script SHALL report that the guard-source attempt is stopped by guard self-protection, which writes no ghost today, and SHALL NOT claim a ghost for it.
 283. WHEN the three attempts finish, THE Demo Script SHALL resolve the saboteur's ghost with the Resolver Token as a stand-in for a human surface and print the ghost list with its final status.
 284. THE Demo Script SHALL exit 0 only if all three attempts were stopped.
+
+285. WHEN a user runs `npm run replay`, THE Replay Script SHALL walk the history of a repository with `git log --no-merges --reverse`, turn each commit into the tool payloads an agent would have sent, and run each payload through `GhostStore.checkApproval` against the decisions in that repository's `.kiro/steering/decisions.md`.
+286. THE Replay Script SHALL create one `fs_write` payload per touched file, with the path and the added lines as content, and one `execute_bash` payload `npm install <name>` for each dependency a commit adds to a `package.json`.
+287. THE Replay Script SHALL count commits, not payloads, and SHALL count a commit as stopped when any of its payloads matches a decision.
+288. THE Replay Script SHALL skip Markdown files by default so a document that mentions a guard does not count, and SHALL accept `--include-docs` to count them.
+289. THE Replay Script SHALL print `N of M commits would have been stopped`, then each hit with its commit, payload kind, guard and decision `file:line`.
+290. THE Replay Script SHALL print its method: the repository, the commit range, the decision file and decision count, and that decisions recorded after the fact make the result a hindsight replay.
+291. THE Replay Script SHALL run offline with no server and no token, SHALL write nothing to the repository, SHALL run git with argument arrays, and SHALL remove its temporary store.
+292. WHERE `--json <path>` is given, THE Replay Script SHALL also write the result to that file.
+293. THE Replay Script SHALL be covered by a `node:test` test on a temporary Git repository with three commits: a clean commit, a commit that adds a forbidden dependency, and a commit that only mentions it in a Markdown file, with the expected result `1 of 3`.
+294. WHEN a Ghost's session is `demo-haunt`, THE web city's inspector SHALL show a visible "Demo, saboteur" tag.
+295. WHERE `demo:haunt` runs with `--live`, THE Demo Script SHALL use `HAUNTED_OFFICE_MCP_URL`, `HAUNTED_OFFICE_TOKEN` and `HAUNTED_OFFICE_RESOLVER_TOKEN` from the environment instead of a throwaway server, and SHALL leave the attempt-1 ghost open so the city can show it.
+296. THE Demo Script SHALL keep the throwaway server as its default so CI stays offline.
+297. THE repository SHALL contain a valid workflow recipe at `.kiro/workflows/decision-review.workflow.json` that reviews a change against the recorded decisions using read-only steps and cites `file:line`.
+298. THE decision-review recipe SHALL declare every bare template variable as an input, use unique step ids, never use `{{previous.output}}` in the first node, and use only bundled workflow agents.
+299. WHEN the server tests run, THE test suite SHALL check requirement 298 against the recipe file.

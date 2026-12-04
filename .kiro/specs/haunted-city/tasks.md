@@ -261,6 +261,17 @@ Incremental implementation plan for the Haunted city.
   - [x] 28.9 Reject hidden-label markers inside every visible label rectangle, including the Gate district label. (covers req 259)
   - [x] 28.10 Derive Whole-city free-area framing from the measured dock and left-card reserve, with pure laptop and large-viewport budget and framing tests. (covers req 260)
 
+- [ ] 29. Add a workflow recipe so the Rail yard has a real building.
+  - [ ] 29.1 Add `.kiro/workflows/decision-review.workflow.json`. (covers reqs 297, 298)
+  - [ ] 29.2 Add a `node:test` check of the recipe shape. (covers req 299)
+- [ ] 30. Show the saboteur and run the demo against a live server (issue #16).
+  - [ ] 30.1 Show a "Demo, saboteur" tag in the inspector for session `demo-haunt`. (covers req 294)
+  - [ ] 30.2 Add `demo:haunt --live` with the throwaway server as default. (covers reqs 295, 296)
+- [ ] 31. `npm run replay`: replay git history through the guard (issue #17).
+  - [ ] 31.1 Build payloads from a commit: file writes and added dependencies. (covers reqs 286, 288)
+  - [ ] 31.2 Run the payloads through `GhostStore.checkApproval` offline and count commits. (covers reqs 285, 287, 291)
+  - [ ] 31.3 Print the result and method, add `--include-docs` and `--json`, and add the root and server scripts. (covers reqs 289, 290, 292)
+  - [ ] 31.4 Add the three-commit fixture test. (covers req 293)
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.
@@ -372,7 +383,14 @@ Incremental implementation plan for the Haunted city.
     { "id": 98, "tasks": ["13.2"] },
     { "id": 99, "tasks": ["13.3", "13.4", "13.5"] },
     { "id": 100, "tasks": ["14.1"] },
-    { "id": 101, "tasks": ["14.2", "14.3"] }
+    { "id": 101, "tasks": ["14.2", "14.3"] },
+    { "id": 102, "tasks": ["29.1"] },
+    { "id": 103, "tasks": ["29.2"] },
+    { "id": 104, "tasks": ["30.1","30.2"] },
+    { "id": 105, "tasks": ["31.1"] },
+    { "id": 106, "tasks": ["31.2"] },
+    { "id": 107, "tasks": ["31.3"] },
+    { "id": 108, "tasks": ["31.4"] }
   ]
 }
 ```
