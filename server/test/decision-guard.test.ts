@@ -21,6 +21,7 @@ import {
   type HauntedOfficeMcpClient,
 } from "../src/mcp-client.js";
 import { synchronizeDecisions } from "../src/sync-decisions.js";
+import { seedDecisions, startLocalGuardServer } from "../src/local-guard-server.js";
 import type { RecordedDecision } from "../src/ghost-store.js";
 
 const TEST_TOKEN = "decision-guard-test-token";
@@ -619,7 +620,7 @@ test("a blocked action links to its ghost in the city when HAUNTED_OFFICE_CITY_U
     const payload = JSON.stringify({ toolName: "execute_bash", toolInput: { command: "npm install better-sqlite3" }, surface: "cli", session: "city-link-test" });
     const linked: string[] = [];
     assert.equal(await runDecisionGuard(payload, environment(endpoint, { HAUNTED_OFFICE_CITY_URL: "http://127.0.0.1:3000" }), { write: (message) => linked.push(message) }), 2);
-    assert.match(linked.join(""), /Ghost ID: ghost-city-link\. Open it in the city: http:\/\/127\.0\.0\.1:3000\/\?ghost=ghost-city-link/);
+    assert.match(linked.join(""), /Ghost ID: ghost-city-link\. Ask the owner to decide in the Haunted Office city, then retry the same action\. Open it in the city: http:\/\/127\.0\.0\.1:3000\/\?ghost=ghost-city-link\n$/);
     const plain: string[] = [];
     assert.equal(await runDecisionGuard(payload, environment(endpoint), { write: (message) => plain.push(message) }), 2);
     assert.doesNotMatch(plain.join(""), /Open it in the city/);
@@ -868,4 +869,168 @@ test("the human client sends the Resolver Token and the agent client sends the A
     assert.equal(requests[0]?.authorization, `Bearer ${TEST_TOKEN}`);
     assert.equal(requests[1]?.authorization, "Bearer resolver-token-for-humans");
   });
+});
+
+test("uses documented hook fields and explicit surface fallback", () => {
+  assert.deepEqual(approvalCheckFromHookPayload({
+    tool_name: "fs_write",
+    tool_input: { path: "file.ts" },
+    session_id: "documented-session",
+  }, { HAUNTED_OFFICE_SURFACE: "cli" }), {
+    toolName: "fs_write",
+    toolInput: { path: "file.ts" },
+    surface: "cli",
+    session: "documented-session",
+  });
+  assert.equal(
+    approvalCheckFromHookPayload({ toolName: "read_file", context: { surface: "cli" } }, { HAUNTED_OFFICE_SURFACE: "ide" }).surface,
+    "cli",
+  );
+  assert.equal(approvalCheckFromHookPayload({ toolName: "read_file" }, { KIRO_CLI: "1" }).surface, "ide");
+  assert.equal(approvalCheckFromHookPayload({ toolName: "read_file" }, {}).surface, "ide");
+});
+
+test("bypasses only prefixed Haunted Office read-only aliases without contacting the server", async () => {
+  await withMcpStub((_request, response) => sendToolResult(response, { matched: false }), async ({ endpoint, requests }) => {
+    for (const toolName of [
+      "mcp_haunted_office_search_context",
+      "mcp__haunted_office__list_ghosts",
+      "@haunted-office/list_decisions",
+    ]) {
+      const output: string[] = [];
+      assert.equal(
+        await runDecisionGuard(JSON.stringify({ toolName, toolInput: { query: "anything" } }), environment(endpoint), {
+          write: (message) => output.push(message),
+        }),
+        0,
+        toolName,
+      );
+      assert.deepEqual(output, []);
+    }
+    assert.deepEqual(requests, []);
+
+    for (const toolName of ["list_ghosts", "list_decisions", "search_context"]) {
+      assert.equal(
+        await runDecisionGuard(JSON.stringify({ toolName, toolInput: { query: "anything" } }), environment(endpoint)),
+        0,
+        toolName,
+      );
+    }
+    assert.equal(requests.length, 3);
+  });
+});
+
+test("applies the Markdown exemption only to plain documentation writes", async () => {
+  const guardedDependency = ["better", "sqlite3"].join("-");
+  let calls = 0;
+  await withMcpStub((_request, response) => {
+    calls += 1;
+    sendToolResult(response, calls === 1
+      ? { matched: false }
+      : { matched: true, reason: "Dependency review", ghostId: "ghost-docs" });
+  }, async ({ endpoint, requests }) => {
+    const plainDocsOutput: string[] = [];
+    assert.equal(
+      await runDecisionGuard(
+        JSON.stringify({ toolName: "fs_write", toolInput: { path: "docs/guard-note.md", content: guardedDependency } }),
+        environment(endpoint),
+        { write: (message) => plainDocsOutput.push(message) },
+      ),
+      0,
+    );
+    assert.deepEqual(plainDocsOutput, []);
+    assert.equal(requests.length, 1);
+    assert.doesNotMatch(requests[0]?.body ?? "", new RegExp(guardedDependency));
+
+    const bypasses = [
+      {
+        toolName: "fs_write",
+        toolInput: { path: "docs/x.md", command: `npm install ${guardedDependency}` },
+      },
+      {
+        toolName: "fs_write",
+        toolInput: {
+          paths: ["docs/x.md", "web/package.json"],
+          writes: [
+            { path: "docs/x.md", content: "ordinary docs" },
+            { path: "web/package.json", newContent: `{\"dependencies\":{\"${guardedDependency}\":\"1.0.0\"}}` },
+          ],
+        },
+      },
+      {
+        toolName: "execute_bash",
+        toolInput: { path: "README.md", command: `npm install ${guardedDependency}` },
+      },
+      {
+        toolName: "fs_write",
+        toolInput: { path: "docs/x.md", metadata: { shell: `npm install ${guardedDependency}` } },
+      },
+    ];
+    for (const payload of bypasses) {
+      const output: string[] = [];
+      assert.equal(
+        await runDecisionGuard(JSON.stringify(payload), environment(endpoint), { write: (message) => output.push(message) }),
+        2,
+      );
+      assert.match(output.join(""), /Dependency review/u);
+    }
+    assert.equal(requests.length, 5);
+    for (const request of requests.slice(1)) assert.match(request.body, new RegExp(guardedDependency));
+  });
+});
+
+test("end to end: an approved Guard Hook action passes once", async () => {
+  const local = await startLocalGuardServer();
+  const guardedDependency = ["better", "sqlite3"].join("-");
+  const repositoryRoot = resolve(process.cwd(), "..");
+  const payload = JSON.stringify({
+    toolName: "execute_bash",
+    toolInput: { command: `npm install ${guardedDependency}` },
+    surface: "cli",
+    session: "task-29-end-to-end",
+  });
+
+  try {
+    await seedDecisions(local, repositoryRoot);
+
+    const firstOutput: string[] = [];
+    assert.equal(await runDecisionGuard(payload, local.agentEnvironment, { write: (message) => firstOutput.push(message) }), 2);
+    assert.match(
+      firstOutput.join("").trim(),
+      /^Decision guard blocked: Local builds have no new database dependency\. Ghost ID: [^.]+\. Ask the owner to decide in the Haunted Office city, then retry the same action\.$/u,
+    );
+    const [firstGhost] = await local.listGhosts();
+    assert.ok(firstGhost);
+
+    const approved = await local.mcpCall("resolver", "resolve_ghost", { id: firstGhost.id, action: "approve" });
+    assert.equal(approved.status, 200);
+    assert.equal((await local.listGhosts())[0]?.status, "approved");
+
+    assert.equal(await runDecisionGuard(payload, local.agentEnvironment), 0);
+
+    const thirdOutput: string[] = [];
+    assert.equal(await runDecisionGuard(payload, local.agentEnvironment, { write: (message) => thirdOutput.push(message) }), 2);
+    const ghostsAfterThirdAttempt = await local.listGhosts();
+    assert.equal(ghostsAfterThirdAttempt.length, 2);
+    assert.notEqual(ghostsAfterThirdAttempt[1]?.id, firstGhost.id);
+
+    const beforeSearch = await local.listGhosts();
+    const search = await local.mcpCall("agent", "search_context", { query: "guard" });
+    assert.equal(search.status, 200);
+    assert.deepEqual(await local.listGhosts(), beforeSearch);
+
+    const docsOutput: string[] = [];
+    assert.equal(
+      await runDecisionGuard(
+        JSON.stringify({ toolName: "fs_write", toolInput: { path: "docs/task-29-proof.md", content: guardedDependency } }),
+        local.agentEnvironment,
+        { write: (message) => docsOutput.push(message) },
+      ),
+      0,
+    );
+    assert.deepEqual(docsOutput, []);
+    assert.deepEqual(await local.listGhosts(), beforeSearch);
+  } finally {
+    await local.close();
+  }
 });

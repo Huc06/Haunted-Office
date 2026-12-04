@@ -1,6 +1,7 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
 import {
   actionsForGhost,
@@ -52,8 +53,18 @@ export interface RecordedDecision {
 
 export interface GhostStoreSnapshot {
   version: 2;
-  ghosts: Ghost[];
+  ghosts: StoredGhost[];
   decisions: RecordedDecision[];
+}
+
+export const APPROVAL_WINDOW_MS = 30 * 60 * 1_000;
+
+/** Decision-only metadata is persisted beside a Ghost but never returned to callers. */
+interface StoredGhost extends Ghost {
+  /** SHA-256 of decision ID, action kind, and canonical targets. */
+  approvalScope?: string;
+  approvedAt?: string;
+  usedAt?: string;
 }
 
 /**
@@ -165,12 +176,111 @@ function collectToolInputValues(toolInput: unknown): CollectedToolInput {
   return { candidates, values };
 }
 
-function validateGhost(value: unknown): Ghost {
+const FILE_WRITE_EDIT_TOOLS = new Set(["fswrite", "strreplace", "writefile", "editfile"]);
+const SHELL_TOOL_NAMES = new Set(["executebash", "executecommand", "runcommand", "shell", "bash"]);
+const TARGET_PATH_FIELD_NAMES = new Set([
+  "path", "paths", "file", "files", "filepath", "filepaths", "target", "targets",
+  "targetpath", "targetfile", "destination", "destinations", "destinationpath", "destinationfile",
+]);
+
+function normalizedFieldName(name: string): string {
+  return name.normalize("NFKC").toLowerCase().replace(/[\s_-]/gu, "");
+}
+
+function stringValues(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(stringValues);
+  return [];
+}
+
+function namedValues(value: unknown, names: ReadonlySet<string>): string[] {
+  if (Array.isArray(value)) return value.flatMap((entry) => namedValues(entry, names));
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([name, entry]) => [
+    ...(names.has(normalizedFieldName(name)) ? stringValues(entry) : []),
+    ...namedValues(entry, names),
+  ]);
+}
+
+function findRepositoryRoot(start: string): string {
+  let directory = resolve(start);
+  while (true) {
+    if (existsSync(join(directory, ".git"))) return realpathSync.native(directory);
+    const parent = dirname(directory);
+    if (parent === directory) return directory;
+    directory = parent;
+  }
+}
+
+/** Resolves existing parents so scopes never retain an absolute or symlinked path. */
+function canonicalRepositoryPath(rawPath: string, repositoryRoot: string): string | undefined {
+  const root = realpathSync.native(repositoryRoot);
+  const requested = resolve(root, rawPath.replace(/\\/gu, sep));
+  let ancestor = requested;
+  while (!existsSync(ancestor)) {
+    const parent = dirname(ancestor);
+    if (parent === ancestor) return undefined;
+    ancestor = parent;
+  }
+  const canonical = resolve(realpathSync.native(ancestor), relative(ancestor, requested));
+  const repositoryRelative = relative(root, canonical);
+  if (repositoryRelative === "" || repositoryRelative === ".." || repositoryRelative.startsWith(`..${sep}`)) return undefined;
+  return repositoryRelative.split(sep).join("/");
+}
+
+function commandTokens(command: string): string[] {
+  return command.match(/(?:[^\s'"\\]+|"(?:\\.|[^"])*"|'[^']*')+/gu) ?? [];
+}
+
+function normalizedCommandTarget(command: string): string {
+  const tokens = commandTokens(command);
+  const program = normalizeText(tokens[0] ?? "unknown");
+  let subcommand = normalizeText(tokens[1] ?? "");
+  if (program === "npm" && subcommand === "i") subcommand = "install";
+  return subcommand ? `${program} ${subcommand}` : program;
+}
+
+function repositoryPathsInCommand(command: string, repositoryRoot: string): string[] {
+  return commandTokens(command)
+    .map((token) => token.replace(/^(?:"|')|(?:"|')$/gu, ""))
+    .filter((token) => /^(?:\.\.?\/|\/|(?:web|server|docs|\.kiro)\/)/u.test(token))
+    .map((token) => canonicalRepositoryPath(token, repositoryRoot))
+    .filter((path): path is string => path !== undefined);
+}
+
+function approvalScope(decisionId: string, toolName: string, toolInput: unknown, repositoryRoot: string): string {
+  const normalizedToolName = normalizeText(toolName);
+  let actionKind: "write" | "command" | "other" = "other";
+  let targets: string[] = [normalizedToolName];
+
+  if (FILE_WRITE_EDIT_TOOLS.has(normalizedFieldName(toolName))) {
+    actionKind = "write";
+    targets = namedValues(toolInput, TARGET_PATH_FIELD_NAMES)
+      .map((path) => canonicalRepositoryPath(path, repositoryRoot))
+      .filter((path): path is string => path !== undefined);
+  } else if (SHELL_TOOL_NAMES.has(normalizedFieldName(toolName))) {
+    actionKind = "command";
+    const commands = namedValues(toolInput, new Set(["command"]));
+    targets = commands.flatMap((command) => [
+      normalizedCommandTarget(command),
+      ...repositoryPathsInCommand(command, repositoryRoot),
+    ]);
+  }
+
+  const canonicalJson = JSON.stringify({
+    decisionId,
+    actionKind,
+    targets: [...new Set(targets)].sort(),
+  });
+  return createHash("sha256").update(canonicalJson).digest("hex");
+}
+
+function validateStoredGhost(value: unknown): StoredGhost {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new GhostStoreError("validation", "Each Ghost record must be an object.");
   }
 
-  const ghost = value as Partial<Ghost>;
+  const ghost = value as Partial<StoredGhost>;
   validateNonBlankString(ghost.id, "Ghost id");
   if (!GHOST_TYPES.has(ghost.type as GhostType)) {
     throw new GhostStoreError("validation", "Ghost type is invalid.");
@@ -200,6 +310,24 @@ function validateGhost(value: unknown): Ghost {
   if (ghost.status === "buried" && ghost.reason === undefined) {
     throw new GhostStoreError("validation", "A buried Ghost requires a non-empty reason.");
   }
+  if (ghost.createdAt !== undefined && (!isString(ghost.createdAt) || Number.isNaN(new Date(ghost.createdAt).getTime()))) {
+    throw new GhostStoreError("validation", "Ghost createdAt is invalid.");
+  }
+  if (ghost.approvalScope !== undefined) {
+    if (ghost.type !== "decision" || !/^[a-f0-9]{64}$/u.test(ghost.approvalScope)) {
+      throw new GhostStoreError("validation", "Ghost approval scope is invalid.");
+    }
+  }
+  if (ghost.approvedAt !== undefined) {
+    if (ghost.approvalScope === undefined || ghost.status !== "approved" || !isString(ghost.approvedAt) || Number.isNaN(new Date(ghost.approvedAt).getTime())) {
+      throw new GhostStoreError("validation", "Ghost approvedAt is invalid.");
+    }
+  }
+  if (ghost.usedAt !== undefined) {
+    if (ghost.approvedAt === undefined || ghost.status !== "approved" || !isString(ghost.usedAt) || Number.isNaN(new Date(ghost.usedAt).getTime())) {
+      throw new GhostStoreError("validation", "Ghost usedAt is invalid.");
+    }
+  }
 
   // Copy only schema fields so animation, camera, and other UI state cannot enter the store.
   return {
@@ -213,7 +341,21 @@ function validateGhost(value: unknown): Ghost {
     status: ghost.status as GhostStatus,
     actions: [...ghost.actions],
     ...(ghost.reason === undefined ? {} : { reason: ghost.reason }),
+    ...(ghost.createdAt === undefined ? {} : { createdAt: ghost.createdAt }),
+    ...(ghost.approvalScope === undefined ? {} : { approvalScope: ghost.approvalScope }),
+    ...(ghost.approvedAt === undefined ? {} : { approvedAt: ghost.approvedAt }),
+    ...(ghost.usedAt === undefined ? {} : { usedAt: ghost.usedAt }),
   };
+}
+
+function validateGhost(value: unknown): Ghost {
+  const {
+    approvalScope: _approvalScope,
+    approvedAt: _approvedAt,
+    usedAt: _usedAt,
+    ...ghost
+  } = validateStoredGhost(value);
+  return ghost;
 }
 
 function validateDecision(value: unknown): RecordedDecision {
@@ -264,7 +406,7 @@ function validateSnapshot(value: unknown): GhostStoreSnapshot {
     throw new GhostStoreError("storage", "Ghost store JSON has an invalid decisions shape.");
   }
 
-  const ghosts = snapshot.ghosts.map(validateGhost);
+  const ghosts = snapshot.ghosts.map(validateStoredGhost);
   const rawDecisions: unknown[] = snapshot.version === 1 ? [] : snapshot.decisions as unknown[];
   const decisions = rawDecisions.map(validateDecision);
   const ids = new Set<string>();
@@ -285,8 +427,18 @@ function validateSnapshot(value: unknown): GhostStoreSnapshot {
   return { version: 2, ghosts, decisions };
 }
 
-function cloneGhost(ghost: Ghost): Ghost {
+function cloneStoredGhost(ghost: StoredGhost): StoredGhost {
   return { ...ghost, actions: [...ghost.actions] };
+}
+
+function cloneGhost(ghost: StoredGhost): Ghost {
+  const {
+    approvalScope: _approvalScope,
+    approvedAt: _approvedAt,
+    usedAt: _usedAt,
+    ...publicGhost
+  } = cloneStoredGhost(ghost);
+  return publicGhost;
 }
 
 function cloneDecision(decision: RecordedDecision): RecordedDecision {
@@ -296,7 +448,7 @@ function cloneDecision(decision: RecordedDecision): RecordedDecision {
 function cloneSnapshot(snapshot: GhostStoreSnapshot): GhostStoreSnapshot {
   return {
     version: 2,
-    ghosts: snapshot.ghosts.map(cloneGhost),
+    ghosts: snapshot.ghosts.map(cloneStoredGhost),
     decisions: snapshot.decisions.map(cloneDecision),
   };
 }
@@ -330,15 +482,26 @@ export interface ApprovalCheckInput {
 
 export type ApprovalCheckResult =
   | { matched: false }
-  | { matched: true; reason: string; source: string; ghostId: string };
+  | { matched: true; reason: string; source: string; ghostId: string; created: boolean };
+
+export interface GhostStoreOptions {
+  /** Injected for deterministic approval expiry tests. */
+  clock?: () => Date;
+  /** Repository root used only to canonically derive scope targets. */
+  repositoryRoot?: string;
+}
 
 export class GhostStore {
   private static readonly mutationChains = new Map<string, Promise<void>>();
 
   private readonly filePath: string;
+  private readonly clock: () => Date;
+  private readonly repositoryRoot: string;
 
-  constructor(filePath: string) {
+  constructor(filePath: string, options: GhostStoreOptions = {}) {
     this.filePath = resolve(filePath);
+    this.clock = options.clock ?? (() => new Date());
+    this.repositoryRoot = options.repositoryRoot ?? findRepositoryRoot(process.cwd());
   }
 
   async read(): Promise<GhostStoreSnapshot> {
@@ -375,7 +538,7 @@ export class GhostStore {
   }
 
   async list(): Promise<Ghost[]> {
-    return (await this.read()).ghosts;
+    return (await this.read()).ghosts.map(cloneGhost);
   }
 
   async listDecisions(): Promise<RecordedDecision[]> {
@@ -426,7 +589,40 @@ export class GhostStore {
       });
       if (decision === undefined) return { matched: false };
 
-      const ghost = validateGhost({
+      const scope = approvalScope(decision.id, input.toolName, input.toolInput, this.repositoryRoot);
+      const existingOpenGhost = snapshot.ghosts.find((ghost) => (
+        ghost.type === "decision"
+        && ghost.status === "open"
+        && ghost.approvalScope === scope
+      ));
+      if (existingOpenGhost !== undefined) {
+        return {
+          matched: true,
+          reason: decision.reason,
+          source: decision.source,
+          ghostId: existingOpenGhost.id,
+          created: false,
+        };
+      }
+
+      const now = this.clock();
+      const approvedGhost = [...snapshot.ghosts].reverse().find((ghost) => (
+        ghost.type === "decision"
+        && ghost.status === "approved"
+        && ghost.approvalScope === scope
+        && ghost.usedAt === undefined
+        && ghost.approvedAt !== undefined
+        && now.getTime() - new Date(ghost.approvedAt).getTime() >= 0
+        && now.getTime() - new Date(ghost.approvedAt).getTime() <= APPROVAL_WINDOW_MS
+      ));
+      if (approvedGhost !== undefined) {
+        const index = snapshot.ghosts.findIndex((ghost) => ghost.id === approvedGhost.id);
+        snapshot.ghosts[index] = validateStoredGhost({ ...approvedGhost, usedAt: now.toISOString() });
+        await this.writeAtomically(snapshot);
+        return { matched: false };
+      }
+
+      const ghost = validateStoredGhost({
         id: randomUUID(),
         type: "decision",
         building: sourcePath(decision.source),
@@ -436,6 +632,9 @@ export class GhostStore {
         session: input.session,
         status: "open",
         actions: actionsForGhost("decision", "open"),
+        reason: decision.reason,
+        createdAt: now.toISOString(),
+        approvalScope: scope,
       });
       snapshot.ghosts.push(ghost);
       await this.writeAtomically(snapshot);
@@ -444,6 +643,7 @@ export class GhostStore {
         reason: decision.reason,
         source: decision.source,
         ghostId: ghost.id,
+        created: true,
       };
     });
   }
@@ -477,10 +677,11 @@ export class GhostStore {
       }
 
       const { reason: _previousReason, ...withoutPreviousReason } = current;
-      const updated = validateGhost({
+      const updated = validateStoredGhost({
         ...withoutPreviousReason,
         status: nextStatus,
         actions: actionsForGhost(current.type, nextStatus),
+        ...(action === "approve" && current.approvalScope !== undefined ? { approvedAt: this.clock().toISOString() } : {}),
         ...(action === "bury" ? { reason } : {}),
       });
       snapshot.ghosts[index] = updated;

@@ -13,13 +13,70 @@ export interface DecisionGuardOptions {
   platform?: NodeJS.Platform;
 }
 
-/** Exact read-only tool names emitted by this Kiro engine's PreToolUse payloads. */
-const READ_ONLY_TOOLS = new Set([
+/** Exact read-only tools emitted by the engine, plus Haunted Office read tools in its supported naming forms. */
+const READ_ONLY_ENGINE_TOOLS = new Set([
   "read_file",
   "grep_search",
   "file_search",
   "list_directory",
 ]);
+const READ_ONLY_HAUNTED_OFFICE_TOOLS = new Set([
+  "list_ghosts",
+  "list_decisions",
+  "search_context",
+]);
+
+/** Only engine-owned file write/edit tools may omit Markdown document text. */
+const FILE_WRITE_EDIT_TOOLS = new Set([
+  "fs_write",
+  "str_replace",
+]);
+const TARGET_PATH_FIELD_NAMES = new Set([
+  "path",
+  "paths",
+  "file",
+  "files",
+  "filepath",
+  "filepaths",
+  "target",
+  "targets",
+  "targetpath",
+  "targetfile",
+  "destination",
+  "destinations",
+  "destinationpath",
+  "destinationfile",
+]);
+const CONTENT_FIELD_NAMES = new Set([
+  "content",
+  "contents",
+  "text",
+  "newtext",
+  "oldtext",
+  "newcontent",
+  "oldcontent",
+  "newstr",
+  "oldstr",
+  "replacement",
+  "replacewith",
+  "patch",
+  "diff",
+  "data",
+]);
+
+function normalizedToolOrFieldName(name: string): string {
+  return name.normalize("NFKC").toLowerCase().trim().replace(/[\s_-]/gu, "");
+}
+
+function isReadOnlyTool(toolName: string): boolean {
+  const normalized = toolName.normalize("NFKC").toLowerCase().trim();
+  if (READ_ONLY_ENGINE_TOOLS.has(normalized)) return true;
+  return [...READ_ONLY_HAUNTED_OFFICE_TOOLS].some((name) => (
+    normalized === `mcp_haunted_office_${name}`
+    || normalized === `mcp__haunted_office__${name}`
+    || normalized === `@haunted-office/${name}`
+  ));
+}
 
 const PROTECTED_FILES = new Set([
   ".kiro/steering/decisions.md",
@@ -53,8 +110,16 @@ function payloadValue(payload: Record<string, unknown>, names: string[]): unknow
   return undefined;
 }
 
+function detectedEnvironmentSurface(environment: NodeJS.ProcessEnv): "cli" | "ide" | undefined {
+  const declared = environment.HAUNTED_OFFICE_SURFACE?.trim().toLowerCase();
+  return declared === "cli" || declared === "ide" ? declared : undefined;
+}
+
 /** Supports the documented camelCase names and Kiro's common snake_case envelope. */
-export function approvalCheckFromHookPayload(payload: unknown): ApprovalCheck {
+export function approvalCheckFromHookPayload(
+  payload: unknown,
+  environment: NodeJS.ProcessEnv = process.env,
+): ApprovalCheck {
   if (!isRecord(payload)) throw new Error("invalid payload");
   const tool = isRecord(payload.tool) ? payload.tool : {};
   const context = isRecord(payload.context) ? payload.context : {};
@@ -71,9 +136,9 @@ export function approvalCheckFromHookPayload(payload: unknown): ApprovalCheck {
     payloadValue(payload, ["surface"]),
     payloadValue(context, ["surface"]),
   )?.toLowerCase();
-  const surface = submittedSurface === "cli" || submittedSurface === "web" || submittedSurface === "crew"
+  const surface = submittedSurface === "cli" || submittedSurface === "web" || submittedSurface === "crew" || submittedSurface === "ide"
     ? submittedSurface
-    : "ide";
+    : detectedEnvironmentSurface(environment) ?? "ide";
   const session = firstString(
     payloadValue(payload, ["session", "sessionId", "session_id"]),
     payloadValue(context, ["session", "sessionId", "session_id"]),
@@ -88,6 +153,10 @@ function redact(message: string, token: string | undefined): string {
 
 function writeMessage(message: string, environment: NodeJS.ProcessEnv, write: (message: string) => void): void {
   write(redact(`${message}\n`, environment.HAUNTED_OFFICE_TOKEN));
+}
+
+function sentenceReason(reason: string): string {
+  return reason.endsWith(".") ? reason : `${reason}.`;
 }
 
 function nativeRealPath(path: string): string {
@@ -243,6 +312,51 @@ function pathFieldValues(value: unknown): string[] {
   });
 }
 
+function targetPathFieldValues(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap((entry) => targetPathFieldValues(entry));
+  if (!isRecord(value)) return [];
+
+  return Object.entries(value).flatMap(([name, entry]) => {
+    const ownValues = TARGET_PATH_FIELD_NAMES.has(normalizedToolOrFieldName(name))
+      ? stringValues(entry)
+      : [];
+    return [...ownValues, ...targetPathFieldValues(entry)];
+  });
+}
+
+function stringValues(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap((entry) => stringValues(entry));
+  return [];
+}
+
+function hasExecutionField(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some((entry) => hasExecutionField(entry));
+  if (!isRecord(value)) return false;
+
+  return Object.entries(value).some(([name, entry]) => {
+    const normalizedName = normalizedToolOrFieldName(name);
+    return normalizedName.includes("command")
+      || normalizedName.includes("shell")
+      || normalizedName.includes("script")
+      || hasExecutionField(entry);
+  });
+}
+
+function hideDocumentationWriteContent(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((entry) => hideDocumentationWriteContent(entry));
+  if (!isRecord(value)) return value;
+
+  return Object.fromEntries(
+    Object.entries(value).map(([name, entry]) => [
+      name,
+      CONTENT_FIELD_NAMES.has(normalizedToolOrFieldName(name))
+        ? "[markdown documentation text omitted]"
+        : hideDocumentationWriteContent(entry),
+    ]),
+  );
+}
+
 function commandValues(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap((entry) => commandValues(entry));
   if (!isRecord(value)) return [];
@@ -296,6 +410,20 @@ function isProtectedResolvedPath(candidate: string, root: string, platform: Node
   }
 }
 
+function isMarkdownDocumentationPath(candidate: string, root: string, platform: NodeJS.Platform): boolean {
+  try {
+    const canonicalPath = resolvePathByExistingAncestor(candidate, root);
+    const relativePath = comparablePath(relative(root, canonicalPath).split(sep).join("/"), platform);
+    const specsPath = comparablePath(".kiro/specs/", platform);
+    const docsPath = comparablePath("docs/", platform);
+    const readmePath = comparablePath("README.md", platform);
+    const markdown = relativePath.endsWith(".md");
+    return relativePath === readmePath || (markdown && (relativePath.startsWith(specsPath) || relativePath.startsWith(docsPath)));
+  } catch {
+    return false;
+  }
+}
+
 function commandTouchesProtectedPath(command: string, root: string, platform: NodeJS.Platform): boolean {
   const pathTokens = command.match(/[^\s'"`;|&()<>]+/gu) ?? [];
   return pathTokens.some((token) => isProtectedResolvedPath(token, root, platform));
@@ -305,6 +433,17 @@ function targetsProtectedFile(check: ApprovalCheck, platform: NodeJS.Platform): 
   const root = repositoryRoot();
   return pathFieldValues(check.toolInput).some((path) => isProtectedResolvedPath(path, root, platform))
     || commandValues(check.toolInput).some((command) => commandTouchesProtectedPath(command, root, platform));
+}
+
+function hidesDocumentationWriteText(check: ApprovalCheck, platform: NodeJS.Platform): boolean {
+  if (!FILE_WRITE_EDIT_TOOLS.has(check.toolName.normalize("NFKC").toLowerCase().trim())) return false;
+  if (hasExecutionField(check.toolInput)) return false;
+
+  const targetPaths = targetPathFieldValues(check.toolInput);
+  if (targetPaths.length === 0) return false;
+
+  const root = repositoryRoot();
+  return targetPaths.every((path) => isMarkdownDocumentationPath(path, root, platform));
 }
 
 function isGuardNotConfigured(environment: NodeJS.ProcessEnv): boolean {
@@ -338,15 +477,17 @@ export async function runDecisionGuard(
   const write = options.write ?? ((message) => process.stderr.write(message));
   let check: ApprovalCheck;
   try {
-    check = approvalCheckFromHookPayload(JSON.parse(stdin) as unknown);
+    check = approvalCheckFromHookPayload(JSON.parse(stdin) as unknown, environment);
   } catch {
     writeMessage("Decision guard blocked: invalid tool payload.", environment, write);
     return 2;
   }
 
-  if (READ_ONLY_TOOLS.has(check.toolName)) return 0;
+  if (isReadOnlyTool(check.toolName)) return 0;
 
-  if (targetsProtectedFile(check, options.platform ?? process.platform)) {
+  const platform = options.platform ?? process.platform;
+
+  if (targetsProtectedFile(check, platform)) {
     if (environment.HAUNTED_OFFICE_GUARD_MAINTENANCE === "1") {
       writeMessage("Decision guard warning: self-protection is disabled because HAUNTED_OFFICE_GUARD_MAINTENANCE=1.", environment, write);
       return 0;
@@ -362,11 +503,15 @@ export async function runDecisionGuard(
 
   try {
     const client = createHauntedOfficeMcpClient(environment, { timeoutMs: options.timeoutMs });
-    const result = await client.checkApproval(check);
+    const result = await client.checkApproval(
+      hidesDocumentationWriteText(check, platform)
+        ? { ...check, toolInput: hideDocumentationWriteContent(check.toolInput) }
+        : check,
+    );
     if (!result.matched) return 0;
 
     const cityLink = ghostCityLink(environment.HAUNTED_OFFICE_CITY_URL, result.ghostId);
-    writeMessage(`Decision guard blocked: ${result.reason ?? "A recorded decision applies."} Ghost ID: ${result.ghostId ?? "unavailable"}.${cityLink === null ? "" : ` Open it in the city: ${cityLink}`}`, environment, write);
+    writeMessage(`Decision guard blocked: ${sentenceReason(result.reason ?? "A recorded decision applies")} Ghost ID: ${result.ghostId ?? "unavailable"}. Ask the owner to decide in the Haunted Office city, then retry the same action.${cityLink === null ? "" : ` Open it in the city: ${cityLink}`}`, environment, write);
     return 2;
   } catch (error) {
     if (environment.HAUNTED_OFFICE_GUARD_FAIL_OPEN === "1" && canFailOpen(error)) {

@@ -2,15 +2,26 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { buildingExistsAtCommit } from "@/lib/city-timeline-shared";
-import { DISTRICTS, districtById, type CityData, type CityTraceTask, type DistrictDefinition } from "@/lib/city";
+import { DISTRICTS, type CityData, type CityTraceTask, type DistrictDefinition } from "@/lib/city";
+import {
+  canPlayDecisionChime,
+  decisionNotificationPayload,
+  documentTitleForDecisionCount,
+  newDecisionGhosts,
+  openDecisionGhosts,
+} from "@/lib/decision-notifications";
+import { focusTargetForDistrict } from "@/lib/district-focus";
 import type { CityGhostData, GhostActionResponse } from "@/lib/ghost-data";
 import { cityAudio } from "@/lib/city-audio";
 import { actionsForGhost, type Ghost, type GhostAction } from "@/lib/ghost";
+import { ghostLabel } from "@/lib/ghost-label";
 import type { CitySearchResult } from "@/lib/city-search";
 import { frameSearchBuilding } from "@/lib/search-framing";
+import { nextHeaderOverlay, notificationPermissionLabel, type HeaderOverlay } from "@/lib/header-menu";
 import { keeperTourDelays, keeperTourOrder } from "@/lib/keeper-tour";
 import GhostPanel, { type InspectorSelection, type PreviewLogEntry } from "./GhostPanel";
 import { linkedGhostId } from "@/lib/ghost-link";
+import { DecisionInbox } from "./DecisionInbox";
 import HowItWorks from "./HowItWorks";
 import { CameraRig } from "./city/CameraRig";
 import { CityScene } from "./city/CityScene";
@@ -112,6 +123,13 @@ export default function CityView({
   const [labelsVisible, setLabelsVisible] = useState(true);
   const [fogVisible, setFogVisible] = useState(true);
   const [ledgerOpen, setLedgerOpen] = useState(false);
+  const [headerOverlay, setHeaderOverlay] = useState<HeaderOverlay>(null);
+  const inboxOpen = headerOverlay === "inbox";
+  const settingsOpen = headerOverlay === "settings";
+  const [toastGhost, setToastGhost] = useState<Ghost | null>(null);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState(() => notificationPermissionLabel(undefined));
+  const [notificationMessage, setNotificationMessage] = useState("");
   const [keeperOpen, setKeeperOpen] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [timeExpanded, setTimeExpanded] = useState(false);
@@ -123,10 +141,14 @@ export default function CityView({
   const [history, setHistory] = useState<PreviewLogEntry[]>([]);
   const [flights, setFlights] = useState<Flight[]>([]);
   const [rescanMessage, setRescanMessage] = useState("");
+  const [lastRescanAt, setLastRescanAt] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchMatch, setSearchMatch] = useState<CitySearchResult | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const timers = useRef<number[]>([]);
+  const observedDecisionIds = useRef(new Set(openDecisionGhosts(initialGhostData.ghosts).map((ghost) => ghost.id)));
+  const firstUserGesture = useRef(false);
+  const lastChimeAt = useRef<number | null>(null);
   const reducedMotion = useReducedMotion();
   const selectedCommit = city.timeline.commits[timelineIndex];
   const isNow = timelineIndex >= city.timeline.commits.length;
@@ -186,6 +208,13 @@ export default function CityView({
     return () => timers.current.forEach((timer) => window.clearTimeout(timer));
   }, []);
 
+  useEffect(() => {
+    if (!("Notification" in window)) return;
+    const permission = notificationPermissionLabel(Notification.permission);
+    setNotificationPermission(permission);
+    setNotificationsEnabled(permission === "allowed");
+  }, []);
+
   const focusWholeCity = useCallback(() => {
     setFocusedDistrictId(null);
     setFocus(wholeCityFocus(city, dockHeight, `whole-${Date.now()}`, howItWorksWideOpen));
@@ -201,12 +230,12 @@ export default function CityView({
     setTimelineIndex((current) => current >= city.timeline.commits.length ? 0 : current + 1);
   }, [city.timeline.commits.length, reducedMotion]);
 
-  const focusDistrict = useCallback((district: DistrictDefinition) => {
-    setFocusedDistrictId(district.id);
+  const focusDistrict = useCallback((districtId: DistrictDefinition["id"] | "graveyard") => {
+    const target = focusTargetForDistrict(districtId);
+    setFocusedDistrictId(districtId);
     setFocus({
-      position: [district.x, 0, district.z],
-      distance: 18.5,
-      key: `${district.id}-${Date.now()}`,
+      ...target,
+      key: `${districtId}-${Date.now()}`,
     });
   }, []);
 
@@ -273,12 +302,102 @@ export default function CityView({
       }
 
       if (next.type === "district") {
-        const district = DISTRICTS.find((item) => item.id === next.id);
-        if (district) focusDistrict(district);
+        focusDistrict(next.id as DistrictDefinition["id"]);
       }
     },
     [canvasAspect, city.buildings, focusDistrict, ghosts, howItWorksWideOpen],
   );
+
+  const reviewGhost = useCallback((ghost: Ghost) => {
+    setHeaderOverlay(null);
+    setToastGhost(null);
+    select({ type: "ghost", id: ghost.id });
+  }, [select]);
+
+  const enableNotifications = useCallback(async () => {
+    if (!("Notification" in window)) {
+      setNotificationPermission("not asked");
+      setNotificationMessage("Browser notifications are unavailable in this browser.");
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    const label = notificationPermissionLabel(permission);
+    setNotificationPermission(label);
+    setNotificationsEnabled(label === "allowed");
+    setNotificationMessage(label === "allowed" ? "Browser notifications are on." : "Browser notifications were not enabled.");
+  }, []);
+
+  const acceptGhostPoll = useCallback((data: CityGhostData) => {
+    const arriving = newDecisionGhosts(observedDecisionIds.current, data.ghosts);
+    for (const ghost of openDecisionGhosts(data.ghosts)) observedDecisionIds.current.add(ghost.id);
+
+    setGhosts(data.ghosts);
+    setConnection(data.connection);
+    setAvailabilityNotice(data.notice);
+    if (!arriving.length) return;
+
+    setToastGhost(arriving[arriving.length - 1] ?? null);
+    const now = Date.now();
+    if (firstUserGesture.current && canPlayDecisionChime(lastChimeAt.current, now) && !cityAudio.isMuted) {
+      cityAudio.decisionChime();
+      lastChimeAt.current = now;
+    }
+    if (!notificationsEnabled || document.visibilityState !== "hidden" || !("Notification" in window)) return;
+
+    for (const ghost of arriving) {
+      const payload = decisionNotificationPayload(ghost);
+      const notification = new Notification(payload.title, { body: payload.body, tag: payload.tag });
+      notification.onclick = () => {
+        window.focus();
+        reviewGhost(ghost);
+        notification.close();
+      };
+    }
+  }, [notificationsEnabled, reviewGhost]);
+
+  useEffect(() => {
+    const poll = async () => {
+      try {
+        const response = await fetch("/api/ghosts", { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json() as CityGhostData;
+        if (Array.isArray(data.ghosts) && (data.connection === "real" || data.connection === "local-preview")) {
+          acceptGhostPoll(data);
+        }
+      } catch {
+        // Keep the last good record set when a polling request cannot complete.
+      }
+    };
+    const schedule = () => window.setInterval(() => void poll(), document.visibilityState === "visible" ? 3_000 : 15_000);
+    let timer = schedule();
+    const onVisibilityChange = () => {
+      window.clearInterval(timer);
+      void poll();
+      timer = schedule();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [acceptGhostPoll]);
+
+  useEffect(() => {
+    const registerGesture = () => {
+      firstUserGesture.current = true;
+      cityAudio.arm();
+    };
+    window.addEventListener("pointerdown", registerGesture, { once: true });
+    window.addEventListener("keydown", registerGesture, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", registerGesture);
+      window.removeEventListener("keydown", registerGesture);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.title = documentTitleForDecisionCount(openDecisionGhosts(ghosts).length);
+  }, [ghosts]);
 
   const chooseSearchResult = useCallback((result: CitySearchResult) => {
     setSearchMatch(result);
@@ -433,6 +552,7 @@ export default function CityView({
       setConnection(data.connection);
       setAvailabilityNotice(data.notice);
       const suffix = data.city.buildings.length === 1 ? "" : "s";
+      setLastRescanAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
       setRescanMessage(`Read-only rescan found ${data.city.buildings.length} building${suffix}.`);
     } catch {
       setRescanMessage("Rescan could not reach the server. Nothing was changed.");
@@ -450,13 +570,13 @@ export default function CityView({
       id: "gate",
       label: "Gate",
       count: gateGhosts.length,
-      onClick: () => focusDistrict(districtById.gate),
+      onClick: () => focusDistrict("gate"),
     },
     {
       id: "graveyard",
       label: "Graveyard",
       count: buriedGhosts.length,
-      onClick: () => focusDistrict(districtById.graveyard),
+      onClick: () => focusDistrict("graveyard"),
     },
   ];
 
@@ -476,7 +596,15 @@ export default function CityView({
         onChooseSearchResult={chooseSearchResult}
         onOpenKeeper={() => setKeeperOpen(true)}
         onOpenLedger={() => setLedgerOpen(true)}
+        onOpenInbox={() => setHeaderOverlay((current) => nextHeaderOverlay(current, "inbox"))}
+        decisionCount={openDecisionGhosts(ghosts).length}
+        settingsOpen={settingsOpen}
+        onToggleSettings={() => setHeaderOverlay((current) => nextHeaderOverlay(current, "settings"))}
+        onCloseSettings={() => setHeaderOverlay(null)}
+        notificationPermission={notificationPermission}
+        onEnableNotifications={() => void enableNotifications()}
         onRescan={rescan}
+        lastRescanAt={lastRescanAt}
         onToggleMuted={() => setMuted(cityAudio.toggleMuted())}
       />
       <section className="cityCanvas" aria-label="The Haunted Office city">
@@ -498,6 +626,20 @@ export default function CityView({
         />
       </section>
       <p className="availabilityBanner" role="status">{availabilityNotice ?? "Shared MCP records are live."}</p>
+      {notificationMessage ? <p className="notificationMessage" role="status">{notificationMessage}</p> : null}
+      {toastGhost ? (
+        <aside className="decisionToast" role="status" aria-live="polite">
+          <div>
+            <strong>Kiro needs your decision</strong>
+            <span>{ghostLabel(toastGhost)}</span>
+            <span>{toastGhost.reason || "No reason recorded."}</span>
+          </div>
+          <div className="actionRow">
+            <button type="button" className="actionButton approve" onClick={() => reviewGhost(toastGhost)}>Review</button>
+            <button type="button" className="textButton" onClick={() => setToastGhost(null)} aria-label="Dismiss decision toast">Dismiss</button>
+          </div>
+        </aside>
+      ) : null}
       <p className="srOnly" role="status">
         {`${ghosts.length} ${connection === "local-preview" ? "mock Ghost records loaded for local preview." : "shared Ghost records loaded."} ${rescanMessage}`}
       </p>
@@ -546,6 +688,15 @@ export default function CityView({
         </span>
         <span>{connection === "real" ? "Shared MCP records are live." : "Preview state stays in this tab."}</span>
       </footer>
+      {inboxOpen ? (
+        <DecisionInbox
+          ghosts={openDecisionGhosts(ghosts)}
+          actionProgress={actionProgress}
+          onAction={runGhostAction}
+          onReview={reviewGhost}
+          onClose={() => setHeaderOverlay(null)}
+        />
+      ) : null}
       <GhostPanel
         selection={selection}
         ghosts={displayedGhosts}

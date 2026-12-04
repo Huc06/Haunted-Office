@@ -272,6 +272,26 @@ Incremental implementation plan for the Haunted city.
   - [x] 30.2 Open the linked ghost's Inspector once it is loaded, with a pure `linkedGhostId` helper and tests. (covers req 291)
   - [x] 30.3 Fix: accept ghost actions from a city served on 127.0.0.1 or behind a proxy, where Next.js reports `localhost`; keep rejecting other sites, with tests. (covers req 292)
 
+- [x] 32. Notify owners and consume one approved retry.
+  - [x] 32.1 Record the short decision-notification and single-use approval design, then add continued EARS requirements. (covers reqs 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331)
+  - [x] 32.2 Persist canonical action fingerprints and one-use approval timestamps; deduplicate open matching Ghosts, retain cited checked-input evidence, and restrict Guard Hook documentation and read-only exceptions to their safe scopes. (covers reqs 324, 325, 326, 327, 328)
+  - [x] 32.3 Add the server Node `node:test` end-to-end Guard Hook fixture with Agent and Resolver roles, one-pass approval, third-attempt block, and read-only MCP assertion. (covers req 331)
+  - [x] 32.4 Poll Ghosts, provide safe audio, toast, title, Notify me notification behavior, and the MCP-backed decision inbox through existing routes. (covers reqs 320, 321, 322, 323)
+  - [x] 32.5 Make rendered Ghosts accessible buttons and use the district focus-target mapping; add web Node `node:test` coverage for polling, notification state, inbox actions, Ghost activation, and focus mapping. (covers reqs 329, 330, 331)
+
+- [x] 33. Scope approvals and notify owners beyond the city tab.
+  - [x] 33.1 Record the approval-scope, owner-notification, timestamp, and surface design and continued EARS requirements. (covers reqs 332, 333, 334, 335, 336, 337, 338, 339, 340, 341)
+  - [x] 33.2 Replace full-input fingerprints with injected-clock, expiring one-use approval scopes and source-cited new Ghost timestamps. (covers reqs 332, 333, 334, 339)
+  - [x] 33.3 Add the non-blocking MCP-server notifier with macOS argv delivery, narrow webhook formats, local-only HTTP validation, and safe failure logging. (covers reqs 335, 336, 337)
+  - [x] 33.4 Retain real decision inbox fields and use the documented hook envelope with explicit surface fallback. (covers reqs 339, 340)
+  - [x] 33.5 Document owner notification and surface configuration in server and Connect guides, then add server and web Node tests for scopes, expiry, notifier isolation, secrecy, mapping, and surface handling. (covers reqs 338, 341)
+
+- [x] 34. Group header utilities in Settings.
+  - [x] 34.1 Add continued EARS requirements and a bounded Settings-menu design. (covers reqs 342, 343, 344, 345, 346, 347)
+  - [x] 34.2 Replace the three header utility buttons with an accessible inline-SVG Settings menu that preserves notification permission flow, Sound state, and read-only rescan behavior. (covers reqs 342, 343)
+  - [x] 34.3 Implement mutual exclusion with Needs your decision, keyboard and outside-click dismissal, viewport-bounded palette styling, and last-rescan display. (covers reqs 344, 345, 346)
+  - [x] 34.4 Add Node `node:test` coverage for Settings menu state transitions, decision-inbox exclusion, and permission labels. (covers req 347)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.

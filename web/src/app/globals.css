@@ -129,6 +129,11 @@ h2 {
   box-shadow: 0 4px 0 var(--ui-shadow-soft);
 }
 
+.topBar h1 {
+  font-size: 22px;
+  white-space: nowrap;
+}
+
 .eyebrow {
   color: var(--ui-primary);
   font-size: 10px;
@@ -306,6 +311,100 @@ h2 {
   background: var(--ui-panel-hover);
 }
 
+.decisionInboxButton {
+  color: var(--ui-ink);
+  background: var(--ui-primary);
+  border-color: var(--ui-surface-deep);
+}
+
+.decisionInboxButton:hover {
+  color: var(--ui-cream);
+  background: var(--ui-panel-hover);
+}
+
+.decisionInboxButton b {
+  color: var(--ui-cream);
+  background: var(--ui-surface);
+}
+
+.settingsControl {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.settingsButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.settingsGear {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+
+.settingsMenu {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  z-index: 102;
+  display: grid;
+  gap: 5px;
+  width: min(310px, calc(100vw - 32px));
+  max-height: calc(100dvh - 106px);
+  padding: 7px;
+  overflow: auto;
+  color: var(--ui-text);
+  background: var(--ui-surface-raised);
+  border: 3px solid var(--ui-line);
+  border-radius: 10px;
+  box-shadow: 0 8px 0 var(--ui-shadow);
+}
+
+.settingsMenuItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px;
+  color: var(--ui-text);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: left;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+}
+
+.settingsMenuItem:hover,
+.settingsMenuItem:focus-visible {
+  background: var(--ui-panel-hover);
+  border-color: var(--ui-primary);
+}
+
+.settingsMenuItem > small,
+.settingsMenuItem > span > small {
+  color: var(--ui-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.settingsRescanAction > span {
+  display: grid;
+  gap: 2px;
+}
+
+.settingsRescanAction > small {
+  flex: 0 0 auto;
+  max-width: 130px;
+  text-align: right;
+  text-transform: none;
+}
+
 .keeperAskButton {
   white-space: nowrap;
 }
@@ -407,6 +506,31 @@ h2 {
 .ghostLabel strong {
   color: var(--ui-open);
   font-size: 12px;
+}
+
+.ghostActivation {
+  position: relative;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  color: transparent;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  clip-path: inset(50%);
+}
+
+.ghostActivation:focus-visible {
+  width: auto;
+  height: auto;
+  padding: 6px 8px;
+  overflow: visible;
+  color: var(--ui-ink);
+  background: var(--ui-focus);
+  border: 2px solid var(--ui-surface-deep);
+  border-radius: 6px;
+  clip-path: none;
 }
 
 .ghostCountBadge {
@@ -634,7 +758,8 @@ h2 {
 
 .inspector,
 .ledger,
-.keeperAsk {
+.keeperAsk,
+.decisionInbox {
   position: absolute;
   z-index: 50;
   width: min(382px, calc(100vw - 32px));
@@ -665,6 +790,98 @@ h2 {
   top: 96px;
   left: 50%;
   max-height: min(540px, calc(100dvh - 156px));
+  transform: translateX(-50%);
+}
+
+.decisionInbox {
+  top: 96px;
+  right: 18px;
+  max-height: min(620px, calc(100dvh - 156px));
+  display: flex;
+  flex-direction: column;
+}
+
+.decisionInboxBody {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  overflow: auto;
+}
+
+.inboxRecord {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  font-size: 12px;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+}
+
+.inboxRecordHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inboxFacts {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  gap: 4px 8px;
+  margin: 0;
+}
+
+.inboxFacts dt {
+  color: var(--ui-text-muted);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.inboxFacts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.decisionToast,
+.notificationMessage {
+  position: absolute;
+  z-index: 95;
+  right: 18px;
+  bottom: calc(61px + var(--city-dock-height, 52px));
+  width: min(350px, calc(100vw - 36px));
+  color: var(--ui-text);
+  background: var(--ui-surface-raised);
+  border: 3px solid var(--ui-primary);
+  border-radius: 10px;
+  box-shadow: 0 7px 0 var(--ui-shadow);
+}
+
+.decisionToast {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+
+.decisionToast > div:first-child {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.decisionToast strong {
+  color: var(--ui-primary);
+}
+
+.notificationMessage {
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  width: auto;
+  max-width: min(440px, calc(100vw - 36px));
+  padding: 6px 10px;
+  font-size: 11px;
   transform: translateX(-50%);
 }
 

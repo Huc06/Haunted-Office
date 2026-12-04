@@ -13,6 +13,7 @@ import {
   createMcpRequestHandler,
   readMcpServerConfig,
   type McpServerConfig,
+  type McpServerOptions,
 } from "../src/mcp-server.js";
 
 // TEST_TOKEN is the Resolver Token, so the existing tests keep calling every tool.
@@ -26,7 +27,10 @@ interface TestServer {
   toolCalls: string[];
 }
 
-async function withServer(run: (server: TestServer) => Promise<void>): Promise<void> {
+async function withServer(
+  run: (server: TestServer) => Promise<void>,
+  options: McpServerOptions = {},
+): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), "haunted-office-mcp-"));
   const storePath = join(directory, "ghosts.json");
   const toolCalls: string[] = [];
@@ -40,7 +44,11 @@ async function withServer(run: (server: TestServer) => Promise<void>): Promise<v
     repoRoot: directory,
   };
   const handler = createMcpRequestHandler(config, {
-    onToolInvocation: (toolName) => toolCalls.push(toolName),
+    ...options,
+    onToolInvocation: (toolName) => {
+      toolCalls.push(toolName);
+      options.onToolInvocation?.(toolName);
+    },
   });
   const server = createServer((request, response) => void handler(request, response));
 
@@ -252,6 +260,57 @@ test("record_decision persists and check_approval creates one source-cited decis
     assert.equal(ghost.surface, "ide");
     assert.equal(ghost.session, "session-2");
     assert.match(ghost.evidence, /write_file/);
+  });
+});
+
+test("new decision Ghosts notify once and a failed notifier cannot change check_approval", async () => {
+  const notifications: Array<{ ghostId: string; source: string }> = [];
+  await withServer(async ({ endpoint }) => {
+    const recorded = await callTool(endpoint, "record_decision", {
+      guard: "notify-marker",
+      reason: "An owner must review this action.",
+      source: ".kiro/steering/decisions.md:10",
+    });
+    assert.equal(recorded.status, 200);
+
+    const first = await callTool(endpoint, "check_approval", {
+      toolName: "fs_write",
+      toolInput: { path: "notify-marker.md" },
+      surface: "cli",
+      session: "notify-1",
+    });
+    assert.equal(first.status, 200);
+    assert.match(await responseText(first), /"matched":true/);
+
+    const reused = await callTool(endpoint, "check_approval", {
+      toolName: "fs_write",
+      toolInput: { path: "notify-marker.md", text: "changed context" },
+      surface: "cli",
+      session: "notify-2",
+    });
+    assert.equal(reused.status, 200);
+    assert.equal(notifications.length, 1);
+  }, {
+    notifyNewDecisionGhost: (notification) => notifications.push(notification),
+  });
+
+  await withServer(async ({ endpoint }) => {
+    await callTool(endpoint, "record_decision", {
+      guard: "throwing-notifier",
+      reason: "An owner must review this action.",
+      source: ".kiro/steering/decisions.md:11",
+    });
+    const response = await callTool(endpoint, "check_approval", {
+      toolName: "fs_write",
+      toolInput: { path: "throwing-notifier.md" },
+      surface: "cli",
+      session: "notify-failure",
+    });
+    assert.equal(response.status, 200);
+    assert.match(await responseText(response), /"matched":true/);
+  }, {
+    notifyNewDecisionGhost: () => { throw new Error("delivery fails"); },
+    log: () => undefined,
   });
 });
 

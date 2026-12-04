@@ -179,7 +179,14 @@ Source: PR descriptions #8 to #14 (written by the repo owner). Not independently
 - Task or issue: GitHub issue #26, haunted-city task 28.7–28.10
 - What we asked Kiro to do: keep the dock compact at the laptop viewport, reserve its measured height for the explainer and Whole-city camera, and prevent fallback dots from entering district label cards.
 - Result: the dock now has one scrollable District row with collapsed Time controls, the explainer folds below 760px and clears the measured dock, and Whole-city framing uses the remaining canvas.
-- What worked or did not: `cd web && npm test` (52 passing), `npx tsc --noEmit -p .`, and `curl http://localhost:3000/` (200, no Build Error) pass. Pure tests cover both bottom-UI budgets, both framing sizes, and Gate-label marker rejection.
+- What worked or did not: `cd web && npm test` (52 passing), `npx tsc --noEmit -p .`, and the city HTTP check passed. Pure tests cover both bottom-UI budgets, both framing sizes, and Gate-label marker rejection.
+
+### Specs: approval scope and owner notifications
+- Date: 2026-12-04
+- Task or issue: haunted-city task 33
+- What we asked Kiro to do: let one approved retry cover the same effect despite changed edit context, notify owners outside the city tab, and retain decision inbox facts.
+- Result: approval scopes now expire after one use or 30 minutes, the MCP server schedules narrow macOS or webhook alerts only for new decision Ghosts, and the inbox receives reason, timestamp, and explicit surface data.
+- What worked or did not: server and web Node tests cover scope reuse, expiry, notification isolation, webhook secrecy, and the documented Kiro hook payload fallback.
 
 ### Not Kiro: saboteur in the city and split guard words (task 29)
 - Date: 2026-12-04

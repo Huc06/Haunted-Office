@@ -176,11 +176,32 @@ function GhostMarker({
       onPointerOut={() => onHover(undefined)}
     >
       <GhostBody color={ghostTypeColor[ghost.type]} selected={selected} />
+      <GhostActivation ghost={ghost} onSelect={onSelect} />
       {dimmed ? <mesh position={[0, 0.4, 0]}><sphereGeometry args={[1.2, 16, 12]} /><meshBasicMaterial color={scenePalette.dimOverlay} transparent opacity={0.28} depthWrite={false} /></mesh> : null}
       {selected && !flight ? <GhostSelectionRing /> : null}
       {labelsVisible && !flight && countBadge && countBadge > 1 ? <GhostCountBadge count={countBadge} /> : null}
       {labelsVisible && !flight && showIndividualLabel ? <GhostLabel ghost={ghost} offset={labelOffset} /> : null}
     </group>
+  );
+}
+
+function GhostActivation({ ghost, onSelect }: { ghost: Ghost; onSelect: () => void }) {
+  const label = ghostLabel(ghost);
+
+  return (
+    <Html center position={[0, 3.1, 0]} zIndexRange={[30, 0]}>
+      <button
+        type="button"
+        className="ghostActivation"
+        aria-label={`Review ghost ${label}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          onSelect();
+        }}
+      >
+        Review {label}
+      </button>
+    </Html>
   );
 }
 

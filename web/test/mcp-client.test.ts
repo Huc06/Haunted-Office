@@ -8,6 +8,7 @@ import type { Ghost } from "../src/lib/ghost";
 const ghost: Ghost = {
   id: "ghost-1", type: "decision", building: ".kiro/steering/tech.md", source: ".kiro/steering/tech.md:1",
   evidence: "test", surface: "web", session: "test", status: "open", actions: ["approve", "exorcise", "bury"],
+  reason: "The owner must decide.", createdAt: "2026-12-04T00:00:00.000Z",
 };
 
 function mcpResponse(value: object) {
