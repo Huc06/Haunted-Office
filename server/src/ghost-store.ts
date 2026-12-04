@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
@@ -52,8 +52,17 @@ export interface RecordedDecision {
 
 export interface GhostStoreSnapshot {
   version: 2;
-  ghosts: Ghost[];
+  ghosts: StoredGhost[];
   decisions: RecordedDecision[];
+}
+
+/**
+ * Decision action metadata is persisted beside a Ghost but never returned to
+ * callers. It contains only the canonical action hash and its one-use marker.
+ */
+interface StoredGhost extends Ghost {
+  actionFingerprint?: string;
+  usedAt?: string;
 }
 
 /**
@@ -156,12 +165,50 @@ function collectToolInputValues(toolInput: unknown): CollectedToolInput {
   return { candidates, values };
 }
 
-function validateGhost(value: unknown): Ghost {
+/** Produces deterministic, normalized JSON-safe input for an action fingerprint. */
+function normalizeToolInputForFingerprint(value: unknown, depth = 0): unknown {
+  if (depth > MAX_TOOL_INPUT_DEPTH) {
+    throw new GhostStoreError(
+      "validation",
+      `Tool input exceeds the maximum nesting depth of ${MAX_TOOL_INPUT_DEPTH}.`,
+    );
+  }
+  if (typeof value === "string") return normalizeText(value);
+  if (typeof value === "boolean" || value === null) return value;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new GhostStoreError("validation", "Tool input contains a non-JSON number.");
+    return value;
+  }
+  if (Array.isArray(value)) return value.map((entry) => normalizeToolInputForFingerprint(entry, depth + 1));
+  if (typeof value === "object" && value !== null) {
+    const entries = Object.entries(value).map(([key, nestedValue]) => [normalizeText(key), nestedValue] as const);
+    entries.sort(([left], [right]) => left.localeCompare(right));
+    const normalized: Record<string, unknown> = {};
+    for (const [key, nestedValue] of entries) {
+      if (Object.hasOwn(normalized, key)) {
+        throw new GhostStoreError("validation", "Tool input has duplicate keys after normalization.");
+      }
+      normalized[key] = normalizeToolInputForFingerprint(nestedValue, depth + 1);
+    }
+    return normalized;
+  }
+  throw new GhostStoreError("validation", "Tool input must contain JSON values only.");
+}
+
+function actionFingerprint(toolName: string, toolInput: unknown): string {
+  const canonicalJson = JSON.stringify({
+    toolName: normalizeText(toolName),
+    toolInput: normalizeToolInputForFingerprint(toolInput),
+  });
+  return createHash("sha256").update(canonicalJson).digest("hex");
+}
+
+function validateStoredGhost(value: unknown): StoredGhost {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new GhostStoreError("validation", "Each Ghost record must be an object.");
   }
 
-  const ghost = value as Partial<Ghost>;
+  const ghost = value as Partial<StoredGhost>;
   validateNonBlankString(ghost.id, "Ghost id");
   if (!GHOST_TYPES.has(ghost.type as GhostType)) {
     throw new GhostStoreError("validation", "Ghost type is invalid.");
@@ -191,6 +238,16 @@ function validateGhost(value: unknown): Ghost {
   if (ghost.status === "buried" && ghost.reason === undefined) {
     throw new GhostStoreError("validation", "A buried Ghost requires a non-empty reason.");
   }
+  if (ghost.actionFingerprint !== undefined) {
+    if (ghost.type !== "decision" || !/^[a-f0-9]{64}$/u.test(ghost.actionFingerprint)) {
+      throw new GhostStoreError("validation", "Ghost action fingerprint is invalid.");
+    }
+  }
+  if (ghost.usedAt !== undefined) {
+    if (ghost.actionFingerprint === undefined || ghost.status !== "approved" || !isString(ghost.usedAt) || ghost.usedAt.trim().length === 0) {
+      throw new GhostStoreError("validation", "Ghost usedAt is invalid.");
+    }
+  }
 
   // Copy only schema fields so animation, camera, and other UI state cannot enter the store.
   return {
@@ -204,7 +261,14 @@ function validateGhost(value: unknown): Ghost {
     status: ghost.status as GhostStatus,
     actions: [...ghost.actions],
     ...(ghost.reason === undefined ? {} : { reason: ghost.reason }),
+    ...(ghost.actionFingerprint === undefined ? {} : { actionFingerprint: ghost.actionFingerprint }),
+    ...(ghost.usedAt === undefined ? {} : { usedAt: ghost.usedAt }),
   };
+}
+
+function validateGhost(value: unknown): Ghost {
+  const { actionFingerprint: _actionFingerprint, usedAt: _usedAt, ...ghost } = validateStoredGhost(value);
+  return ghost;
 }
 
 function validateDecision(value: unknown): RecordedDecision {
@@ -255,7 +319,7 @@ function validateSnapshot(value: unknown): GhostStoreSnapshot {
     throw new GhostStoreError("storage", "Ghost store JSON has an invalid decisions shape.");
   }
 
-  const ghosts = snapshot.ghosts.map(validateGhost);
+  const ghosts = snapshot.ghosts.map(validateStoredGhost);
   const rawDecisions: unknown[] = snapshot.version === 1 ? [] : snapshot.decisions as unknown[];
   const decisions = rawDecisions.map(validateDecision);
   const ids = new Set<string>();
@@ -276,8 +340,13 @@ function validateSnapshot(value: unknown): GhostStoreSnapshot {
   return { version: 2, ghosts, decisions };
 }
 
-function cloneGhost(ghost: Ghost): Ghost {
+function cloneStoredGhost(ghost: StoredGhost): StoredGhost {
   return { ...ghost, actions: [...ghost.actions] };
+}
+
+function cloneGhost(ghost: StoredGhost): Ghost {
+  const { actionFingerprint: _actionFingerprint, usedAt: _usedAt, ...publicGhost } = cloneStoredGhost(ghost);
+  return publicGhost;
 }
 
 function cloneDecision(decision: RecordedDecision): RecordedDecision {
@@ -287,7 +356,7 @@ function cloneDecision(decision: RecordedDecision): RecordedDecision {
 function cloneSnapshot(snapshot: GhostStoreSnapshot): GhostStoreSnapshot {
   return {
     version: 2,
-    ghosts: snapshot.ghosts.map(cloneGhost),
+    ghosts: snapshot.ghosts.map(cloneStoredGhost),
     decisions: snapshot.decisions.map(cloneDecision),
   };
 }
@@ -366,7 +435,7 @@ export class GhostStore {
   }
 
   async list(): Promise<Ghost[]> {
-    return (await this.read()).ghosts;
+    return (await this.read()).ghosts.map(cloneGhost);
   }
 
   async listDecisions(): Promise<RecordedDecision[]> {
@@ -398,6 +467,7 @@ export class GhostStore {
 
     const toolName = normalizeText(input.toolName);
     const collectedInput = collectToolInputValues(input.toolInput);
+    const fingerprint = actionFingerprint(input.toolName, input.toolInput);
     const joinedInputValues = collectedInput.values.join(" ");
     const joinedCandidates = collectedInput.candidates.join(" ");
 
@@ -412,7 +482,34 @@ export class GhostStore {
       });
       if (decision === undefined) return { matched: false };
 
-      const ghost = validateGhost({
+      const existingOpenGhost = snapshot.ghosts.find((ghost) => (
+        ghost.type === "decision"
+        && ghost.status === "open"
+        && ghost.actionFingerprint === fingerprint
+      ));
+      if (existingOpenGhost !== undefined) {
+        return {
+          matched: true,
+          reason: decision.reason,
+          source: decision.source,
+          ghostId: existingOpenGhost.id,
+        };
+      }
+
+      const approvedGhost = [...snapshot.ghosts].reverse().find((ghost) => (
+        ghost.type === "decision"
+        && ghost.status === "approved"
+        && ghost.actionFingerprint === fingerprint
+        && ghost.usedAt === undefined
+      ));
+      if (approvedGhost !== undefined) {
+        const index = snapshot.ghosts.findIndex((ghost) => ghost.id === approvedGhost.id);
+        snapshot.ghosts[index] = validateStoredGhost({ ...approvedGhost, usedAt: new Date().toISOString() });
+        await this.writeAtomically(snapshot);
+        return { matched: false };
+      }
+
+      const ghost = validateStoredGhost({
         id: randomUUID(),
         type: "decision",
         building: sourcePath(decision.source),
@@ -422,6 +519,7 @@ export class GhostStore {
         session: input.session,
         status: "open",
         actions: actionsForGhost("decision", "open"),
+        actionFingerprint: fingerprint,
       });
       snapshot.ghosts.push(ghost);
       await this.writeAtomically(snapshot);
@@ -463,7 +561,7 @@ export class GhostStore {
       }
 
       const { reason: _previousReason, ...withoutPreviousReason } = current;
-      const updated = validateGhost({
+      const updated = validateStoredGhost({
         ...withoutPreviousReason,
         status: nextStatus,
         actions: actionsForGhost(current.type, nextStatus),

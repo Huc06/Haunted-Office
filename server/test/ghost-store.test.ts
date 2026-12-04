@@ -531,3 +531,119 @@ test("property: a normalized guard embedded in a random string input is always m
     );
   });
 });
+
+test("decision Ghost evidence preserves the checked JSON input and truncates at 240 characters", async () => {
+  await withStore(async (store) => {
+    await store.recordDecision({
+      id: "decision-evidence",
+      guard: "fs_write",
+      reason: "Writes need review.",
+      source: ".kiro/steering/decisions.md:20",
+      createdAt: "2026-11-27T00:00:00.000Z",
+    });
+
+    const hiddenDocumentationInput = {
+      path: "docs/guard-note.md",
+      content: "[markdown documentation text omitted]",
+    };
+    const first = await store.checkApproval({
+      toolName: "fs_write",
+      toolInput: hiddenDocumentationInput,
+      surface: "cli",
+      session: "evidence-session",
+    });
+    assert.equal(first.matched, true);
+    const [firstGhost] = await store.list();
+    assert.equal(
+      firstGhost?.evidence,
+      `Tool fs_write requested with ${JSON.stringify(hiddenDocumentationInput)}.`,
+    );
+
+    const longInput = { content: "x".repeat(300) };
+    const second = await store.checkApproval({
+      toolName: "fs_write",
+      toolInput: longInput,
+      surface: "cli",
+      session: "evidence-session",
+    });
+    assert.equal(second.matched, true);
+    const [, secondGhost] = await store.list();
+    const fullSummary = `Tool fs_write requested with ${JSON.stringify(longInput)}.`;
+    assert.equal(secondGhost?.evidence, `${fullSummary.slice(0, 237)}...`);
+    assert.equal(secondGhost?.evidence.length, 240);
+  });
+});
+
+test("deduplicates canonical action fingerprints and consumes an approval once", async () => {
+  await withStore(async (store, path) => {
+    await store.recordDecision({
+      id: "decision-fingerprint",
+      guard: "restricted dependency",
+      reason: "Dependencies need owner review.",
+      source: ".kiro/steering/decisions.md:4",
+      createdAt: "2026-11-27T00:00:00.000Z",
+    });
+
+    const action = {
+      toolName: "EXECUTE_BASH",
+      toolInput: { package: "restricted dependency", command: "add restricted dependency" },
+      surface: "cli" as const,
+      session: "fingerprint-session",
+    };
+    const first = await store.checkApproval(action);
+    const duplicate = await store.checkApproval({
+      ...action,
+      toolName: " execute_bash ",
+      toolInput: { command: "ADD   restricted dependency", package: "RESTRICTED DEPENDENCY" },
+    });
+
+    assert.equal(first.matched, true);
+    assert.equal(duplicate.matched, true);
+    if (!first.matched || !duplicate.matched) throw new Error("Expected matching checks.");
+    assert.equal(duplicate.ghostId, first.ghostId);
+    assert.equal((await store.list()).length, 1);
+
+    const rawBeforeApproval = await readFile(path, "utf8");
+    assert.match(rawBeforeApproval, /"actionFingerprint":"[a-f0-9]{64}"/u);
+    assert.doesNotMatch(rawBeforeApproval, /"command":"add restricted dependency"/u);
+
+    await store.transition(first.ghostId, "approve");
+    assert.deepEqual(await store.checkApproval(action), { matched: false });
+
+    const rawAfterUse = await readFile(path, "utf8");
+    assert.match(rawAfterUse, /"usedAt":"[^"]+"/u);
+
+    const third = await store.checkApproval(action);
+    assert.equal(third.matched, true);
+    if (!third.matched) throw new Error("Expected third check to match.");
+    assert.notEqual(third.ghostId, first.ghostId);
+    assert.equal((await store.list()).length, 2);
+  });
+});
+
+test("exorcising or burying a decision Ghost does not allow a retry", async () => {
+  await withStore(async (store) => {
+    await store.recordDecision({
+      id: "decision-no-allowance",
+      guard: "restricted change",
+      reason: "Changes need owner review.",
+      source: ".kiro/steering/decisions.md:5",
+      createdAt: "2026-11-27T00:00:00.000Z",
+    });
+    const action = {
+      toolName: "write_file",
+      toolInput: { content: "restricted change" },
+      surface: "cli" as const,
+      session: "no-allowance-session",
+    };
+
+    for (const [index, resolution] of (["exorcise", "bury"] as const).entries()) {
+      const blocked = await store.checkApproval(action);
+      assert.equal(blocked.matched, true);
+      if (!blocked.matched) throw new Error("Expected matching check.");
+      await store.transition(blocked.ghostId, resolution, resolution === "bury" ? "Not approved." : undefined);
+      const retry = await store.checkApproval({ ...action, session: `retry-${index}` });
+      assert.equal(retry.matched, true);
+    }
+  });
+});
