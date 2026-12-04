@@ -1,17 +1,58 @@
 # Haunted Office
 
-Your repo's `.kiro/` is a haunted city. Each real item (steering, spec, agent, hook, skill, MCP server, workflow) is a building. When an agent on any Kiro surface breaks what the team decided, a hook stops it and a ghost appears on the building that holds that decision, citing `file:line`. Approve, exorcise, bury or revive it from the city, the IDE, the CLI or Kiro Crew.
+**Your `.kiro/` is a haunted city. When an agent breaks what your team decided, a hook stops it and a ghost shows up, citing `file:line`.**
 
-Built for Kiroween 2026, Costume Contest category.
+[![verify](https://github.com/Huc06/Haunted-Office/actions/workflows/verify.yml/badge.svg)](https://github.com/Huc06/Haunted-Office/actions/workflows/verify.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![Kiroween 2026: Costume Contest](https://img.shields.io/badge/Kiroween%202026-Costume%20Contest-orange)
 
-## Status
-Built so far (spec tasks 1 to 8 are ticked in `.kiro/specs/haunted-city/tasks.md`):
-- `web/`: a city with one building per real `.kiro/` item, ghosts, an inspector and a Keeper's log. See [`web/README.md`](web/README.md) to run it.
-- `server/`: a ghost store, an MCP server with bearer auth, a decision guard hook (`.kiro/hooks/decision-guard.json`) and a stale spec task scanner.
-- City actions (approve, exorcise, bury, revive) go through the MCP server when `HAUNTED_OFFICE_MCP_URL` and `HAUNTED_OFFICE_TOKEN` are set, and fall back to a labelled local preview when they are not.
-- Four crew agents in `.kiro/agents/`, each with its own steering.
+Teams write decisions down ("no new database dependency in the local build"), then an agent quietly breaks them. Haunted Office makes that visible and hard to do.
 
-Not done yet: the Kiro Crew App forwarder (task 9), the write-up and video (task 10), and the follow-ups in issues #15 to #18.
+- Every real item under `.kiro/` (steering, spec, agent, hook, skill, MCP server, workflow) is a building in a 3D city.
+- A `PreToolUse` hook checks each agent action against `.kiro/steering/decisions.md`. On a match it exits 2 and creates a ghost on the building that holds the decision.
+- One MCP server holds the ghost ledger. A human approves, exorcises, buries or revives a ghost from the city, the IDE, the CLI or Kiro Crew.
+- The agent cannot approve its own ghost: it holds a different token from the human.
+- The city also finds project context (specs, steering, decisions, docs) and answers only with cited `file:line` lines. Nothing is generated.
+
+## Try it
+
+- **Check the claims, no keys:** `npm run verify` (see below).
+- **Watch a saboteur get stopped:** `npm run demo:haunt`.
+- **Run the city:** `cd web && npm install && npm run dev`, then open http://localhost:3000. See [`web/README.md`](web/README.md).
+- **Connect your own Kiro agent:** open `/connect` in the running city. It shows the `.kiro/settings/mcp.json` entry and the two tokens.
+
+There is no hosted demo and no demo video yet.
+
+## How it works
+
+1. **Decisions live in a file.** `.kiro/steering/decisions.md` has one guard per line: `guard | reason`.
+2. **A hook guards actions.** `.kiro/hooks/decision-guard.json` runs `server/src/decision-guard.ts` before each tool call. Read-only tools pass without contacting the server. Everything else goes to `check_approval`. If the server is unreachable the guard fails closed.
+3. **A ghost is a record.** It has `id`, `type`, `building`, `source` (`file:line`), `evidence`, `surface`, `session`, `status` and `actions`. The store is a JSON file (`HAUNTED_OFFICE_STORE`).
+4. **Two tokens.** The Agent Token (hooks, Crew profiles) can call `list_ghosts`, `list_decisions` and `check_approval`, plus the read-only `search_context`. The Resolver Token (web city, your IDE) can also resolve ghosts and record decisions.
+5. **The city reads the repo.** The Next.js server discovers `.kiro/` items and sends the browser derived data only. Ghost actions go through the MCP server when `HAUNTED_OFFICE_MCP_URL` and `HAUNTED_OFFICE_RESOLVER_TOKEN` are set, and fall back to a labelled local preview when they are not.
+
+Beyond the guard, the city has: links between buildings, Find in the city, a fog of forgetting from git age, a time machine over `.kiro/` history, traceability from requirements to code, an outskirts ring (Old town, Timeline road, Code district, Docs quarter, Keeper's watchtower), and Ask the Keeper.
+
+## What's real, and what isn't yet
+
+| Part | State |
+|---|---|
+| Decision guard hook, ghost store, MCP server with split tokens | Built and tested (`npm --prefix server test`). |
+| `npm run verify`, `npm run demo:haunt`, CI | Built. CI runs `verify` on every pull request. |
+| City from real `.kiro/` items, ghost actions, stale-task and drift ghosts | Built. |
+| Four crew agents with their own steering, two Keeper skills | Built (`.kiro/agents/`, `.kiro/skills/`). |
+| `.kiro/workflows/` | None exist, so that district is an empty lot. |
+| Saboteur shown in the city | Not yet. The demo runs in the terminal against a throwaway store. |
+| Replay of git history through the guard (issue #17) | Not built. No "N of M" number exists yet. |
+| Kiro Crew App forwarder (task 9) | Not built. |
+| Hosted demo, demo video | None yet. |
+
+Progress is tracked in `.kiro/specs/haunted-city/tasks.md`.
+
+## Where things are
+
+- `.kiro/`: the project's own steering, specs, agents, hook, skills and MCP settings. The city is drawn from these.
+- `server/`: ghost store, MCP server, decision guard, scanners, `verify` and `demo:haunt`. Env variables are in `server/.env.example`.
+- `web/`: the Next.js and React Three Fiber city.
+- `docs/`: the Kiro handbook, the Kiro usage log and the submission drafts.
 
 ## Verify in 5 minutes
 
