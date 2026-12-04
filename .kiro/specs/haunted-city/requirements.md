@@ -343,3 +343,4 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 289. WHEN a pull request is opened or updated, THE CI workflow SHALL also run the server tests, the web tests and the web build.
 290. WHEN the Decision Guard blocks an action and `HAUNTED_OFFICE_CITY_URL` is an http or https URL, THE Decision Guard SHALL add a link that opens the new ghost in the city (`?ghost=<id>`).
 291. WHEN the city is opened with `?ghost=<id>` for a loaded ghost, THE City SHALL select that ghost once and open its Inspector.
+292. WHEN a ghost action request's Origin matches the host the browser addressed (`Host`, or the first `X-Forwarded-Host`), THE Ghost Action Route SHALL accept it as same-origin, and SHALL still reject any other Origin.

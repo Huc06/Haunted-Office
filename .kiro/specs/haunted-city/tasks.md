@@ -270,6 +270,7 @@ Incremental implementation plan for the Haunted city.
 - [x] 30. Link a blocked action to its ghost in the city.
   - [x] 30.1 Print `Open it in the city: <url>?ghost=<id>` from the guard when `HAUNTED_OFFICE_CITY_URL` is http or https, with tests. (covers req 290)
   - [x] 30.2 Open the linked ghost's Inspector once it is loaded, with a pure `linkedGhostId` helper and tests. (covers req 291)
+  - [x] 30.3 Fix: accept ghost actions from a city served on 127.0.0.1 or behind a proxy, where Next.js reports `localhost`; keep rejecting other sites, with tests. (covers req 292)
 
 ## Notes
 
