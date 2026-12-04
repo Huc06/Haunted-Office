@@ -11,7 +11,7 @@ git clone https://github.com/Huc06/Haunted-Office.git && cd Haunted-Office
 npm --prefix server ci
 npm run verify        # 9 PASS lines, exit 0
 npm run demo:haunt    # a labelled saboteur tries 3 violations; 3 of 3 stopped
-npm run replay        # this repo's history through the guard: 6 of 61 commits, all false alarms (see README)
+npm run replay        # this repo's history through the guard: 7 of 64 commits at 151420a, all false alarms (see README)
 ```
 
 To watch the ghost land in the city, follow [Live ghosts in the city](../README.md#live-ghosts-in-the-city).
@@ -36,4 +36,6 @@ While Kiro built this project, the decision hook blocked Kiro itself. Each case 
 
 ## Not built
 
-The Kiro Crew App forwarder (task 9) and a hosted demo. The workflow recipe (`.kiro/workflows/decision-review.workflow.json`) exists and its shape is tested, but it has not been run in a Kiro workflow session.
+The Kiro Crew App forwarder (task 9). The workflow recipe (`.kiro/workflows/decision-review.workflow.json`) exists and its shape is tested, but it has not been run in a Kiro workflow session.
+
+There is no hosted instance, on purpose: Haunted Office is a local developer tool. The guard has to run where the agent runs, and the city reads your own `.kiro/` folder. The demo video is on the Devpost page.
