@@ -21,6 +21,20 @@ test("same-origin validation accepts Origin or fallback Referer and rejects miss
   assert.equal(isSameOriginRequest(actionRequest({ referer: "https://attacker.example/haunts" })), false);
 });
 
+test("same-origin validation accepts the host the browser addressed when Next.js reports localhost", () => {
+  const local = new Request("http://localhost:3000/api/ghosts", { method: "POST", headers: { origin: "http://127.0.0.1:3000", host: "127.0.0.1:3000" } });
+  assert.equal(isSameOriginRequest(local), true);
+  const proxied = new Request("http://localhost:8080/api/ghosts", { method: "POST", headers: { origin: "https://city.example", "x-forwarded-host": "city.example" } });
+  assert.equal(isSameOriginRequest(proxied), true);
+});
+
+test("same-origin validation still rejects another site when the host names the city", () => {
+  const attack = new Request("http://localhost:3000/api/ghosts", { method: "POST", headers: { origin: "https://attacker.example", host: "127.0.0.1:3000" } });
+  assert.equal(isSameOriginRequest(attack), false);
+  const forged = new Request("http://localhost:3000/api/ghosts", { method: "POST", headers: { origin: "https://attacker.example", "x-forwarded-host": "city.example" } });
+  assert.equal(isSameOriginRequest(forged), false);
+});
+
 test("POST rejects cross-site or missing-origin ghost actions before parsing the body", async () => {
   const requestHeaders: Array<Record<string, string>> = [
     { "content-type": "application/json" },
