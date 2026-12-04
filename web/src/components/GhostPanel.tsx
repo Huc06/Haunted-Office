@@ -349,6 +349,7 @@ export default function GhostPanel({
         </> : null}
         {ghost ? <>
           <p className={`status status-${ghost.status}`}>{ghost.status}</p>
+          {ghost.session === "demo-haunt" ? <p className="demoTag" role="note">Demo, saboteur</p> : null}
           <dl className="details">
             <dt>ID</dt><dd className="citation">{ghost.id}</dd>
             <dt>Source</dt><dd className="citation">{ghost.source}</dd>

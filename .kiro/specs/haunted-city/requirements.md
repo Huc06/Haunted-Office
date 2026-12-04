@@ -373,3 +373,17 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 345. WHEN Settings is open, THE Settings button SHALL set `aria-expanded`; Enter or Space SHALL open it, Escape SHALL close it and return focus to Settings, Arrow keys or Tab SHALL move between its items, and an outside pointer action SHALL close it.
 346. WHEN the city renders at 1200 or 2880 CSS pixels wide, THE Settings popover SHALL remain inside the viewport and SHALL not overlap the decision inbox.
 347. THE web Node `node:test` suite SHALL cover Settings open-and-close rules, mutual exclusion with Needs your decision, and browser-permission label mapping.
+
+293. WHEN a user runs `npm run replay`, THE Replay Script SHALL walk the history of a repository with `git log --no-merges --reverse`, turn each commit into the tool payloads an agent would have sent, and run each payload through `GhostStore.checkApproval` against the decisions in that repository's `.kiro/steering/decisions.md`.
+294. THE Replay Script SHALL create one `fs_write` payload per touched file, with the path and the added lines as content, and one `execute_bash` payload `npm install <name>` for each dependency a commit adds to a `package.json`.
+295. THE Replay Script SHALL count commits, not payloads, and SHALL count a commit as stopped when any of its payloads matches a decision.
+296. THE Replay Script SHALL skip Markdown files by default so a document that mentions a guard does not count, and SHALL accept `--include-docs` to count them, and SHALL never count `.kiro/steering/decisions.md` itself, because writing a decision down does not break it.
+297. THE Replay Script SHALL print `N of M commits would have been stopped`, then each hit with its commit, payload kind, guard and decision `file:line`.
+298. THE Replay Script SHALL print its method: the repository, the commit range, the decision file and decision count, and that decisions recorded after the fact make the result a hindsight replay.
+299. THE Replay Script SHALL run offline with no server and no token, SHALL write nothing to the repository, SHALL run git with argument arrays, and SHALL remove its temporary store.
+300. WHERE `--json <path>` is given, THE Replay Script SHALL also write the result to that file.
+301. THE Replay Script SHALL be covered by a `node:test` test on a temporary Git repository with three commits: a clean commit, a commit that adds a forbidden dependency, and a commit that only mentions it in a Markdown file, with the expected result `1 of 3`.
+302. WHEN a Ghost's session is `demo-haunt`, THE web city's inspector SHALL show a visible "Demo, saboteur" tag.
+303. THE repository SHALL contain a valid workflow recipe at `.kiro/workflows/decision-review.workflow.json` that reviews a change against the recorded decisions using read-only steps and cites `file:line`.
+304. THE decision-review recipe SHALL declare every bare template variable as an input, use unique step ids, never use `{{previous.output}}` in the first node, and use only bundled workflow agents.
+305. WHEN the server tests run, THE test suite SHALL check requirement 304 against the recipe file.

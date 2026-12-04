@@ -14,6 +14,8 @@ Teams write decisions down (for example "no new database dependency") and then a
 
 - **A hook stops the agent.** A `PreToolUse` hook checks every write and shell call against the decisions in `.kiro/steering/decisions.md`. A match is blocked with exit code 2 and a ghost ID. If the guard server cannot be reached, the hook fails closed.
 - **Every ghost proves where it came from.** A ghost without a `file:line` source is never created.
+- **The owner is told, and an approval is used once.** A new ghost raises *Kiro needs your decision* in the city (toast, chime, tab count, a **Needs your decision** inbox) and, if configured, a macOS notification or a webhook. Approving it lets one matching retry through within 30 minutes; the next try is blocked again. PR #32 records this loop in a real Kiro CLI run.
+- **Replay a decision against your history.** `npm run replay` runs past commits through the same match, offline. On this repo: 6 of 61 commits, and all six are false alarms (files that only name the package), so a team can see how noisy a decision is before turning it on.
 - **The agent cannot approve its own exception.** The MCP server has two tokens. The Agent Token can list and check. Only the Resolver Token, held by human surfaces, can resolve a ghost or record a decision. An agent that tries gets HTTP 403 and nothing changes.
 - **One ledger, every surface.** A single remote MCP server holds the ghosts, so a ghost resolved in the city shows the same status in the IDE, the CLI and Kiro Crew.
 - **The city reads your real `.kiro/`.** One building per real item. Nothing is drawn for a file that does not exist.
@@ -22,7 +24,7 @@ Teams write decisions down (for example "no new database dependency") and then a
 
 ## How we used Kiro
 
-**Kiro surfaces.** Most of the code and every spec were written by Kiro CLI 3.3.0 (v3 engine), run headless from the repo root: `--mode spec` for requirements, design and tasks, then the default mode to implement. Running headless let us give Kiro one task at a time and check each result before the next. Kiro Web wrote tasks 12 to 14 (the two-token split, `npm run verify` and the saboteur demo). Its sandbox blocks npm, so those tests were first run outside it. Our log records no Kiro IDE work.
+**Kiro surfaces.** Most of the code and every spec were written by Kiro CLI 3.3.0 (v3 engine), run headless from the repo root: `--mode spec` for requirements, design and tasks, then the default mode to implement. Running headless let us give Kiro one task at a time and check each result before the next. Kiro Web wrote tasks 12 to 14 (the two-token split, `npm run verify` and the saboteur demo) and tasks 35 to 37 (the workflow recipe, replay and the saboteur tag). Its sandbox blocks npm, so those tests were first run outside it; that run found one replay bug, fixed on merge. Our log records no Kiro IDE work.
 
 **Custom agents.** Four Kiro CLI custom agents: Chief, Scout, Builder and Keeper (`.kiro/agents/`). Each has its own manual steering file, a narrow tool list, and the decision hook repeated in its profile. `kiro-cli agent validate` passes for all four. The Keeper may search project context but holds no resolver tool, so a crew member can explain a ghost but never close one.
 
@@ -48,6 +50,7 @@ Teams write decisions down (for example "no new database dependency") and then a
 | MCP | One remote server with bearer auth and six tools, wired through `.kiro/settings/mcp.json`. | `server/src/mcp-server.ts` |
 | Custom agents | Chief, Scout, Builder and Keeper, with narrow tool permissions. | `.kiro/agents/` |
 | Property-based testing | `fast-check` properties for ghost validation, state transitions, burial reasons, atomic writes, concurrent transitions and decision parsing. | `server/test/` |
+| Workflows | One recipe, `decision-review`: a read-only planner step and a reviewer step that check a change against the decisions and cite `file:line`. Written by Kiro Web; a test checks its shape; not yet run in a workflow session. | `.kiro/workflows/` |
 | Kiro CLI v3 | Spec mode wrote the design and tasks; default mode wrote the code. | `docs/kiro-usage.md` |
 
 The full log of which feature did which job, with results and what did not work, is in [`docs/kiro-usage.md`](../kiro-usage.md). The working rules we followed are in [`docs/kiro-handbook.md`](../kiro-handbook.md).
@@ -56,7 +59,7 @@ The full log of which feature did which job, with results and what did not work,
 
 Source: PR descriptions. Edit this paragraph so it is accurate for your final submission.
 
-Kiro CLI 3.3.0 (v3 engine), run headless from the repo root, wrote the spec and code changes for the tasks listed in `docs/kiro-usage.md`. Claude Code wrote the prompts, reviewed results, ran end-to-end checks and made the commits. The two `fix(kiro)` commits that narrowed the Builder agent's permissions were written directly by Claude Code. A first attempt at the city (PR #7) was closed because Claude Code had written its code instead of Kiro. This write-up and the Kiro Web agent's work on tasks 12 to 14 were done in a Kiro Web session.
+Kiro CLI 3.3.0 (v3 engine), run headless from the repo root, wrote the spec and code changes for the tasks listed in `docs/kiro-usage.md`. Claude Code wrote the prompts, reviewed results, ran end-to-end checks and made the commits. The two `fix(kiro)` commits that narrowed the Builder agent's permissions were written directly by Claude Code. A first attempt at the city (PR #7) was closed because Claude Code had written its code instead of Kiro. This write-up and the Kiro Web agent's work on tasks 12 to 14 and 35 to 37 were done in Kiro Web sessions. Tasks 29 and 30 (the saboteur in the city, split guard words, CI, ghost links) and the replay fix were written by Claude Code, not Kiro, and are marked so in `docs/kiro-usage.md`.
 
 ## How to check our claims
 
@@ -66,6 +69,7 @@ cd Haunted-Office
 npm --prefix server ci
 npm run verify
 npm run demo:haunt
+npm run replay
 ```
 
 `verify` prints one PASS or FAIL line per claim and exits 0 only if all pass. On a clean clone on 4 Dec 2026 it printed nine PASS lines and `All claims pass.`, and `demo:haunt` ended with `3 of 3 saboteur attempts were stopped.` CI runs `verify`, the server tests, the web tests and the web build on every pull request.
@@ -84,9 +88,9 @@ See the table in the README. It includes two things that are **not** stopped: an
 ## What is not finished
 
 - Kiro Crew App forwarder (task 9).
-- Workflows: none exist, so the Rail yard is an empty lot.
+- The workflow recipe has not been run in a Kiro workflow session.
 - `check_approval` matches text. Splitting a guard word with quotes or a backslash is now caught (task 29); building the word while the command runs (`$(…)`, a variable) is not.
-- The git-history replay number (issue #17).
+- Replay and the live guard match text, so a file that only names a forbidden package counts: all 6 replay hits on this repo are such mentions.
 - The web API route is protected only by a same-origin check. Do not expose it publicly.
 
 ## Prior work

@@ -15,6 +15,7 @@
     "verify": "tsx src/verify.ts",
     "demo:haunt": "tsx src/demo-haunt.ts",
     "demo:haunt:live": "tsx src/demo-haunt.ts --live",
+    "replay": "tsx src/replay.ts",
     "test": "tsx --test test/**/*.test.ts"
   },
   "dependencies": {

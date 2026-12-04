@@ -63,6 +63,17 @@ A shared helper `server/src/local-guard-server.ts` starts `createMcpRequestHandl
 
 Not in this task: the saboteur figure and its ghosts in the web city. The city only reads the repository and the live store, and it has no way to show a demo-only character yet. That needs its own task and a visual check.
 
+## Replay, saboteur tag and workflow recipe
+Issues #17 and #16, and the empty Rail yard.
+
+**Replay.** `server/src/replay.ts` is offline. It reads `.kiro/steering/decisions.md` from the repository being replayed, loads each entry into a `GhostStore` that lives in a temporary directory, and calls `checkApproval` for each synthesized payload. The match is the same substring test the live hook uses, so replay and the guard cannot drift apart. History comes from `git log --no-merges --reverse --format=%H` and `git show --format= --unified=0 <sha>`, both run with `execFile` and argument arrays. For each commit it builds one `fs_write` payload per touched non-Markdown file whose `content` is the added lines, plus one `npm install <name>` payload per dependency added to a `package.json` (a file write alone would never contain a package name in its path). A commit counts once. The result prints the count, the hits and the method, and warns that decisions recorded after the fact make this a hindsight replay. A low number on our own repository is expected, since it has one decision, and is not tuned.
+
+**Saboteur tag.** `GhostPanel` shows a "Demo, saboteur" tag when `ghost.session === "demo-haunt"`. No schema change. The live run itself is task 29.1 (`npm run demo:haunt:live`), which already existed when this was merged: `demo:haunt --live` skips the throwaway server and calls the configured server with the two tokens from the environment, leaves the attempt-1 ghost open, and prints that ghost's id so the recording can show it in the city. Of the three attempts, one creates a ghost, one is stopped by self-protection (no ghost) and one gets HTTP 403. That is the point of the demo: they stop at three different layers.
+
+**Workflow recipe.** `.kiro/workflows/decision-review.workflow.json` has one input, `base`, and two steps. A `wf-planner` step reads `.kiro/steering/decisions.md`, inspects `git diff <base>...HEAD`, and lists each place a guard word appears in added lines with `file:line`. A `semantic_reviewer` step independently checks each listed hit against the diff and reports which are real. Both steps are read-only and the final output is a list with `file:line` for each real hit. A server test checks the recipe shape against the rules in the Kiro workflow documentation: unique step ids, every bare template variable declared, no `{{previous.output}}` in the first node, bundled agents only. The recipe has not been run: running it needs a Kiro session with workflows enabled.
+
+**Not built: the Kiro Crew App forwarder (task 9).** The Crew SDK documentation describes a Python client and dashboard hooks that need a running Crew gateway. Nothing here can be exercised without one, and the event payloads are undocumented, so writing it blind would be guessing.
+
 ## City actions through MCP
 The browser never receives `HAUNTED_OFFICE_MCP_URL` or `HAUNTED_OFFICE_RESOLVER_TOKEN`. A server-only Next.js module, called only by route handlers or Server Actions, uses those environment variables to invoke the MCP endpoint. Browser responses omit both credentials.
 

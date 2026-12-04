@@ -106,7 +106,7 @@ Incremental implementation plan for the Haunted city.
   - [x] 8.5 Configure every profile with placeholder-only remote haunted-office MCP entries using `${HAUNTED_OFFICE_MCP_URL}` and a Bearer authorization value containing `${HAUNTED_OFFICE_TOKEN}`, without literal or secret-looking values. (covers reqs 133, 134)
   - [x] 8.6 Add mandatory server `node:test` validation, with `fast-check` where profile inputs vary, for profile JSON and current fields, filenames and names, inline guards, manual steering resources, role tool policy, MCP placeholders, and secret absence. (covers req 135)
   - [x] 8.7 Add mandatory web test coverage that `discoverCity()` returns every Crew member from the four profile files. (covers req 136)
-- [ ] 9. Kiro Crew App forwarder.
+- [ ] 9. Kiro Crew App forwarder. (not attempted: needs a running Crew gateway and its event payloads are undocumented)
 - [ ] 10. Keep `docs/kiro-usage.md` current, then the write-up, video, blog and social post.
 - [ ] 11. Build the second-pass web city.
   - [x] 11.1 Give each open ghost a gentle repeating vertical bob when motion is allowed. (covers req 19)
@@ -292,6 +292,16 @@ Incremental implementation plan for the Haunted city.
   - [x] 34.3 Implement mutual exclusion with Needs your decision, keyboard and outside-click dismissal, viewport-bounded palette styling, and last-rescan display. (covers reqs 344, 345, 346)
   - [x] 34.4 Add Node `node:test` coverage for Settings menu state transitions, decision-inbox exclusion, and permission labels. (covers req 347)
 
+- [x] 35. Add a workflow recipe so the Rail yard has a real building.
+  - [x] 35.1 Add `.kiro/workflows/decision-review.workflow.json`. (covers reqs 303, 304)
+  - [x] 35.2 Add a `node:test` check of the recipe shape. (covers req 305)
+- [x] 36. Mark the saboteur's ghosts in the city (issue #16). The live demo itself is task 29.1.
+  - [x] 36.1 Show a "Demo, saboteur" tag in the inspector for session `demo-haunt`. Built and type-checked; not yet seen in a browser. (covers req 302)
+- [x] 37. `npm run replay`: replay git history through the guard (issue #17).
+  - [x] 37.1 Build payloads from a commit: file writes and added dependencies. (covers reqs 294, 296)
+  - [x] 37.2 Run the payloads through `GhostStore.checkApproval` offline and count commits. (covers reqs 293, 295, 299)
+  - [x] 37.3 Print the result and method, add `--include-docs` and `--json`, and add the root and server scripts. (covers reqs 297, 298, 300)
+  - [x] 37.4 Add the three-commit fixture test. (covers req 301)
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.
@@ -403,7 +413,14 @@ Incremental implementation plan for the Haunted city.
     { "id": 98, "tasks": ["13.2"] },
     { "id": 99, "tasks": ["13.3", "13.4", "13.5"] },
     { "id": 100, "tasks": ["14.1"] },
-    { "id": 101, "tasks": ["14.2", "14.3"] }
+    { "id": 101, "tasks": ["14.2", "14.3"] },
+    { "id": 102, "tasks": ["35.1"] },
+    { "id": 103, "tasks": ["35.2"] },
+    { "id": 104, "tasks": ["36.1"] },
+    { "id": 105, "tasks": ["37.1"] },
+    { "id": 106, "tasks": ["37.2"] },
+    { "id": 107, "tasks": ["37.3"] },
+    { "id": 108, "tasks": ["37.4"] }
   ]
 }
 ```

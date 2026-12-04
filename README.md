@@ -20,6 +20,7 @@ It is not a linter that reports later. It stops the action while the agent is ta
 
 - **Check the claims, no keys:** `npm run verify` (see below).
 - **Watch a saboteur get stopped:** `npm run demo:haunt`.
+- **Replay history through the guard:** `npm run replay` (options: `--from <commit>`, `--include-docs`, `--json <file>`). See [Replay](#replay-how-many-past-commits-would-the-guard-have-stopped).
 - **Run the city:** `cd web && npm install && npm run dev`, then open http://localhost:3000. Without a guard server it shows labelled local-preview ghosts. See [`web/README.md`](web/README.md).
 - **Watch the saboteur's ghost land in the city:** see [Live ghosts in the city](#live-ghosts-in-the-city).
 - **Connect your own Kiro agent:** open `/connect` in the running city. It shows the `.kiro/settings/mcp.json` entry and the two tokens.
@@ -41,14 +42,15 @@ Beyond the guard, the city has: links between buildings, Find in the city, a fog
 | Part | State |
 |---|---|
 | Decision guard hook, ghost store, MCP server with split tokens | Built and tested (`npm --prefix server test`). |
-| `npm run verify`, `npm run demo:haunt`, CI | Built. CI runs `verify` on every pull request. |
+| `npm run verify`, `npm run demo:haunt`, CI | Built. CI runs `verify`, the server and web tests and the web build on every pull request and on `main`. |
 | City from real `.kiro/` items, ghost actions, stale-task and drift ghosts | Built. |
+| Owner alerts and one-use approvals (PR #32) | Built and tested. The city says *Kiro needs your decision* (toast, chime, tab count, a **Needs your decision** inbox), and the MCP server can send a macOS notification or a webhook. An approval lets one matching retry through within 30 minutes; the next try is blocked again. PR #32 records a real Kiro CLI run of that loop. |
 | Four crew agents with their own steering, two Keeper skills | Built (`.kiro/agents/`, `.kiro/skills/`). |
-| `.kiro/workflows/` | None exist, so that district is an empty lot. |
-| Saboteur shown in the city | Built: `npm run demo:haunt:live` sends the three attempts to the server the city uses, and the ghost stays open in the city until a human resolves it. |
-| Replay of git history through the guard (issue #17) | Not built. No "N of M" number exists yet. |
-| Kiro Crew App forwarder (task 9) | Not built. |
-| Hosted demo, demo video | None yet. |
+| `.kiro/workflows/` | One recipe, `decision-review.workflow.json` (a read-only review of a change against the decisions), written by the Kiro Web agent. A test checks its shape. It has **not been run** in a Kiro workflow session. |
+| Saboteur shown in the city | Built: `npm run demo:haunt:live` sends the three attempts to the server the city uses, and the ghost stays open in the city until a human resolves it. Its ghosts carry a "Demo, saboteur" tag in the inspector. The saboteur has no figure of its own. |
+| Replay of git history through the guard (issue #17) | Built: `npm run replay`. On this repository: **6 of 61 commits, and all six are false alarms** (see [Replay](#replay-how-many-past-commits-would-the-guard-have-stopped)). |
+| Kiro Crew App forwarder (task 9) | Not built. It needs a running Crew gateway and its event payloads are undocumented, so it cannot be written or tested without one. |
+| Hosted demo | None. Run it locally (above). The demo video is linked on the Devpost page. |
 
 Progress is tracked in `.kiro/specs/haunted-city/tasks.md`.
 
@@ -127,6 +129,26 @@ HAUNTED_OFFICE_MCP_URL=http://127.0.0.1:8787/mcp HAUNTED_OFFICE_TOKEN=<agent-tok
 The city shows *Shared MCP records are live*, and the ghost floats over the Courthouse citing `decisions.md:4`. Open it there and exorcise, approve or bury it.
 
 Set `HAUNTED_OFFICE_CITY_URL=http://127.0.0.1:3000` for the hook (and for the saboteur) and every block ends with a link: `Open it in the city: http://127.0.0.1:3000/?ghost=<id>`. The link opens that ghost's Inspector.
+
+## Replay: how many past commits would the guard have stopped?
+
+```sh
+npm run replay
+```
+
+It walks the git history of this repository (or the path you give), turns each commit into the tool calls an agent would have made (a file write for each touched file, and `npm install <name>` for each dependency a commit adds to `package.json`), and runs them through the same substring match the live guard uses, offline, with no server and no token. Merge commits are skipped, Markdown files are skipped unless you pass `--include-docs`, and each commit counts once.
+
+Read the number with care. It is a **hindsight replay**: the decisions were recorded after most of this history, so it shows what the guard would have caught, not what it did catch. Nothing is tuned to raise it, and the output prints the method next to the result. The decision file itself never counts: writing a decision down does not break it.
+
+**On this repository (4 Dec 2026, one decision, 61 commits):**
+
+```text
+6 of 61 commits would have been stopped.
+```
+
+All six are **false alarms**. No commit ever added `better-sqlite3` to a `package.json`. Each hit is a file that only *names* the package: the mock ghosts (`web/src/data/ghosts.mock.json`), the guard's own tests, the saboteur and `verify` scripts, and a code comment in `ghost-store.ts`. The substring match cannot tell a mention from a use, and the live guard would treat those writes the same way.
+
+So replay is most useful **before you turn a decision on**: it shows how noisy the decision would be on your history. With `--include-docs` the count here rises to 10 of 61, because the specs and docs name the package too.
 
 ## Attacks we tried
 
