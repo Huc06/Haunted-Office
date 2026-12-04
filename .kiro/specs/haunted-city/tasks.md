@@ -134,27 +134,27 @@ Incremental implementation plan for the Haunted city.
   - [ ]* 11.23 Add example tests that validate tabs, read-only rescan, dock controls, the `H` dock-collapse shortcut, and keyboard focus. (covers req 28, 29, 30, 31)
   - [ ]* 11.24 Add accessible rendering checks for Keeper's log, Inspector views, Crew filtering, item shapes and original characters. (covers req 32, 33, 34, 35, 36, 37, 38, 39)
 
-- [ ] 12. Split the MCP bearer token into an Agent Token and a Resolver Token (issue #15).
+- [x] 12. Split the MCP bearer token into an Agent Token and a Resolver Token (issue #15).
   - [x] 12.1 Read both tokens in `readMcpServerConfig`, require both, and reject equal values. (covers req 261)
   - [x] 12.2 Resolve the caller's role in constant time, answer 401 before reading the body for an unknown token, and answer 403 for restricted tool calls with the Agent Token, with no tool run and no store change. (covers reqs 262, 263, 264, 266)
   - [x] 12.3 Register only the three allowed tools for the Agent Token role. (covers req 265)
   - [x] 12.4 Give the server-side MCP client an `agent` or `human` role, use `agent` in the guard and `human` in the sync script. (covers reqs 267, 268)
   - [x] 12.5 Make the web city's MCP client use `HAUNTED_OFFICE_RESOLVER_TOKEN` and fall back to local preview when it is missing. (covers reqs 268, 269)
   - [x] 12.6 Update `.env.example` and `server/README.md` to list both tokens, and keep `.kiro/` files on `${HAUNTED_OFFICE_TOKEN}` only. (covers reqs 267, 270)
-  - [ ] 12.7 (written, not yet run: npm is blocked in the agent sandbox) Add mandatory `node:test` and `fast-check` tests: Agent Token gets 403 on both write tools with the store unchanged, sees three tools, Resolver Token gets all five, unknown tokens get 401, equal or missing tokens stop startup, no token appears in output. (covers reqs 261 to 270)
+  - [x] 12.7 (passed in CI on 2026-12-04, PR #34) Add mandatory `node:test` and `fast-check` tests: Agent Token gets 403 on both write tools with the store unchanged, sees three tools, Resolver Token gets all five, unknown tokens get 401, equal or missing tokens stop startup, no token appears in output. (covers reqs 261 to 270)
   - [x] 12.8 Add the README "Attacks we tried" table, each row linked to a test name, with the shell attempt (`HAUNTED_OFFICE_GUARD_FAIL_OPEN`, `HAUNTED_OFFICE_GUARD_MAINTENANCE`) tested and written as it behaves. (covers req 271)
 
-- [ ] 13. `npm run verify`: re-check the README's claims with no keys (issue #18).
+- [x] 13. `npm run verify`: re-check the README's claims with no keys (issue #18).
   - [x] 13.1 Add `server/src/local-guard-server.ts`: an in-process guard server with a temporary store, random tokens, an `mcpCall` helper, decision seeding and cleanup. (covers reqs 272, 274)
-  - [ ] 13.2 (written, not yet run) Add `server/src/verify.ts` with the claims in requirement 275, PASS or FAIL lines, exit code, and no token in output. (covers reqs 272, 273, 275, 276)
+  - [x] 13.2 (run on 2026-12-04: 9 PASS, and in CI) Add `server/src/verify.ts` with the claims in requirement 275, PASS or FAIL lines, exit code, and no token in output. (covers reqs 272, 273, 275, 276)
   - [x] 13.3 Add the root `package.json` with `verify` and `demo:haunt` scripts and the matching `server/package.json` scripts. (covers reqs 272, 279)
   - [x] 13.4 Add `.github/workflows/verify.yml` to run `npm run verify` on every pull request. (covers req 278)
   - [x] 13.5 Add the README "Verify in 5 minutes" section. (covers req 277)
-- [ ] 14. `npm run demo:haunt`: a labelled saboteur tries three violations (issue #16).
-  - [ ] 14.1 (written, not yet run) Add `server/src/demo-haunt.ts` with the three ordered attempts, labelled output and an honest note for the no-ghost self-protection case. (covers reqs 279, 280, 281, 282, 284)
+- [x] 14. `npm run demo:haunt`: a labelled saboteur tries three violations (issue #16).
+  - [x] 14.1 (run on 2026-12-04: 3 of 3 stopped) Add `server/src/demo-haunt.ts` with the three ordered attempts, labelled output and an honest note for the no-ghost self-protection case. (covers reqs 279, 280, 281, 282, 284)
   - [x] 14.2 Resolve the attempt-1 ghost with the Resolver Token and print the final ghost list. (covers req 283)
   - [x] 14.3 Add a short README section for the demo. (covers req 279)
-  - [ ]* 14.4 Show the saboteur and its ghosts in the web city. Needs a visual check, so it is not started. (not covered)
+  - [x] 14.4 Show the saboteur and its ghosts in the web city: `npm run demo:haunt:live` (task 29.1), checked in the running city on 2026-12-04. (covers reqs 285, 286)
 
 - [x] 15. Shorten and group city Ghost labels.
   - [x] 15.1 Add a pure Ghost-label helper that derives bounded human labels without raw IDs. (covers reqs 139, 140, 141, 142)
@@ -260,6 +260,12 @@ Incremental implementation plan for the Haunted city.
   - [x] 28.8 Measure the dock to reserve the How it works card and city canvas, and fold the card at short heights. (covers req 258)
   - [x] 28.9 Reject hidden-label markers inside every visible label rectangle, including the Gate district label. (covers req 259)
   - [x] 28.10 Derive Whole-city free-area framing from the measured dock and left-card reserve, with pure laptop and large-viewport budget and framing tests. (covers req 260)
+
+- [x] 29. Show the saboteur in the city, catch split guard words, and run every test in CI (issue #16).
+  - [x] 29.1 Add `npm run demo:haunt:live`: connect to the running server, sync decisions, run the three attempts, and leave the ghost open. (covers reqs 285, 286)
+  - [x] 29.2 Match guards against a copy of the tool input with shell quotes and backslashes removed, with tests for five split forms and one unrelated package. (covers req 287)
+  - [x] 29.3 Start the MCP server under tsx as well as node, so `npm run dev` listens. (covers req 288)
+  - [x] 29.4 Run the server tests, the web tests and the web build in CI. (covers req 289)
 
 ## Notes
 

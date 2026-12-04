@@ -181,6 +181,12 @@ Source: PR descriptions #8 to #14 (written by the repo owner). Not independently
 - Result: the dock now has one scrollable District row with collapsed Time controls, the explainer folds below 760px and clears the measured dock, and Whole-city framing uses the remaining canvas.
 - What worked or did not: `cd web && npm test` (52 passing), `npx tsc --noEmit -p .`, and `curl http://localhost:3000/` (200, no Build Error) pass. Pure tests cover both bottom-UI budgets, both framing sizes, and Gate-label marker rejection.
 
+### Not Kiro: saboteur in the city and split guard words (task 29)
+- Date: 2026-12-04
+- Task or issue: task 29, issue #16
+- Who wrote it: Claude Code, directly. Kiro CLI was not installed on the machine used that day, so no Kiro feature did this job. The spec entries (requirements 285 to 289, task 29) were added with the code.
+- Result: `npm run demo:haunt:live`, the quote and backslash matching in `check_approval` with tests, a fix so `npm run dev` starts the MCP server (it exited silently under tsx), and CI that runs every test and the web build.
+
 ## Not used yet
 - Workflows (`.kiro/workflows/`): none exist, so the Rail yard district is an empty lot.
 - Kiro Crew App forwarder (task 9).

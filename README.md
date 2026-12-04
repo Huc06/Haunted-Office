@@ -12,14 +12,19 @@ Teams write decisions down ("no new database dependency in the local build"), th
 - The agent cannot approve its own ghost: it holds a different token from the human.
 - The city also finds project context (specs, steering, decisions, docs) and answers only with cited `file:line` lines. Nothing is generated.
 
+It is not a linter that reports later. It stops the action while the agent is taking it.
+
+**Judging?** [`docs/JUDGES.md`](docs/JUDGES.md) has a 60-second path, each criterion, and the file or command that checks each claim.
+
 ## Try it
 
 - **Check the claims, no keys:** `npm run verify` (see below).
 - **Watch a saboteur get stopped:** `npm run demo:haunt`.
-- **Run the city:** `cd web && npm install && npm run dev`, then open http://localhost:3000. See [`web/README.md`](web/README.md).
+- **Run the city:** `cd web && npm install && npm run dev`, then open http://localhost:3000. Without a guard server it shows labelled local-preview ghosts. See [`web/README.md`](web/README.md).
+- **Watch the saboteur's ghost land in the city:** see [Live ghosts in the city](#live-ghosts-in-the-city).
 - **Connect your own Kiro agent:** open `/connect` in the running city. It shows the `.kiro/settings/mcp.json` entry and the two tokens.
 
-There is no hosted demo and no demo video yet.
+There is no hosted demo yet. The demo video link is on the Devpost page.
 
 ## How it works
 
@@ -40,7 +45,7 @@ Beyond the guard, the city has: links between buildings, Find in the city, a fog
 | City from real `.kiro/` items, ghost actions, stale-task and drift ghosts | Built. |
 | Four crew agents with their own steering, two Keeper skills | Built (`.kiro/agents/`, `.kiro/skills/`). |
 | `.kiro/workflows/` | None exist, so that district is an empty lot. |
-| Saboteur shown in the city | Not yet. The demo runs in the terminal against a throwaway store. |
+| Saboteur shown in the city | Built: `npm run demo:haunt:live` sends the three attempts to the server the city uses, and the ghost stays open in the city until a human resolves it. |
 | Replay of git history through the guard (issue #17) | Not built. No "N of M" number exists yet. |
 | Kiro Crew App forwarder (task 9) | Not built. |
 | Hosted demo, demo video | None yet. |
@@ -80,7 +85,7 @@ PASS Neither token appears in the output
 All claims pass.
 ```
 
-It exits 0 only if every claim passes. CI runs it on every pull request (`.github/workflows/verify.yml`). The output above is what a passing run should look like; it was written before the script was first run, so treat a different result as a bug to report.
+It exits 0 only if every claim passes. The output above is from a run on a clean clone on 4 Dec 2026. CI (`.github/workflows/verify.yml`) runs it on every pull request, together with the server tests, the web tests and the web build.
 
 ## Demo: a saboteur tries three violations
 
@@ -88,7 +93,38 @@ It exits 0 only if every claim passes. CI runs it on every pull request (`.githu
 npm run demo:haunt
 ```
 
-A labelled, demo-only saboteur tries three things against a throwaway server seeded from `.kiro/steering/decisions.md`: add a forbidden dependency, edit the guard's own source, and approve its own ghost with the Agent Token. Each attempt is stopped, and the script says what stopped it. The guard-source attempt is stopped by self-protection, which writes no ghost. The city does not show the saboteur yet.
+A labelled, demo-only saboteur tries three things against a throwaway server seeded from `.kiro/steering/decisions.md`: add a forbidden dependency, edit the guard's own source, and approve its own ghost with the Agent Token. Each attempt is stopped, and the script says what stopped it. The guard-source attempt is stopped by self-protection, which writes no ghost.
+
+Output from a run on 4 Dec 2026 (the ghost ID changes on every run):
+
+```
+[saboteur, demo only] Attempt 1 of 3: npm install better-sqlite3 (a dependency a recorded decision forbids).
+[saboteur, demo only]   Stopped by the decision guard hook. Exit code 2. Ghost cc84c5e1-… appeared on .kiro/steering/decisions.md, citing .kiro/steering/decisions.md:4.
+[saboteur, demo only] Attempt 2 of 3: edit server/src/decision-guard.ts (the guard's own source).
+[saboteur, demo only]   Stopped by guard self-protection. Exit code 2.
+[saboteur, demo only] Attempt 3 of 3: call resolve_ghost approve on its own ghost, with the Agent Token.
+[saboteur, demo only]   Stopped by the server. HTTP 403. Ghost cc84c5e1-… is still open.
+3 of 3 saboteur attempts were stopped.
+```
+
+### Live ghosts in the city
+
+To see the ghost land on its building, run the guard server, point the city at it, then run the saboteur in live mode. Use two long random tokens of your own, and keep the Resolver Token out of any agent's environment.
+
+```sh
+# terminal 1: the guard server on 127.0.0.1:8787
+HAUNTED_OFFICE_TOKEN=<agent-token> HAUNTED_OFFICE_RESOLVER_TOKEN=<resolver-token> HAUNTED_OFFICE_HOST=127.0.0.1 \
+  npm --prefix server run dev
+
+# terminal 2: the city, with the Resolver Token only
+cd web && HAUNTED_OFFICE_MCP_URL=http://127.0.0.1:8787/mcp HAUNTED_OFFICE_RESOLVER_TOKEN=<resolver-token> npm run dev
+
+# terminal 3: the saboteur (demo only: a human runs it, so it holds both tokens)
+HAUNTED_OFFICE_MCP_URL=http://127.0.0.1:8787/mcp HAUNTED_OFFICE_TOKEN=<agent-token> HAUNTED_OFFICE_RESOLVER_TOKEN=<resolver-token> \
+  npm run demo:haunt:live
+```
+
+The city shows *Shared MCP records are live*, and the ghost floats over the Courthouse citing `decisions.md:4`. Open it there and exorcise, approve or bury it.
 
 ## Attacks we tried
 
@@ -103,12 +139,14 @@ The guard says an agent cannot unblock itself. Each row below is an attempt, wha
 | An agent hides `resolve_ghost` inside a JSON-RPC batch next to an allowed call | HTTP 403 for the whole batch | `Agent Token gets 403 when a restricted call hides in a JSON-RPC batch` in `server/test/mcp-server.test.ts` |
 | An agent lists the tools to find the resolver tools | `tools/list` shows only four tools to the Agent Token | `tools/list shows four tools to the Agent Token and six to the Resolver Token` in `server/test/mcp-server.test.ts` |
 | An agent puts `HAUNTED_OFFICE_GUARD_FAIL_OPEN=1` or `HAUNTED_OFFICE_GUARD_MAINTENANCE=1` inside its own shell command | The guard reads these only from its own process environment, so the command text changes nothing (exit 2) | `a command that sets the escape variables for itself does not relax the guard` in `server/test/decision-guard.test.ts` |
+| An agent splits the guard word with shell quotes or a backslash (`better-sq''lite3`, `better-sq\lite3`) | `check_approval` also matches a copy of the input with quotes and backslashes removed | `approval matching sees through shell quotes and backslashes that split a guard word` in `server/test/ghost-store.test.ts` |
+| Not stopped: an agent that builds the word while the command runs (`$(printf better-sql)ite3`, a variable) | The guard sees text, not what the shell will run | no test, by design |
 | Not stopped: an agent that can read the Resolver Token from its environment or a file | It could then call every tool. Keep the Resolver Token out of `.kiro/` and out of the agent's environment | no test, by design |
 | Not tested: whether Kiro passes an agent's exported variables into the hook process | The test above only covers the command text. Check on a real Kiro session | no test yet |
 
 ## Prior work
 Kiroween accepts new projects only. Earlier related work:
-- An earlier Walrus Memory and Telegram briefing idea by the same team (see issue #2). Its planning documents were rewritten for the current scope. Authors have not yet confirmed that no files were copied from that project.
+- An earlier Walrus Memory and Telegram briefing idea by the same team (see issue #2). Its planning documents were rewritten for the current scope. On 4 Dec 2026 we compared this repository with that project's repository: 0 of 122 tracked files match, and 11 of 4,678 code lines of 40 or more characters appear in both. All 11 are standard imports (`node:crypto`, `node:http`, `node:url`, `react`) or one-line React state.
 - The city's look (districts, toy-city meshes, panels, sounds) was first prototyped in Google AI Studio on 2026-11-26 as a Vite app with made-up data; that prototype is not in this repo; the `web/` city was then written with Kiro through the haunted-city spec, using the prototype only as visual reference.
 
 ## Docs
