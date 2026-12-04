@@ -4,6 +4,10 @@
 
 [![verify](https://github.com/Huc06/Haunted-Office/actions/workflows/verify.yml/badge.svg)](https://github.com/Huc06/Haunted-Office/actions/workflows/verify.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![Kiroween 2026: Costume Contest](https://img.shields.io/badge/Kiroween%202026-Costume%20Contest-orange)
 
+![A ghost over the Courthouse, opened from the hook's link: decisions.md line 4, the blocked npm install better-sqlite3, and Approve, Exorcise and Bury](docs/images/city-ghost.jpg)
+
+*A real blocked `npm install better-sqlite3`. The ghost floats over the building that holds the decision and cites `decisions.md:4`; a human resolves it here. Screenshots from 4 Dec 2026, taken before the decision inbox and Settings menu (PR #32) were added to the header.*
+
 Teams write decisions down ("no new database dependency in the local build"), then an agent quietly breaks them. Haunted Office makes that visible and hard to do.
 
 - Every real item under `.kiro/` (steering, spec, agent, hook, skill, MCP server, workflow) is a building in a 3D city.
@@ -36,6 +40,8 @@ There is no hosted demo yet. The demo video link is on the Devpost page.
 5. **The city reads the repo.** The Next.js server discovers `.kiro/` items and sends the browser derived data only. Ghost actions go through the MCP server when `HAUNTED_OFFICE_MCP_URL` and `HAUNTED_OFFICE_RESOLVER_TOKEN` are set, and fall back to a labelled local preview when they are not.
 
 Beyond the guard, the city has: links between buildings, Find in the city, a fog of forgetting from git age, a time machine over `.kiro/` history, traceability from requirements to code, an outskirts ring (Old town, Timeline road, Code district, Docs quarter, Keeper's watchtower), and Ask the Keeper.
+
+![The whole city: one building per real .kiro item, with districts for specs, steering, hooks, the MCP server, agents, skills, docs and traced code](docs/images/city-whole.jpg)
 
 ## What's real, and what isn't yet
 
