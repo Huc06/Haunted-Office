@@ -1,0 +1,21 @@
+{
+  "name": "decision-review",
+  "description": "Review a change against the team's recorded decisions. Read-only, every finding cites file:line.",
+  "inputs": {
+    "base": "string"
+  },
+  "steps": [
+    {
+      "type": "step",
+      "id": "find-hits",
+      "agent": "wf-planner",
+      "prompt": "Read .kiro/steering/decisions.md. Each non-comment line is `guard | reason`. Then inspect the change with `git diff {{base}}...HEAD` (read only). List every place where a guard word appears in an added line, or where an added dependency or command matches a guard. For each hit give: the guard, the decision line as `.kiro/steering/decisions.md:<line>`, the changed file and line as `file:line`, and the added text. Do not edit any repository file. Make the list your final response. If there are no hits, say so."
+    },
+    {
+      "type": "step",
+      "id": "verify-hits",
+      "agent": "semantic_reviewer",
+      "prompt": "Here are possible decision violations found in the change against {{base}}:\n\n{{previous.output}}\n\nCheck each one independently against the real diff and the real decision file. Mark a hit REAL only if the added code or command really goes against the decision's reason, and mark it NOT REAL if it is only a mention, a comment or a document. Do not edit any file. Your final response is one line per hit: REAL or NOT REAL, the decision `file:line`, the changed `file:line`, and one sentence of reason. Finish with send_message severity success."
+    }
+  ]
+}

@@ -106,7 +106,7 @@ Incremental implementation plan for the Haunted city.
   - [x] 8.5 Configure every profile with placeholder-only remote haunted-office MCP entries using `${HAUNTED_OFFICE_MCP_URL}` and a Bearer authorization value containing `${HAUNTED_OFFICE_TOKEN}`, without literal or secret-looking values. (covers reqs 133, 134)
   - [x] 8.6 Add mandatory server `node:test` validation, with `fast-check` where profile inputs vary, for profile JSON and current fields, filenames and names, inline guards, manual steering resources, role tool policy, MCP placeholders, and secret absence. (covers req 135)
   - [x] 8.7 Add mandatory web test coverage that `discoverCity()` returns every Crew member from the four profile files. (covers req 136)
-- [ ] 9. Kiro Crew App forwarder.
+- [ ] 9. Kiro Crew App forwarder. (not attempted: needs a running Crew gateway and its event payloads are undocumented)
 - [ ] 10. Keep `docs/kiro-usage.md` current, then the write-up, video, blog and social post.
 - [ ] 11. Build the second-pass web city.
   - [x] 11.1 Give each open ghost a gentle repeating vertical bob when motion is allowed. (covers req 19)
@@ -262,16 +262,16 @@ Incremental implementation plan for the Haunted city.
   - [x] 28.10 Derive Whole-city free-area framing from the measured dock and left-card reserve, with pure laptop and large-viewport budget and framing tests. (covers req 260)
 
 - [ ] 29. Add a workflow recipe so the Rail yard has a real building.
-  - [ ] 29.1 Add `.kiro/workflows/decision-review.workflow.json`. (covers reqs 297, 298)
-  - [ ] 29.2 Add a `node:test` check of the recipe shape. (covers req 299)
+  - [ ] 29.1 (written, not yet run) Add `.kiro/workflows/decision-review.workflow.json`. (covers reqs 297, 298)
+  - [ ] 29.2 (written, not yet run) Add a `node:test` check of the recipe shape. (covers req 299)
 - [ ] 30. Show the saboteur and run the demo against a live server (issue #16).
-  - [ ] 30.1 Show a "Demo, saboteur" tag in the inspector for session `demo-haunt`. (covers req 294)
-  - [ ] 30.2 Add `demo:haunt --live` with the throwaway server as default. (covers reqs 295, 296)
+  - [ ] 30.1 (written, not yet run) Show a "Demo, saboteur" tag in the inspector for session `demo-haunt`. (covers req 294)
+  - [ ] 30.2 (written, not yet run) Add `demo:haunt --live` with the throwaway server as default. (covers reqs 295, 296)
 - [ ] 31. `npm run replay`: replay git history through the guard (issue #17).
-  - [ ] 31.1 Build payloads from a commit: file writes and added dependencies. (covers reqs 286, 288)
-  - [ ] 31.2 Run the payloads through `GhostStore.checkApproval` offline and count commits. (covers reqs 285, 287, 291)
-  - [ ] 31.3 Print the result and method, add `--include-docs` and `--json`, and add the root and server scripts. (covers reqs 289, 290, 292)
-  - [ ] 31.4 Add the three-commit fixture test. (covers req 293)
+  - [ ] 31.1 (written, not yet run) Build payloads from a commit: file writes and added dependencies. (covers reqs 286, 288)
+  - [ ] 31.2 (written, not yet run) Run the payloads through `GhostStore.checkApproval` offline and count commits. (covers reqs 285, 287, 291)
+  - [ ] 31.3 (written, not yet run) Print the result and method, add `--include-docs` and `--json`, and add the root and server scripts. (covers reqs 289, 290, 292)
+  - [ ] 31.4 (written, not yet run) Add the three-commit fixture test. (covers req 293)
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.

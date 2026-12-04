@@ -15,7 +15,8 @@ Teams write decisions down ("no new database dependency in the local build"), th
 ## Try it
 
 - **Check the claims, no keys:** `npm run verify` (see below).
-- **Watch a saboteur get stopped:** `npm run demo:haunt`.
+- **Watch a saboteur get stopped:** `npm run demo:haunt`. To leave its ghost open on a running server for the city, set `HAUNTED_OFFICE_MCP_URL`, `HAUNTED_OFFICE_TOKEN` and `HAUNTED_OFFICE_RESOLVER_TOKEN`, then run `npm run demo:haunt -- --live`.
+- **Replay history through the guard:** `npm run replay` (options: `--from <commit>`, `--include-docs`, `--json <file>`). See below.
 - **Run the city:** `cd web && npm install && npm run dev`, then open http://localhost:3000. See [`web/README.md`](web/README.md).
 - **Connect your own Kiro agent:** open `/connect` in the running city. It shows the `.kiro/settings/mcp.json` entry and the two tokens.
 
@@ -39,10 +40,10 @@ Beyond the guard, the city has: links between buildings, Find in the city, a fog
 | `npm run verify`, `npm run demo:haunt`, CI | Built. CI runs `verify` on every pull request. |
 | City from real `.kiro/` items, ghost actions, stale-task and drift ghosts | Built. |
 | Four crew agents with their own steering, two Keeper skills | Built (`.kiro/agents/`, `.kiro/skills/`). |
-| `.kiro/workflows/` | None exist, so that district is an empty lot. |
-| Saboteur shown in the city | Not yet. The demo runs in the terminal against a throwaway store. |
-| Replay of git history through the guard (issue #17) | Not built. No "N of M" number exists yet. |
-| Kiro Crew App forwarder (task 9) | Not built. |
+| `.kiro/workflows/` | One recipe, `decision-review.workflow.json` (a read-only review of a change against the decisions). Its shape is checked by a test. It has **not been run** in a Kiro session. |
+| Saboteur shown in the city | Partly. Ghosts made by the demo carry a "Demo, saboteur" tag in the inspector, and `npm run demo:haunt -- --live` leaves the ghost open on a running server so the city can show it. Not yet seen in a browser. The saboteur has no figure of its own. |
+| Replay of git history through the guard (issue #17) | `npm run replay` is written and has a three-commit test. **It has not been run yet, so there is no "N of M" number.** |
+| Kiro Crew App forwarder (task 9) | Not built. It needs a running Crew gateway and its event payloads are undocumented, so it cannot be written or tested without one. |
 | Hosted demo, demo video | None yet. |
 
 Progress is tracked in `.kiro/specs/haunted-city/tasks.md`.
@@ -89,6 +90,16 @@ npm run demo:haunt
 ```
 
 A labelled, demo-only saboteur tries three things against a throwaway server seeded from `.kiro/steering/decisions.md`: add a forbidden dependency, edit the guard's own source, and approve its own ghost with the Agent Token. Each attempt is stopped, and the script says what stopped it. The guard-source attempt is stopped by self-protection, which writes no ghost. The city does not show the saboteur yet.
+
+## Replay: how many past commits would the guard have stopped?
+
+```sh
+npm run replay
+```
+
+It walks the git history of this repository (or the path you give), turns each commit into the tool calls an agent would have made (a file write for each touched file, and `npm install <name>` for each dependency a commit adds to `package.json`), and runs them through the same substring match the live guard uses, offline, with no server and no token. Merge commits are skipped, Markdown files are skipped unless you pass `--include-docs`, and each commit counts once.
+
+Read the number with care. It is a **hindsight replay**: the decisions were recorded after most of this history, so it shows what the guard would have caught, not what it did catch. This repository has few decisions, so expect a low number. Nothing is tuned to raise it, and the output prints the method next to the result. **No run has been recorded yet.**
 
 ## Attacks we tried
 

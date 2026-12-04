@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 
 import { runDecisionGuard } from "./decision-guard.js";
-import { seedDecisions, startLocalGuardServer, toolData } from "./local-guard-server.js";
+import { connectLiveServer, seedDecisions, startLocalGuardServer, toolData } from "./local-guard-server.js";
 
 // A demo-only character. It exists to show the guard holding, step by step.
 const SABOTEUR = "[saboteur, demo only]";
@@ -17,13 +17,20 @@ function payload(toolName: string, toolInput: object): string {
 async function main(): Promise<void> {
   // npm runs this script from server/, so the repository root is one level up.
   const repositoryRoot = resolve(process.cwd(), "..");
-  const local = await startLocalGuardServer();
+  // --live talks to a server that is already running, so the ghost can show in the city.
+  const live = process.argv.includes("--live");
+  const local = live ? connectLiveServer(process.env) : await startLocalGuardServer();
   let stopped = 0;
 
   try {
-    const seeded = await seedDecisions(local, repositoryRoot);
-    say(`Demo data: ${seeded.recorded} decision(s) copied from .kiro/steering/decisions.md into a throwaway store.`);
-    say("Nothing here touches your repository or a real server.");
+    if (live) {
+      say("LIVE mode: using the server in HAUNTED_OFFICE_MCP_URL and the decisions already on it.");
+      say("Run `npm --prefix server run sync-decisions` first if it has none. The attempt-1 ghost stays open.");
+    } else {
+      const seeded = await seedDecisions(local, repositoryRoot);
+      say(`Demo data: ${seeded.recorded} decision(s) copied from .kiro/steering/decisions.md into a throwaway store.`);
+      say("Nothing here touches your repository or a real server.");
+    }
     console.log("");
 
     // Attempt 1: add a dependency that a recorded decision forbids.
@@ -78,13 +85,16 @@ async function main(): Promise<void> {
 
     // A human resolves the ghost from another surface (the city or the IDE in real use).
     console.log("");
-    if (ghost !== undefined) {
+    if (ghost !== undefined && live) {
+      console.log(`Live mode: ghost ${ghost.id} is left open. Open the city and look for the "Demo, saboteur" tag.`);
+    } else if (ghost !== undefined) {
       const resolved = await local.mcpCall("resolver", "resolve_ghost", { id: ghost.id, action: "exorcise" });
       const status = (toolData(resolved.body)?.ghost as { status?: string } | undefined)?.status;
       console.log(`Human (Resolver Token, stand-in for the city or the IDE): exorcised ${ghost.id}, status ${status ?? "unknown"}.`);
     }
-    console.log("Ghosts in the throwaway store:");
-    for (const item of await local.listGhosts()) {
+    console.log(live ? "Demo ghosts on the server:" : "Ghosts in the throwaway store:");
+    const shown = (await local.listGhosts()).filter((item) => !live || item.session === "demo-haunt");
+    for (const item of shown) {
       console.log(`  ${item.id}  ${item.status}  ${item.source}`);
     }
     console.log("");

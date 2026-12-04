@@ -40,6 +40,71 @@ export function toolData(body: unknown): Record<string, unknown> | null {
   return isRecord(structured) ? structured : null;
 }
 
+async function callMcpTool(
+  endpoint: string,
+  token: string,
+  name: string,
+  args: object,
+): Promise<McpCallResult> {
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name, arguments: args },
+    }),
+  });
+  let body: unknown = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  return { status: response.status, body };
+}
+
+function ghostsFrom(result: McpCallResult): Ghost[] {
+  const data = toolData(result.body);
+  return data !== null && Array.isArray(data.ghosts) ? (data.ghosts as Ghost[]) : [];
+}
+
+/**
+ * Connects to a server that is already running, using the tokens in the
+ * environment. Used by `demo:haunt --live`. Nothing is started or removed.
+ */
+export function connectLiveServer(environment: NodeJS.ProcessEnv = process.env): LocalGuardServer {
+  const endpoint = environment.HAUNTED_OFFICE_MCP_URL;
+  const agentToken = environment.HAUNTED_OFFICE_TOKEN;
+  const resolverToken = environment.HAUNTED_OFFICE_RESOLVER_TOKEN;
+  if (!endpoint || !agentToken || !resolverToken) {
+    throw new Error(
+      "--live needs HAUNTED_OFFICE_MCP_URL, HAUNTED_OFFICE_TOKEN and HAUNTED_OFFICE_RESOLVER_TOKEN in the environment.",
+    );
+  }
+  const mcpCall = (role: "agent" | "resolver", name: string, args: object) =>
+    callMcpTool(endpoint, role === "agent" ? agentToken : resolverToken, name, args);
+
+  return {
+    endpoint,
+    agentEnvironment: { HAUNTED_OFFICE_MCP_URL: endpoint, HAUNTED_OFFICE_TOKEN: agentToken },
+    humanEnvironment: { HAUNTED_OFFICE_MCP_URL: endpoint, HAUNTED_OFFICE_RESOLVER_TOKEN: resolverToken },
+    mcpCall,
+    async listGhosts(): Promise<Ghost[]> {
+      return ghostsFrom(await mcpCall("agent", "list_ghosts", {}));
+    },
+    secrets: [agentToken, resolverToken],
+    async close(): Promise<void> {
+      // The server belongs to the caller. Leave it running.
+    },
+  };
+}
+
 /**
  * Starts the real MCP request handler on 127.0.0.1 with a temporary store and
  * random throwaway tokens. Nothing is written to the repository.
@@ -68,29 +133,8 @@ export async function startLocalGuardServer(): Promise<LocalGuardServer> {
   }
   const endpoint = `http://127.0.0.1:${address.port}/mcp`;
 
-  const mcpCall = async (role: "agent" | "resolver", name: string, args: object): Promise<McpCallResult> => {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${role === "agent" ? agentToken : resolverToken}`,
-        "content-type": "application/json",
-        accept: "application/json, text/event-stream",
-      },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: { name, arguments: args },
-      }),
-    });
-    let body: unknown = null;
-    try {
-      body = await response.json();
-    } catch {
-      body = null;
-    }
-    return { status: response.status, body };
-  };
+  const mcpCall = (role: "agent" | "resolver", name: string, args: object): Promise<McpCallResult> =>
+    callMcpTool(endpoint, role === "agent" ? agentToken : resolverToken, name, args);
 
   return {
     endpoint,
@@ -98,9 +142,7 @@ export async function startLocalGuardServer(): Promise<LocalGuardServer> {
     humanEnvironment: { HAUNTED_OFFICE_MCP_URL: endpoint, HAUNTED_OFFICE_RESOLVER_TOKEN: resolverToken },
     mcpCall,
     async listGhosts(): Promise<Ghost[]> {
-      const result = await mcpCall("agent", "list_ghosts", {});
-      const data = toolData(result.body);
-      return data !== null && Array.isArray(data.ghosts) ? (data.ghosts as Ghost[]) : [];
+      return ghostsFrom(await mcpCall("agent", "list_ghosts", {}));
     },
     secrets: [agentToken, resolverToken],
     async close(): Promise<void> {

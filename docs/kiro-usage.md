@@ -13,6 +13,13 @@ Source: PR descriptions #8 to #14 (written by the repo owner). Not independently
 
 ## Entries
 
+### Workflows, replay and demo: tasks 29 to 31 (issues #16 and #17)
+- Date: 2026-12-04
+- Task or issue: issues #16 and #17, the empty Rail yard
+- What we asked Kiro to do: a workflow recipe (`.kiro/workflows/decision-review.workflow.json`), a "Demo, saboteur" tag and `demo:haunt --live`, and `npm run replay` over git history.
+- Result: spec commit first (requirements 285-299, tasks 29-31), then the recipe, `server/src/replay.ts` with tests, the `--live` option and the tag. Written by the Kiro Web agent in this repository's session, not by Kiro CLI.
+- What worked or did not: none of it has been run. The Kiro Web sandbox blocks npm, so the replay test, the recipe test and the web change are untested, and the recipe has not been run in a workflow session. The Crew App forwarder (task 9) was not attempted: it needs a running Crew gateway.
+
 ### Specs: spec mode for every task
 - Date: 2026-11-27 and 2026-11-28
 - Task or issue: tasks 1, 5, 11, 2, 3, 4, 6, 7, 8 of `haunted-city`
