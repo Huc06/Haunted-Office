@@ -336,3 +336,8 @@ Haunted City presents real `.kiro/` items as buildings and tracks source-cited g
 282. THE Demo Script SHALL report that the guard-source attempt is stopped by guard self-protection, which writes no ghost today, and SHALL NOT claim a ghost for it.
 283. WHEN the three attempts finish, THE Demo Script SHALL resolve the saboteur's ghost with the Resolver Token as a stand-in for a human surface and print the ghost list with its final status.
 284. THE Demo Script SHALL exit 0 only if all three attempts were stopped.
+285. WHEN a user runs `npm run demo:haunt:live` with `HAUNTED_OFFICE_MCP_URL`, `HAUNTED_OFFICE_TOKEN` and `HAUNTED_OFFICE_RESOLVER_TOKEN` set, THE Demo Script SHALL sync `.kiro/steering/decisions.md` to that server and run the same three attempts against it.
+286. IN live mode, THE Demo Script SHALL leave the saboteur's ghost open so the city shows it until a human resolves it.
+287. WHEN `check_approval` compares a guard with tool input, THE Ghost Store SHALL also compare against a copy of the input with shell quotes (`'`, `"`, backtick) and backslashes removed.
+288. WHEN the MCP server source file is run directly with tsx or node, THE MCP Server SHALL start listening.
+289. WHEN a pull request is opened or updated, THE CI workflow SHALL also run the server tests, the web tests and the web build.

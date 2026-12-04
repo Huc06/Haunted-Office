@@ -96,6 +96,15 @@ function normalizeText(value: string): string {
   return value.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 }
 
+// Shell quotes and backslashes can split a word without changing what runs:
+// `better-sq''lite3`, `better-sq""lite3` and `better-sq\\lite3` all install better-sqlite3.
+// Matching also runs on a copy with these characters removed, so splitting a guard word does not hide it.
+const SHELL_SPLITTERS = /["'`\\]/gu;
+
+function squashShellSplitters(value: string): string {
+  return value.replace(SHELL_SPLITTERS, "");
+}
+
 function normalizeGuard(guard: string): string {
   const normalizedGuard = normalizeText(guard);
   if (normalizedGuard.length < MINIMUM_NORMALIZED_GUARD_LENGTH) {
@@ -400,15 +409,20 @@ export class GhostStore {
     const collectedInput = collectToolInputValues(input.toolInput);
     const joinedInputValues = collectedInput.values.join(" ");
     const joinedCandidates = collectedInput.candidates.join(" ");
+    const squashedInputValues = squashShellSplitters(joinedInputValues);
+    const squashedCandidates = squashShellSplitters(joinedCandidates);
 
     return this.mutate(async () => {
       const snapshot = await this.read();
       const decision = snapshot.decisions.find((current) => {
         const guard = current.normalizedGuard ?? normalizeGuard(current.guard);
+        const squashedGuard = squashShellSplitters(guard);
         return toolName.includes(guard)
           || collectedInput.candidates.some((value) => value.includes(guard))
           || joinedInputValues.includes(guard)
-          || joinedCandidates.includes(guard);
+          || joinedCandidates.includes(guard)
+          || (squashedGuard.length > 0
+            && (squashedInputValues.includes(squashedGuard) || squashedCandidates.includes(squashedGuard)));
       });
       if (decision === undefined) return { matched: false };
 

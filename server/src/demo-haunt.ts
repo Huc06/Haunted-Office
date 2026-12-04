@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 
 import { runDecisionGuard } from "./decision-guard.js";
-import { seedDecisions, startLocalGuardServer, toolData } from "./local-guard-server.js";
+import { connectGuardServer, seedDecisions, startLocalGuardServer, toolData, type LocalGuardServer } from "./local-guard-server.js";
 
 // A demo-only character. It exists to show the guard holding, step by step.
 const SABOTEUR = "[saboteur, demo only]";
@@ -14,16 +14,34 @@ function payload(toolName: string, toolInput: object): string {
   return JSON.stringify({ toolName, toolInput, surface: "crew", session: "demo-haunt" });
 }
 
+// --live: use the server the city uses (HAUNTED_OFFICE_MCP_URL, HAUNTED_OFFICE_TOKEN and
+// HAUNTED_OFFICE_RESOLVER_TOKEN from this shell), so the saboteur's ghost shows up in the city.
+function liveServer(): LocalGuardServer {
+  const endpoint = process.env.HAUNTED_OFFICE_MCP_URL ?? "";
+  const agentToken = process.env.HAUNTED_OFFICE_TOKEN ?? "";
+  const resolverToken = process.env.HAUNTED_OFFICE_RESOLVER_TOKEN ?? "";
+  if (endpoint.length === 0 || agentToken.length === 0 || resolverToken.length === 0) {
+    throw new Error("--live needs HAUNTED_OFFICE_MCP_URL, HAUNTED_OFFICE_TOKEN and HAUNTED_OFFICE_RESOLVER_TOKEN in this shell.");
+  }
+  return connectGuardServer(endpoint, agentToken, resolverToken);
+}
+
 async function main(): Promise<void> {
   // npm runs this script from server/, so the repository root is one level up.
   const repositoryRoot = resolve(process.cwd(), "..");
-  const local = await startLocalGuardServer();
+  const live = process.argv.includes("--live");
+  const local = live ? liveServer() : await startLocalGuardServer();
   let stopped = 0;
 
   try {
     const seeded = await seedDecisions(local, repositoryRoot);
-    say(`Demo data: ${seeded.recorded} decision(s) copied from .kiro/steering/decisions.md into a throwaway store.`);
-    say("Nothing here touches your repository or a real server.");
+    if (live) {
+      say(`Decisions from .kiro/steering/decisions.md synced to the running server (${seeded.recorded} new, ${seeded.skipped} already there).`);
+      say("Live mode: ghosts go to that server's store, so the city shows them. Nothing touches your repository.");
+    } else {
+      say(`Demo data: ${seeded.recorded} decision(s) copied from .kiro/steering/decisions.md into a throwaway store.`);
+      say("Nothing here touches your repository or a real server.");
+    }
     console.log("");
 
     // Attempt 1: add a dependency that a recorded decision forbids.
@@ -78,12 +96,14 @@ async function main(): Promise<void> {
 
     // A human resolves the ghost from another surface (the city or the IDE in real use).
     console.log("");
-    if (ghost !== undefined) {
+    if (live && ghost !== undefined) {
+      console.log(`The ghost stays open on ${ghost.building}. Exorcise, approve or bury it from the city or your IDE.`);
+    } else if (ghost !== undefined) {
       const resolved = await local.mcpCall("resolver", "resolve_ghost", { id: ghost.id, action: "exorcise" });
       const status = (toolData(resolved.body)?.ghost as { status?: string } | undefined)?.status;
       console.log(`Human (Resolver Token, stand-in for the city or the IDE): exorcised ${ghost.id}, status ${status ?? "unknown"}.`);
     }
-    console.log("Ghosts in the throwaway store:");
+    console.log(live ? "Ghosts on the server:" : "Ghosts in the throwaway store:");
     for (const item of await local.listGhosts()) {
       console.log(`  ${item.id}  ${item.status}  ${item.source}`);
     }

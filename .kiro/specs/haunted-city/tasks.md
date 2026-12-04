@@ -261,6 +261,12 @@ Incremental implementation plan for the Haunted city.
   - [x] 28.9 Reject hidden-label markers inside every visible label rectangle, including the Gate district label. (covers req 259)
   - [x] 28.10 Derive Whole-city free-area framing from the measured dock and left-card reserve, with pure laptop and large-viewport budget and framing tests. (covers req 260)
 
+- [x] 29. Show the saboteur in the city, catch split guard words, and run every test in CI (issue #16).
+  - [x] 29.1 Add `npm run demo:haunt:live`: connect to the running server, sync decisions, run the three attempts, and leave the ghost open. (covers reqs 285, 286)
+  - [x] 29.2 Match guards against a copy of the tool input with shell quotes and backslashes removed, with tests for five split forms and one unrelated package. (covers req 287)
+  - [x] 29.3 Start the MCP server under tsx as well as node, so `npm run dev` listens. (covers req 288)
+  - [x] 29.4 Run the server tests, the web tests and the web build in CI. (covers req 289)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.
