@@ -8,6 +8,7 @@ import fc from "fast-check";
 
 import type { Ghost, GhostAction, GhostStatus } from "../../web/src/lib/ghost.js";
 import {
+  APPROVAL_WINDOW_MS,
   GhostStore,
   GhostStoreError,
   isValidGhostSource,
@@ -574,7 +575,7 @@ test("decision Ghost evidence preserves the checked JSON input and truncates at 
   });
 });
 
-test("deduplicates canonical action fingerprints and consumes an approval once", async () => {
+test("deduplicates approval scopes and consumes an approval once", async () => {
   await withStore(async (store, path) => {
     await store.recordDecision({
       id: "decision-fingerprint",
@@ -600,17 +601,20 @@ test("deduplicates canonical action fingerprints and consumes an approval once",
     assert.equal(first.matched, true);
     assert.equal(duplicate.matched, true);
     if (!first.matched || !duplicate.matched) throw new Error("Expected matching checks.");
+    assert.equal(first.created, true);
+    assert.equal(duplicate.created, false);
     assert.equal(duplicate.ghostId, first.ghostId);
     assert.equal((await store.list()).length, 1);
 
     const rawBeforeApproval = await readFile(path, "utf8");
-    assert.match(rawBeforeApproval, /"actionFingerprint":"[a-f0-9]{64}"/u);
+    assert.match(rawBeforeApproval, /"approvalScope":"[a-f0-9]{64}"/u);
     assert.doesNotMatch(rawBeforeApproval, /"command":"add restricted dependency"/u);
 
     await store.transition(first.ghostId, "approve");
     assert.deepEqual(await store.checkApproval(action), { matched: false });
 
     const rawAfterUse = await readFile(path, "utf8");
+    assert.match(rawAfterUse, /"approvedAt":"[^"]+"/u);
     assert.match(rawAfterUse, /"usedAt":"[^"]+"/u);
 
     const third = await store.checkApproval(action);
@@ -619,6 +623,86 @@ test("deduplicates canonical action fingerprints and consumes an approval once",
     assert.notEqual(third.ghostId, first.ghostId);
     assert.equal((await store.list()).length, 2);
   });
+});
+
+test("approval scopes allow one changed edit on the same target, not a different target", async () => {
+  await withStore(async (store) => {
+    const dependency = ["better", "sqlite3"].join("-");
+    await store.recordDecision({
+      id: "decision-scope-write",
+      guard: dependency,
+      reason: "Dependencies need owner review.",
+      source: ".kiro/steering/decisions.md:4",
+      createdAt: "2026-12-04T00:00:00.000Z",
+    });
+    const first = await store.checkApproval({
+      toolName: "str_replace",
+      toolInput: { path: "web/package.json", oldStr: `old ${dependency}`, newStr: `new ${dependency}` },
+      surface: "cli",
+      session: "scope-write",
+    });
+    assert.equal(first.matched, true);
+    if (!first.matched) throw new Error("Expected blocked first write.");
+    await store.transition(first.ghostId, "approve");
+
+    assert.deepEqual(await store.checkApproval({
+      toolName: "str_replace",
+      toolInput: { path: "web/package.json", oldStr: `another old ${dependency}`, newStr: `another new ${dependency}` },
+      surface: "cli",
+      session: "scope-write-retry",
+    }), { matched: false });
+
+    const differentTarget = await store.checkApproval({
+      toolName: "str_replace",
+      toolInput: { path: "server/package.json", oldStr: `old ${dependency}`, newStr: `new ${dependency}` },
+      surface: "cli",
+      session: "scope-write-other-target",
+    });
+    assert.equal(differentTarget.matched, true);
+  });
+});
+
+test("approval scopes expire after thirty minutes and normalize npm i to npm install", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "haunted-office-approval-clock-"));
+  let now = new Date("2026-12-04T00:00:00.000Z");
+  const store = new GhostStore(join(directory, "ghosts.json"), { clock: () => now });
+  try {
+    const dependency = ["better", "sqlite3"].join("-");
+    await store.recordDecision({
+      id: "decision-scope-command",
+      guard: dependency,
+      reason: "Dependencies need owner review.",
+      source: ".kiro/steering/decisions.md:4",
+      createdAt: now.toISOString(),
+    });
+    const command = {
+      toolName: "execute_bash",
+      toolInput: { command: `npm install ${dependency}` },
+      surface: "cli" as const,
+      session: "scope-command",
+    };
+    const first = await store.checkApproval(command);
+    assert.equal(first.matched, true);
+    if (!first.matched) throw new Error("Expected blocked command.");
+    await store.transition(first.ghostId, "approve");
+
+    assert.deepEqual(await store.checkApproval({
+      ...command,
+      toolInput: { command: `npm i ${dependency}` },
+    }), { matched: false });
+
+    const second = await store.checkApproval(command);
+    assert.equal(second.matched, true);
+    if (!second.matched) throw new Error("Expected a new blocked command after one use.");
+    await store.transition(second.ghostId, "approve");
+    now = new Date(now.getTime() + APPROVAL_WINDOW_MS + 1);
+
+    const expired = await store.checkApproval(command);
+    assert.equal(expired.matched, true);
+    if (expired.matched) assert.equal(expired.created, true);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("exorcising or burying a decision Ghost does not allow a retry", async () => {

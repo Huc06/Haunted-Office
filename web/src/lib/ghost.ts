@@ -15,6 +15,8 @@ export interface Ghost {
   status: GhostStatus;
   actions: GhostAction[];
   reason?: string;
+  /** Present on records created after timestamp support was introduced. */
+  createdAt?: string;
 }
 
 /**

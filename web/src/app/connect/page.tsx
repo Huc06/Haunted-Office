@@ -36,6 +36,7 @@ export default async function ConnectPage() {
           <li>
             <h2>Set your agent environment</h2>
             <p>Set the environment names declared by this office&apos;s MCP configuration.</p>
+            <p className="hint">Optional owner alerts use <code>HAUNTED_OFFICE_NOTIFY=macos</code>, <code>HAUNTED_OFFICE_NOTIFY_WEBHOOK</code>, <code>HAUNTED_OFFICE_NOTIFY_FORMAT</code>, and <code>HAUNTED_OFFICE_CITY_URL</code>. When a Kiro hook payload has no surface, set its own <code>HAUNTED_OFFICE_SURFACE=cli</code> or <code>ide</code>.</p>
             <CopyableBlock
               label="Agent environment"
               text={connection.agentEnvironmentCommand}

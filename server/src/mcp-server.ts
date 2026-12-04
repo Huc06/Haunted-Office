@@ -13,6 +13,7 @@ import {
   GhostStoreError,
   type RecordedDecision,
 } from "./ghost-store.js";
+import { notifyNewDecisionGhost, type DecisionNotification } from "./notifier.js";
 import { readContextIndex, searchContextEntries } from "./context-index.js";
 
 const DEFAULT_PORT = 8787;
@@ -41,6 +42,9 @@ export interface McpServerConfig {
 
 export interface McpServerOptions {
   onToolInvocation?: (toolName: string) => void;
+  /** Test seam for owner notifications; production uses the server-owned notifier. */
+  notifyNewDecisionGhost?: (notification: DecisionNotification) => void;
+  log?: (message: string) => void;
 }
 
 export function readMcpServerConfig(environment: NodeJS.ProcessEnv = process.env): McpServerConfig {
@@ -163,6 +167,18 @@ function successResult(value: Record<string, unknown>) {
     content: [{ type: "text" as const, text: JSON.stringify(value) }],
     structuredContent: value,
   };
+}
+
+function decisionLabel(source: string): string {
+  return source.split(/[\\/]/u).at(-1) ?? source;
+}
+
+function scheduleDecisionNotification(notification: DecisionNotification, options: McpServerOptions): void {
+  try {
+    (options.notifyNewDecisionGhost ?? notifyNewDecisionGhost)(notification);
+  } catch {
+    (options.log ?? ((message: string) => console.error(message)))("Haunted Office notification scheduling failed.");
+  }
 }
 
 function createToolServer(store: GhostStore, root: string, options: McpServerOptions, role: McpRole): McpServer {
@@ -291,7 +307,17 @@ function createToolServer(store: GhostStore, root: string, options: McpServerOpt
     async ({ toolName, toolInput, surface, session }) => {
       toolInvoked("check_approval");
       try {
-        return successResult(await store.checkApproval({ toolName, toolInput, surface, session }));
+        const result = await store.checkApproval({ toolName, toolInput, surface, session });
+        if (result.matched && result.created) {
+          scheduleDecisionNotification({
+            ghostId: result.ghostId,
+            label: decisionLabel(result.source),
+            reason: result.reason,
+            source: result.source,
+            surface,
+          }, options);
+        }
+        return successResult(result);
       } catch (error) {
         return errorResult(error);
       }
@@ -305,7 +331,7 @@ export function createMcpRequestHandler(
   config: McpServerConfig,
   options: McpServerOptions = {},
 ): (request: IncomingMessage, response: ServerResponse) => Promise<void> {
-  const store = new GhostStore(config.storePath);
+  const store = new GhostStore(config.storePath, { repositoryRoot: config.repoRoot });
 
   return async (request, response) => {
     const requestUrl = new URL(request.url ?? "/", "http://localhost");

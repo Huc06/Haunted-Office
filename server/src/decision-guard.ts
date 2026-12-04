@@ -111,10 +111,8 @@ function payloadValue(payload: Record<string, unknown>, names: string[]): unknow
 }
 
 function detectedEnvironmentSurface(environment: NodeJS.ProcessEnv): "cli" | "ide" | undefined {
-  const declared = firstString(environment.KIRO_SURFACE, environment.KIRO_CLIENT, environment.KIRO_RUNTIME)?.toLowerCase();
-  if (declared === "cli" || environment.KIRO_CLI === "1") return "cli";
-  if (declared === "ide" || environment.KIRO_IDE === "1") return "ide";
-  return undefined;
+  const declared = environment.HAUNTED_OFFICE_SURFACE?.trim().toLowerCase();
+  return declared === "cli" || declared === "ide" ? declared : undefined;
 }
 
 /** Supports the documented camelCase names and Kiro's common snake_case envelope. */

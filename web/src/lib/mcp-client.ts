@@ -66,7 +66,9 @@ function isGhost(value: unknown): value is Ghost {
     && (value.surface === "ide" || value.surface === "cli" || value.surface === "web" || value.surface === "crew")
     && typeof value.session === "string"
     && (value.status === "open" || value.status === "approved" || value.status === "exorcised" || value.status === "buried")
-    && Array.isArray(value.actions);
+    && Array.isArray(value.actions)
+    && (value.reason === undefined || typeof value.reason === "string")
+    && (value.createdAt === undefined || typeof value.createdAt === "string");
 }
 
 /**

@@ -846,19 +846,22 @@ test("the human client sends the Resolver Token and the agent client sends the A
   });
 });
 
-test("detects CLI and IDE surfaces from the hook payload or Kiro environment", () => {
+test("uses documented hook fields and explicit surface fallback", () => {
+  assert.deepEqual(approvalCheckFromHookPayload({
+    tool_name: "fs_write",
+    tool_input: { path: "file.ts" },
+    session_id: "documented-session",
+  }, { HAUNTED_OFFICE_SURFACE: "cli" }), {
+    toolName: "fs_write",
+    toolInput: { path: "file.ts" },
+    surface: "cli",
+    session: "documented-session",
+  });
   assert.equal(
-    approvalCheckFromHookPayload({ toolName: "read_file" }, { KIRO_CLI: "1" }).surface,
+    approvalCheckFromHookPayload({ toolName: "read_file", context: { surface: "cli" } }, { HAUNTED_OFFICE_SURFACE: "ide" }).surface,
     "cli",
   );
-  assert.equal(
-    approvalCheckFromHookPayload({ toolName: "read_file" }, { KIRO_SURFACE: "ide" }).surface,
-    "ide",
-  );
-  assert.equal(
-    approvalCheckFromHookPayload({ toolName: "read_file", context: { surface: "cli" } }, { KIRO_IDE: "1" }).surface,
-    "cli",
-  );
+  assert.equal(approvalCheckFromHookPayload({ toolName: "read_file" }, { KIRO_CLI: "1" }).surface, "ide");
   assert.equal(approvalCheckFromHookPayload({ toolName: "read_file" }, {}).surface, "ide");
 });
 

@@ -268,6 +268,13 @@ Incremental implementation plan for the Haunted city.
   - [x] 29.4 Poll Ghosts, provide safe audio, toast, title, Notify me notification behavior, and the MCP-backed decision inbox through existing routes. (covers reqs 285, 286, 287, 288)
   - [x] 29.5 Make rendered Ghosts accessible buttons and use the district focus-target mapping; add web Node `node:test` coverage for polling, notification state, inbox actions, Ghost activation, and focus mapping. (covers reqs 294, 295, 296)
 
+- [x] 30. Scope approvals and notify owners beyond the city tab.
+  - [x] 30.1 Record the approval-scope, owner-notification, timestamp, and surface design and continued EARS requirements. (covers reqs 297, 298, 299, 300, 301, 302, 303, 304, 305, 306)
+  - [x] 30.2 Replace full-input fingerprints with injected-clock, expiring one-use approval scopes and source-cited new Ghost timestamps. (covers reqs 297, 298, 299, 304)
+  - [x] 30.3 Add the non-blocking MCP-server notifier with macOS argv delivery, narrow webhook formats, local-only HTTP validation, and safe failure logging. (covers reqs 300, 301, 302)
+  - [x] 30.4 Retain real decision inbox fields and use the documented hook envelope with explicit surface fallback. (covers reqs 304, 305)
+  - [x] 30.5 Document owner notification and surface configuration in server and Connect guides, then add server and web Node tests for scopes, expiry, notifier isolation, secrecy, mapping, and surface handling. (covers reqs 303, 306)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.
