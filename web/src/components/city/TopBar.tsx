@@ -50,7 +50,6 @@ export function TopBar({
   return (
     <header className="topBar">
       <div>
-        <p className="eyebrow">Your repo&apos;s unfinished business</p>
         <h1>Haunted Office</h1>
       </div>
       <div className="topSearchActions">

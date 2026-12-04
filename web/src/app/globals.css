@@ -129,6 +129,11 @@ h2 {
   box-shadow: 0 4px 0 var(--ui-shadow-soft);
 }
 
+.topBar h1 {
+  font-size: 22px;
+  white-space: nowrap;
+}
+
 .eyebrow {
   color: var(--ui-primary);
   font-size: 10px;
