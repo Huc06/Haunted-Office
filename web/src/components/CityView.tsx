@@ -17,6 +17,7 @@ import { actionsForGhost, type Ghost, type GhostAction } from "@/lib/ghost";
 import { ghostLabel } from "@/lib/ghost-label";
 import type { CitySearchResult } from "@/lib/city-search";
 import { frameSearchBuilding } from "@/lib/search-framing";
+import { nextHeaderOverlay, notificationPermissionLabel, type HeaderOverlay } from "@/lib/header-menu";
 import { keeperTourDelays, keeperTourOrder } from "@/lib/keeper-tour";
 import GhostPanel, { type InspectorSelection, type PreviewLogEntry } from "./GhostPanel";
 import { DecisionInbox } from "./DecisionInbox";
@@ -121,9 +122,12 @@ export default function CityView({
   const [labelsVisible, setLabelsVisible] = useState(true);
   const [fogVisible, setFogVisible] = useState(true);
   const [ledgerOpen, setLedgerOpen] = useState(false);
-  const [inboxOpen, setInboxOpen] = useState(false);
+  const [headerOverlay, setHeaderOverlay] = useState<HeaderOverlay>(null);
+  const inboxOpen = headerOverlay === "inbox";
+  const settingsOpen = headerOverlay === "settings";
   const [toastGhost, setToastGhost] = useState<Ghost | null>(null);
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState(() => notificationPermissionLabel(undefined));
   const [notificationMessage, setNotificationMessage] = useState("");
   const [keeperOpen, setKeeperOpen] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
@@ -136,6 +140,7 @@ export default function CityView({
   const [history, setHistory] = useState<PreviewLogEntry[]>([]);
   const [flights, setFlights] = useState<Flight[]>([]);
   const [rescanMessage, setRescanMessage] = useState("");
+  const [lastRescanAt, setLastRescanAt] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchMatch, setSearchMatch] = useState<CitySearchResult | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -200,6 +205,13 @@ export default function CityView({
 
   useEffect(() => {
     return () => timers.current.forEach((timer) => window.clearTimeout(timer));
+  }, []);
+
+  useEffect(() => {
+    if (!("Notification" in window)) return;
+    const permission = notificationPermissionLabel(Notification.permission);
+    setNotificationPermission(permission);
+    setNotificationsEnabled(permission === "allowed");
   }, []);
 
   const focusWholeCity = useCallback(() => {
@@ -296,19 +308,22 @@ export default function CityView({
   );
 
   const reviewGhost = useCallback((ghost: Ghost) => {
-    setInboxOpen(false);
+    setHeaderOverlay(null);
     setToastGhost(null);
     select({ type: "ghost", id: ghost.id });
   }, [select]);
 
   const enableNotifications = useCallback(async () => {
     if (!("Notification" in window)) {
+      setNotificationPermission("not asked");
       setNotificationMessage("Browser notifications are unavailable in this browser.");
       return;
     }
     const permission = await Notification.requestPermission();
-    setNotificationsEnabled(permission === "granted");
-    setNotificationMessage(permission === "granted" ? "Browser notifications are on." : "Browser notifications were not enabled.");
+    const label = notificationPermissionLabel(permission);
+    setNotificationPermission(label);
+    setNotificationsEnabled(label === "allowed");
+    setNotificationMessage(label === "allowed" ? "Browser notifications are on." : "Browser notifications were not enabled.");
   }, []);
 
   const acceptGhostPoll = useCallback((data: CityGhostData) => {
@@ -526,6 +541,7 @@ export default function CityView({
       setConnection(data.connection);
       setAvailabilityNotice(data.notice);
       const suffix = data.city.buildings.length === 1 ? "" : "s";
+      setLastRescanAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
       setRescanMessage(`Read-only rescan found ${data.city.buildings.length} building${suffix}.`);
     } catch {
       setRescanMessage("Rescan could not reach the server. Nothing was changed.");
@@ -569,11 +585,15 @@ export default function CityView({
         onChooseSearchResult={chooseSearchResult}
         onOpenKeeper={() => setKeeperOpen(true)}
         onOpenLedger={() => setLedgerOpen(true)}
-        onOpenInbox={() => setInboxOpen(true)}
+        onOpenInbox={() => setHeaderOverlay((current) => nextHeaderOverlay(current, "inbox"))}
         decisionCount={openDecisionGhosts(ghosts).length}
-        notificationsEnabled={notificationsEnabled}
+        settingsOpen={settingsOpen}
+        onToggleSettings={() => setHeaderOverlay((current) => nextHeaderOverlay(current, "settings"))}
+        onCloseSettings={() => setHeaderOverlay(null)}
+        notificationPermission={notificationPermission}
         onEnableNotifications={() => void enableNotifications()}
         onRescan={rescan}
+        lastRescanAt={lastRescanAt}
         onToggleMuted={() => setMuted(cityAudio.toggleMuted())}
       />
       <section className="cityCanvas" aria-label="The Haunted Office city">
@@ -663,7 +683,7 @@ export default function CityView({
           actionProgress={actionProgress}
           onAction={runGhostAction}
           onReview={reviewGhost}
-          onClose={() => setInboxOpen(false)}
+          onClose={() => setHeaderOverlay(null)}
         />
       ) : null}
       <GhostPanel

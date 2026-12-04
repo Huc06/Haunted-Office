@@ -314,3 +314,11 @@ The bottom dock has one control row by default. District buttons occupy an indep
 `Dock` reports its rendered height through `ResizeObserver`. `CityView` applies that measured value to both the city canvas bottom edge and the How it works card clearance. The card scrolls internally when its content is taller than that available space. Height below 760 pixels folds the card from its initial CSS render, avoiding a short first-frame overlap before browser measurement.
 
 The free-viewport helper subtracts header, legend, dock, and dock gap before deriving camera aspect. It reserves the actual left-card width only while the card is open. The Whole-city framing helper uses that aspect and reserve for both laptop and large CSS viewport checks. Marker placement uses the same retained visible-label rectangles as the label pass, including districts, so no fallback dot may enter the Gate label or any other visible label card.
+
+## Header settings menu
+
+Task 31 condenses the owner utilities without moving the title, source search, Keeper entry, city tabs, or the prominent decision inbox control. `CityView` stores one `"settings" | "inbox" | null` header-overlay value, so opening either control closes the other before it can occupy the same right-side space. Settings remains browser-memory state.
+
+The inline SVG gear is a named `Settings` button. Its small anchored `role="menu"` uses the existing dark-plum surfaces, cream text, pumpkin focus treatment, and bounded viewport width. Notifications maps the browser values `granted`, `denied`, and `default` to the plain owner states `allowed`, `blocked`, and `not asked`; it calls `Notification.requestPermission()` only from its click handler. Sound keeps the existing Web Audio mute state. Rescan retains its existing read-only city route and records only the successful rescan time for display.
+
+While Settings is open, its button exposes `aria-expanded`. Native button activation covers Enter and Space, Arrow keys cycle the menu items, Tab follows the natural focus order, Escape restores focus to Settings, and a document pointer handler closes the menu only when its target lies outside the settings control. The right-anchored menu width is capped by the viewport at laptop and wide-desktop sizes. The decision inbox shares mutual-exclusion state, so their panel rectangles cannot overlap.

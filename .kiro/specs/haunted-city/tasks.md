@@ -275,6 +275,12 @@ Incremental implementation plan for the Haunted city.
   - [x] 30.4 Retain real decision inbox fields and use the documented hook envelope with explicit surface fallback. (covers reqs 304, 305)
   - [x] 30.5 Document owner notification and surface configuration in server and Connect guides, then add server and web Node tests for scopes, expiry, notifier isolation, secrecy, mapping, and surface handling. (covers reqs 303, 306)
 
+- [x] 31. Group header utilities in Settings.
+  - [x] 31.1 Add continued EARS requirements and a bounded Settings-menu design. (covers reqs 307, 308, 309, 310, 311, 312)
+  - [x] 31.2 Replace the three header utility buttons with an accessible inline-SVG Settings menu that preserves notification permission flow, Sound state, and read-only rescan behavior. (covers reqs 307, 308)
+  - [x] 31.3 Implement mutual exclusion with Needs your decision, keyboard and outside-click dismissal, viewport-bounded palette styling, and last-rescan display. (covers reqs 309, 310, 311)
+  - [x] 31.4 Add Node `node:test` coverage for Settings menu state transitions, decision-inbox exclusion, and permission labels. (covers req 312)
+
 ## Notes
 
 - Tasks marked with `*` are optional example-based tests and accessibility checks.

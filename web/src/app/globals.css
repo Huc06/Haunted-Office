@@ -311,6 +311,100 @@ h2 {
   background: var(--ui-panel-hover);
 }
 
+.decisionInboxButton {
+  color: var(--ui-ink);
+  background: var(--ui-primary);
+  border-color: var(--ui-surface-deep);
+}
+
+.decisionInboxButton:hover {
+  color: var(--ui-cream);
+  background: var(--ui-panel-hover);
+}
+
+.decisionInboxButton b {
+  color: var(--ui-cream);
+  background: var(--ui-surface);
+}
+
+.settingsControl {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.settingsButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.settingsGear {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+
+.settingsMenu {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  z-index: 102;
+  display: grid;
+  gap: 5px;
+  width: min(310px, calc(100vw - 32px));
+  max-height: calc(100dvh - 106px);
+  padding: 7px;
+  overflow: auto;
+  color: var(--ui-text);
+  background: var(--ui-surface-raised);
+  border: 3px solid var(--ui-line);
+  border-radius: 10px;
+  box-shadow: 0 8px 0 var(--ui-shadow);
+}
+
+.settingsMenuItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px;
+  color: var(--ui-text);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: left;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+}
+
+.settingsMenuItem:hover,
+.settingsMenuItem:focus-visible {
+  background: var(--ui-panel-hover);
+  border-color: var(--ui-primary);
+}
+
+.settingsMenuItem > small,
+.settingsMenuItem > span > small {
+  color: var(--ui-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.settingsRescanAction > span {
+  display: grid;
+  gap: 2px;
+}
+
+.settingsRescanAction > small {
+  flex: 0 0 auto;
+  max-width: 130px;
+  text-align: right;
+  text-transform: none;
+}
+
 .keeperAskButton {
   white-space: nowrap;
 }
